@@ -1,0 +1,27 @@
+[project]
+name = "qa-harness"
+version = "0.1.0"
+description = "A deliberately small agentic harness for QA work (ticket refinement first)."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "anthropic>=1.0",
+    "mcp>=2.3",
+    "httpx2",  # used for MCP servers that need auth headers
+]
+
+[project.scripts]
+qa-harness = "qa_harness.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/qa_harness"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

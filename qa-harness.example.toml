@@ -1,0 +1,30 @@
+# Copy to qa-harness.toml and edit. Strings may use ${ENV_VAR}.
+
+[llm]
+provider = "anthropic"
+model = "claude-opus-5-5"
+# effort = "high"        # low | medium | high | xhigh | max
+# max_tokens = 16000
+
+output_dir = "qa-output"
+
+# Linear's hosted MCP server. `mcp-remote` handles the OAuth browser login on first run.
+[mcp.linear]
+command = "npx"
+args = ["-y", "mcp-remote", "https://mcp.linear.app/mcp"]
+
+# Atlassian (Jira) hosted MCP server, same approach.
+[mcp.jira]
+command = "npx"
+args = ["-y", "mcp-remote", "https://mcp.atlassian.com/v1/sse"]
+
+# Or a server you reach directly over streamable HTTP with a token:
+# [mcp.tracker]
+# url = "https://example.com/mcp"
+# headers = { Authorization = "Bearer ${TRACKER_TOKEN}" }
+
+# Per-server tool policy. Default: only tools the server marks read-only.
+#   expose = "all"            expose everything (including writes)
+#   allow  = ["some_tool"]    expose extra tools by name
+#   deny   = ["other_tool"]   hide tools by name
+# Run `qa-harness tools` to see what the model would get.
