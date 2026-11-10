@@ -10,7 +10,7 @@ call model -> tool calls?  yes: run them, append results, repeat
 ```
 Bounded by `max_steps`. Tool failures are returned to the model as error results rather than crashing. Refusals and truncation (`max_tokens`) raise `HarnessError`. Run with `-v` to watch it.
 
-The *outer* loop (you giving feedback, the draft being revised) is in `refine.py`; each feedback line is just another user message and another `AgentLoop.run`.
+The *outer* loop (you giving feedback, the draft being revised) is the REPL in `session.py`; each feedback line is just another user message and another `AgentLoop.run`. Slash commands (`commands.py`) are handled by the harness itself and never reach the model.
 
 ## Guides  (feedforward, `loop.Guide`) - seam only, none built yet
 Steer the model *before* it acts. A guide returns extra text that `Context.render_system()` appends to the system prompt. Candidates: team conventions for acceptance criteria, a testing-strategy template per project, examples of good refinements.

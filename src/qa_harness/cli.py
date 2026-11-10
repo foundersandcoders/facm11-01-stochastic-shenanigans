@@ -1,4 +1,9 @@
-"""Command line entry point: ``qa-harness refine PROJ-123``."""
+"""Command line entry point.
+
+    qa                   start an interactive session, then use /refine, /save, /done ...
+    qa refine PROJ-123   shortcut: start a session already refining that ticket
+    qa tools             show which MCP tools the model would be given
+"""
 
 from __future__ import annotations
 
@@ -7,42 +12,49 @@ import asyncio
 import sys
 from pathlib import Path
 
-from . import refine as refine_mod
 from .config import Config, ConfigError, McpServerConfig, load
-from .llm import ProviderError, create_provider
-from .loop import AgentLoop, Context, Event, HarnessError
+from .llm import ProviderError
+from .loop import Event, HarnessError
 from .mcp_tools import McpToolHost
+from .session import Session
+
+# Flags are accepted before or after the subcommand; SUPPRESS lets either position win.
+_SHARED_DEFAULTS = {"config": None, "server": None, "provider": None, "model": None, "verbose": False}
+
+
+def _add_shared(p: argparse.ArgumentParser) -> None:
+    s = argparse.SUPPRESS
+    p.add_argument("--config", type=Path, default=s, help="path to config TOML (default: ./qa-harness.toml)")
+    p.add_argument("--server", default=s, help="which [mcp.<name>] server to use (default: all configured)")
+    p.add_argument("--provider", default=s, help="LLM provider (overrides config)")
+    p.add_argument("--model", default=s, help="model name (overrides config)")
+    p.add_argument("-v", "--verbose", action="store_true", default=s, help="trace each loop step to stderr")
 
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="qa-harness", description="Lightweight agentic QA harness.")
-    p.add_argument("--config", type=Path, help="path to config TOML (default: ./qa-harness.toml)")
-    sub = p.add_subparsers(dest="command", required=True)
+    p = argparse.ArgumentParser(prog="qa", description="Lightweight agentic QA harness.")
+    _add_shared(p)
+    sub = p.add_subparsers(dest="command")
 
-    r = sub.add_parser("refine", help="refine acceptance criteria and test strategy for a ticket")
+    r = sub.add_parser("refine", help="start a session already refining this ticket")
     r.add_argument("ticket", help="ticket ID, key, or URL (e.g. PROJ-123)")
-    r.add_argument("--server", help="which [mcp.<name>] server to use (needed if several are configured)")
-    r.add_argument("--provider", help="LLM provider (overrides config)")
-    r.add_argument("--model", help="model name (overrides config)")
     r.add_argument("--out", type=Path, help="where to save the draft (default: qa-output/<ticket>.md)")
     r.add_argument("--no-interactive", action="store_true", help="print and save the first draft, then exit")
-    r.add_argument("-v", "--verbose", action="store_true", help="trace each loop step to stderr")
+    _add_shared(r)
 
     t = sub.add_parser("tools", help="show which MCP tools the model would be given")
-    t.add_argument("--server", help="limit to one server")
+    _add_shared(t)
     return p
 
 
-def pick_servers(cfg: Config, name: str | None, *, allow_many: bool) -> list[McpServerConfig]:
+def pick_servers(cfg: Config, name: str | None) -> list[McpServerConfig]:
     if not cfg.servers:
         raise ConfigError("No MCP servers configured. Copy qa-harness.example.toml to qa-harness.toml.")
     if name:
         if name not in cfg.servers:
             raise ConfigError(f"Unknown server {name!r}. Configured: {', '.join(cfg.servers)}")
         return [cfg.servers[name]]
-    if len(cfg.servers) == 1 or allow_many:
-        return list(cfg.servers.values())
-    raise ConfigError(f"Several servers configured ({', '.join(cfg.servers)}); choose one with --server.")
+    return list(cfg.servers.values())
 
 
 def trace(e: Event) -> None:
@@ -68,39 +80,36 @@ async def _ask(prompt: str) -> str | None:
         return None
 
 
-async def cmd_refine(args: argparse.Namespace, cfg: Config) -> int:
-    servers = pick_servers(cfg, args.server, allow_many=True)
-    provider = create_provider(
-        args.provider or cfg.llm.provider,
-        **{**cfg.llm.options, **({"model": args.model} if args.model else {})},
-    )
-    out_path = args.out or refine_mod.default_output_path(cfg.output_dir, args.ticket)
+async def cmd_session(args: argparse.Namespace, cfg: Config) -> int:
+    ticket = getattr(args, "ticket", None)
+    once = getattr(args, "no_interactive", False)
+    out = getattr(args, "out", None)
 
-    async with McpToolHost(servers) as tools:
-        if not tools.specs():
-            raise ConfigError(
-                "No tools are exposed. By default only read-only tools are; run `qa-harness tools` "
-                "and adjust `expose` / `allow` for the server."
-            )
-        loop = AgentLoop(provider, tools, observer=trace if args.verbose else None)
-        ctx = Context(system=refine_mod.load_system_prompt())
-        interactive = not args.no_interactive and sys.stdin.isatty()
-        saved = await refine_mod.refine(
-            args.ticket,
-            loop,
-            ctx,
-            ask=_ask if interactive else None,
-            say=print,
-            out_path=out_path,
-        )
-    print(f"\nSaved: {saved}" if saved else "\nExited without saving.")
-    print(f"Tokens in/out: {loop.usage.input_tokens}/{loop.usage.output_tokens}", file=sys.stderr)
+    async with Session(
+        cfg,
+        pick_servers(cfg, args.server),
+        ask=_ask,
+        say=print,
+        provider=args.provider,
+        provider_options={"model": args.model} if args.model else None,
+        observer=trace if args.verbose else None,
+    ) as session:
+        if ticket:
+            await session.start_refinement(ticket)
+            if out:
+                session.out_path = out
+            if once:
+                print(f"\nSaved: {session.save(None)}")
+                return 0
+        await session.run()
+        if session.usage:
+            u = session.usage
+            print(f"Tokens in/out: {u.input_tokens}/{u.output_tokens}", file=sys.stderr)
     return 0
 
 
 async def cmd_tools(args: argparse.Namespace, cfg: Config) -> int:
-    servers = pick_servers(cfg, args.server, allow_many=True)
-    async with McpToolHost(servers) as host:
+    async with McpToolHost(pick_servers(cfg, args.server)) as host:
         print("Exposed to the model:")
         for s in host.specs():
             print(f"  {s.name}")
@@ -111,8 +120,9 @@ async def cmd_tools(args: argparse.Namespace, cfg: Config) -> int:
 
 
 def main(argv: list[str] | None = None) -> None:
-    args = build_parser().parse_args(argv)
-    handler = {"refine": cmd_refine, "tools": cmd_tools}[args.command]
+    ns = build_parser().parse_args(argv)
+    args = argparse.Namespace(**{**_SHARED_DEFAULTS, **vars(ns)})
+    handler = cmd_tools if args.command == "tools" else cmd_session
     try:
         cfg = load(args.config)
         code = asyncio.run(handler(args, cfg))

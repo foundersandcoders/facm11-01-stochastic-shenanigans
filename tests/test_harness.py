@@ -5,8 +5,10 @@ from pathlib import Path
 import pytest
 
 from qa_harness import refine
-from qa_harness.config import ConfigError, McpServerConfig, parse
-from qa_harness.llm import LLMResponse, Message, ToolCall, ToolResult, ToolSpec, Usage
+from qa_harness.cli import build_parser
+from qa_harness.config import Config, ConfigError, McpServerConfig, parse
+from qa_harness.session import Session
+from qa_harness.llm import LLMResponse, Message, ProviderError, ToolCall, ToolResult, ToolSpec, Usage
 from qa_harness.llm.anthropic import AnthropicProvider
 from qa_harness.loop import AgentLoop, Context, HarnessError
 from qa_harness.mcp_tools import McpToolHost, namespaced
@@ -151,25 +153,83 @@ def test_namespacing_is_llm_safe():
     assert len(n) <= 64 and "." not in n and "/" not in n
 
 
-# ---- refine workflow --------------------------------------------------------
+# ---- session / slash commands ------------------------------------------------
 
 
-def test_refine_iterates_on_feedback_and_saves(tmp_path):
+def drive(tmp_path, llm, lines):
+    """Run a Session against scripted input. Returns (session, said)."""
+    feed = iter(lines)
+    said: list[str] = []
+
+    async def ask(_prompt):
+        return next(feed, None)  # None == EOF
+
+    async def go():
+        async with Session(
+            Config(output_dir=tmp_path), [], ask=ask, say=said.append, llm=llm, tools=EchoTools()
+        ) as s:
+            await s.run()
+            return s
+
+    return run(go()), said
+
+
+def test_session_refine_feedback_done_saves_final_draft(tmp_path):
     llm = ScriptedLLM(say("draft 1"), say("draft 2"))
-    lines = iter(["add a security test", "/done"])
-    out: list[str] = []
-
-    async def ask(_p):
-        return next(lines)
-
-    ctx = Context(system="s")
-    path = tmp_path / "T-1.md"
-    saved = run(refine.refine("T-1", AgentLoop(llm, EchoTools()), ctx, ask=ask, say=out.append, out_path=path))
-    assert saved == path and path.read_text().strip() == "draft 2"
+    s, _ = drive(tmp_path, llm, ["/refine T-1", "add a security test", "/done"])
+    assert (tmp_path / "T-1.md").read_text().strip() == "draft 2"
     assert llm.seen[1][1][-1].text == "add a security test"
+    assert "Refine this ticket: T-1" in llm.seen[0][1][0].text
 
 
-def test_refine_failed_revision_rolls_back(tmp_path):
+def test_session_eof_behaves_like_done(tmp_path):
+    drive(tmp_path, ScriptedLLM(say("draft")), ["/refine T-2"])
+    assert (tmp_path / "T-2.md").read_text().strip() == "draft"
+
+
+def test_session_save_to_custom_path_and_help(tmp_path):
+    target = tmp_path / "sub" / "mine.md"
+    s, said = drive(tmp_path, ScriptedLLM(say("d")), ["/help", "/refine T-3", f"/save {target}", "/quit"])
+    assert target.read_text().strip() == "d"
+    assert not (tmp_path / "T-3.md").exists()  # saved elsewhere, so /quit needed no confirmation
+    help_text = next(m for m in said if m.startswith("Commands:"))
+    for name in ("/refine", "/save", "/done", "/quit", "/help"):
+        assert name in help_text
+
+
+def test_session_guards_without_draft_and_unknown_command(tmp_path):
+    llm = ScriptedLLM()  # any model call would raise IndexError
+    s, said = drive(tmp_path, llm, ["hello?", "/save", "/nope", "/done"])
+    assert any("No draft yet" in m for m in said)
+    assert any("Nothing to save" in m for m in said)
+    assert any("Unknown command /nope" in m for m in said)
+    assert llm.seen == []
+
+
+def test_session_quit_asks_before_discarding(tmp_path):
+    s, _ = drive(tmp_path, ScriptedLLM(say("d")), ["/refine T-4", "/quit", "n", "/quit", "y"])
+    assert not (tmp_path / "T-4.md").exists()
+    assert s.running is False
+
+
+def test_session_second_refine_asks_before_replacing(tmp_path):
+    llm = ScriptedLLM(say("first"), say("second"))
+    s, _ = drive(tmp_path, llm, ["/refine A-1", "/refine B-2", "n", "/refine B-2", "y", "/done"])
+    assert s.ticket == "B-2" and (tmp_path / "B-2.md").read_text().strip() == "second"
+    assert not (tmp_path / "A-1.md").exists()
+
+
+def test_session_failed_first_pass_keeps_session_alive(tmp_path):
+    class Down(ScriptedLLM):
+        async def complete(self, **kw):
+            raise ProviderError("api down")
+
+    s, said = drive(tmp_path, Down(), ["/refine T-5", "/done"])
+    assert any("api down" in m for m in said)
+    assert s.draft == "" and s.ctx is None
+
+
+def test_session_failed_revision_rolls_back(tmp_path):
     class Flaky(ScriptedLLM):
         async def complete(self, **kw):
             if len(self.seen) == 1:
@@ -177,19 +237,19 @@ def test_refine_failed_revision_rolls_back(tmp_path):
                 raise RuntimeError("api down")
             return await super().complete(**kw)
 
-    llm = Flaky(say("draft 1"))
-    lines = iter(["tweak", "/done"])
+    s, said = drive(tmp_path, Flaky(say("draft 1")), ["/refine T-6", "tweak", "/done"])
+    assert (tmp_path / "T-6.md").read_text().strip() == "draft 1"
+    assert any("Revision failed" in m for m in said)
+    assert [m.role for m in s.ctx.messages] == ["user", "assistant"]
 
-    async def ask(_p):
-        return next(lines)
 
-    ctx = Context(system="s")
-    out: list[str] = []
-    path = tmp_path / "x.md"
-    run(refine.refine("T", AgentLoop(llm, EchoTools()), ctx, ask=ask, say=out.append, out_path=path))
-    assert path.read_text().strip() == "draft 1"
-    assert any("Revision failed" in o for o in out)
-    assert [m.role for m in ctx.messages] == ["user", "assistant"]
+def test_cli_flags_work_before_or_after_subcommand():
+    p = build_parser()
+    a = p.parse_args(["refine", "X-1", "--server", "jira", "-v"])
+    b = p.parse_args(["--server", "jira", "-v", "refine", "X-1"])
+    assert (a.server, a.verbose, a.ticket) == (b.server, b.verbose, b.ticket) == ("jira", True, "X-1")
+    assert p.parse_args([]).command is None  # bare `qa` -> session
+
 
 
 def test_default_output_path_sanitises():

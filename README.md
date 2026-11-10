@@ -11,19 +11,23 @@ uv sync
 cp qa-harness.example.toml qa-harness.toml   # pick/edit your MCP server
 export ANTHROPIC_API_KEY=...                 # or: ant auth login
 
-uv run qa-harness tools                      # what the model will be allowed to call
-uv run qa-harness refine PROJ-123 --server jira -v
+uv tool install .                            # puts `qa` on your PATH (or prefix commands with `uv run`)
+qa                                           # start a session
 ```
 
-`refine` fetches the ticket, prints a draft (understanding, open questions, acceptance criteria, test strategy), then drops into a prompt:
+Everything happens inside the session with slash commands:
 
 ```
-> the reset link should also expire after first use     <- any text = feedback, the draft is revised
-> /save            write current draft to qa-output/PROJ-123.md
-> /done            save and exit        (/quit exits without saving, /help lists commands)
+qa> /refine PROJ-123          fetch the ticket and print a draft (understanding, open questions,
+                              acceptance criteria, test strategy)
+qa> the reset link should also expire after first use     <- any other text is feedback; the draft is revised
+qa> /save                     write the draft to qa-output/PROJ-123.md   (/save <path> for elsewhere)
+qa> /done                     save and exit        (/quit exits, asking first if unsaved; /help lists all)
 ```
 
-Use `-v` to trace every loop step (model calls, tool calls, token counts) on stderr. Use `--no-interactive` for a one-shot draft.
+Ctrl-D behaves like `/done`. The model and tracker connect on the first `/refine`, so `qa` starts instantly.
+
+Shortcuts: `qa refine PROJ-123` starts a session already refining that ticket (`--no-interactive` prints and saves one draft, then exits); `qa tools` shows which MCP tools the model would get. `-v` traces every loop step (model calls, tool calls, token counts) on stderr. `qa-harness` also works as the command name.
 
 The tracker is **read-only by default**: only MCP tools annotated `readOnlyHint` are exposed. Widen per server in the config (`expose`, `allow`, `deny`). Nothing is written back to the tracker; the draft is saved as markdown.
 
@@ -34,7 +38,9 @@ The tracker is **read-only by default**: only MCP tools annotated `readOnlyHint`
 | `src/qa_harness/loop.py` | The agentic loop, `Context`, and the `Guide` / `Sensor` seams |
 | `src/qa_harness/llm/` | Provider-neutral types + adapters (`anthropic.py`) |
 | `src/qa_harness/mcp_tools.py` | MCP client: connects to servers, filters and routes tools |
-| `src/qa_harness/refine.py` | The ticket-refinement workflow and its feedback REPL |
+| `src/qa_harness/session.py` | The interactive session: connections, current draft, REPL |
+| `src/qa_harness/commands.py` | Slash commands (`/refine`, `/save`, ...); add one by writing a decorated function |
+| `src/qa_harness/refine.py` | Refinement helpers (prompt loading, output paths) |
 | `src/qa_harness/prompts/refine.md` | The system prompt (edit this to change behaviour) |
 | `src/qa_harness/cli.py`, `config.py` | CLI and TOML config |
 

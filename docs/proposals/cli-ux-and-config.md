@@ -1,6 +1,6 @@
 # Proposal: slash-command UX and developer-only configuration
 
-Status: **draft for discussion. No code has been changed.**
+Status: **Part 1 (session, slash commands, `qa` entry point) is implemented. Part 2 (flag removal, tracker routing, config lockdown, dev mode) is still a proposal pending the open questions below.**
 
 ## The two problems
 
