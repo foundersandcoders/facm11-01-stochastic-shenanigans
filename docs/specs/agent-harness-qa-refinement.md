@@ -36,12 +36,12 @@ The two use cases form a pipeline: the QA agent's output (the enriched ticket) i
 
 ## 3. Users and Personas
 
-| Persona | Role |
-|---|---|
-| **QA Refinement Agent** | Acts as a QA engineer: skeptical, thorough, focused on testability and failure modes (§5). |
-| **Developer Review Agent** | Acts as a senior engineer plus QA: spec-driven, evidence-based, sceptical of untested claims (§12). |
+| Persona | Role | Entry point (not actively supported by the harness) |
+|---|---|---|
+| **QA Refinement Agent** | Acts as a QA engineer: skeptical, thorough, focused on testability and failure modes (§5). | Invoked by a person (e.g. engineer, PM, QA lead; called the Requester in §5) on a ticket. |
+| **Developer Review Agent** | Acts as a senior engineer plus QA: spec-driven, evidence-based, sceptical of untested claims (§12). | Invoked by the developer (called the Developer in §12) on their local changes, before pushing. |
 
-The harness supports these two agent personas only. Humans are not harness roles: the person running an agent (referred to as the Requester in §5 and the Developer in §12) takes part through the workflow, by giving feedback and approving drafts or reports. Anyone else involved in the SDLC (ticket authors, code reviewers, and so on) is outside the harness.
+The personas are the two agents only. The entry-point column is context, not a feature: the harness does not model, authenticate, or manage users or roles. The person who runs an agent takes part only through the workflow, by giving feedback and approving drafts or reports. Anyone else in the SDLC (ticket authors, code reviewers, and so on) is outside the harness.
 
 ## 4. Architecture Overview
 
