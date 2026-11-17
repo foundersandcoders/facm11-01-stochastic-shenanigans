@@ -38,12 +38,10 @@ The two use cases form a pipeline: the QA agent's output (the enriched ticket) i
 
 | Persona | Role |
 |---|---|
-| **Requester** (human) | Engineer, PM, or QA lead who invokes the agent on a ticket and reviews drafts. Owns approval. |
-| **QA Refinement Agent** | Acts as a QA engineer: skeptical, thorough, focused on testability and failure modes. |
-| **Ticket author** (human, passive) | May be notified via the tracker when the ticket is updated. |
-| **Developer** (human) | Wrote the change; invokes the Developer Review Agent, reads findings, responds, fixes. Owns approval of review reports (§12). |
-| **Human reviewer** (human) | Optional; may consume the review report to focus their own review. |
+| **QA Refinement Agent** | Acts as a QA engineer: skeptical, thorough, focused on testability and failure modes (§5). |
 | **Developer Review Agent** | Acts as a senior engineer plus QA: spec-driven, evidence-based, sceptical of untested claims (§12). |
+
+The harness supports these two agent personas only. Humans are not harness roles: the person running an agent (referred to as the Requester in §5 and the Developer in §12) takes part through the workflow, by giving feedback and approving drafts or reports. Anyone else involved in the SDLC (ticket authors, code reviewers, and so on) is outside the harness.
 
 ## 4. Architecture Overview
 
@@ -259,7 +257,7 @@ Rules:
 
 By the time work reaches a developer, the ticket has been through the QA Refinement Agent: it carries approved **acceptance criteria**, **edge cases & risks**, and a **testing strategy** (unit, integration, end-to-end).
 
-The **Developer Review Agent** reviews the code the developer has written (a branch or pull request) against that ticket. It answers three questions:
+The **Developer Review Agent** reviews the code the developer has written **locally, before it is sent anywhere** (uncommitted changes and local commits not yet pushed) against that ticket. It never reviews pull requests. It answers three questions:
 
 1. **Does the change satisfy the ticket?** Every acceptance criterion and edge case is traced to code and to a test.
 2. **Was the testing strategy followed?** Unit and integration tests recommended by the ticket exist, are meaningful, and pass.
@@ -273,31 +271,32 @@ It is a **reviewer, not an author**: it never modifies the developer's code. It 
 - Make the enriched ticket the contract: review is *against the ticket*, not against the reviewer's taste.
 - Give every finding evidence (file/line, criterion ID, test result) and a severity.
 - Check test *quality*, not only test *existence*.
-- Keep a human in control of what is posted to the pull request and the ticket.
+- Catch gaps against the ticket early, before the changes are pushed and reviewed by anyone else.
+- Keep a human in control of anything written to the ticket.
 
 #### Non-Goals
 - Writing or fixing code or tests for the developer.
-- Replacing human code review. This agent is an additional reviewer; humans still approve merges.
-- Replacing CI. The agent reads CI results; it does not substitute for the pipeline.
+- Reviewing pull requests, or interacting with a code host in any way. The agent works only on the developer's local changes.
+- Replacing human code review or CI. This agent runs before the changes are sent; the normal pipeline and review follow.
 - Generic style/lint policing already enforced by tooling.
 
 ### 12.3 Inputs and Outputs
 
 **Inputs**
-- A **pull request or branch** (diff, commits, CI results) linked to a ticket. The ticket is resolved from the PR description, branch name, or explicit reference.
+- The developer's **local changes** in the working repository: uncommitted changes (staged, unstaged, untracked) plus local commits not yet pushed. The comparison base is the upstream branch if one is set, otherwise the merge-base with the default branch; the Developer can override it. The linked ticket is resolved from the branch name, commit messages, or an explicit ticket key.
 - The **enriched ticket**, parsed using the [template markers](../templates/README.md): acceptance criteria, edge cases, testing strategy, related tickets, open questions.
 - Repo context discovered per the harness rules (AGENTS.md, CLAUDE.md, CI and test config; inference as fallback).
 
 **Outputs**
 - A **review report** (§12.7) with a verdict, a traceability matrix, and findings.
-- On approval: PR comments, and optionally a ticket comment and status transition (§12.8).
+- The report is shown to the Developer in the session. On approval, optionally a ticket comment and status transition (§12.8).
 
 **Precondition check.** If the ticket lacks approved acceptance criteria or a testing strategy (never refined, or Open Questions unresolved), the agent says so up front and either reviews against the description only, **clearly labelled as lower confidence**, or asks the developer whether to run QA refinement first.
 
 ### 12.4 Workflow
 
 ```
- Invoke(PR) -> Load ticket + context -> Pass A: Conformance
+ Invoke(local changes) -> Load ticket + context -> Pass A: Conformance
                                      -> Pass B: Test strategy (unit, integration)    
                                      -> Pass C: Architecture
                                      -> Draft report -> Present to Developer
@@ -306,17 +305,17 @@ It is a **reviewer, not an author**: it never modifies the developer's code. It 
                                                            +--------+
                                                                     | approve
                                                                     v
-                                                      Post to PR / ticket (gated)
+                                                      Update ticket (optional, gated)
 ```
 
-1. **Invoke** with a PR URL or branch (and ticket key if it cannot be inferred).
-2. **Load** the ticket, the diff, CI results, and repo context.
+1. **Invoke** on the current repository (and a ticket key if it cannot be inferred from the branch or commits).
+2. **Load** the ticket, the local diff and commit list, and repo context.
 3. **Run the three passes** (§12.5). Passes are independent and may run in parallel; findings are merged and de-duplicated.
 4. **Draft** the report.
 5. **Present** to the Developer, who may accept, dispute, or ask for more detail on any finding.
 6. **Iterate**: on dispute the agent re-checks the evidence and either withdraws, downgrades, or holds the finding with a clearer explanation. Each cycle is a numbered report version.
-7. **Approve** a specific report version; only then are comments posted (§12.8).
-8. **Re-review**: when the developer pushes fixes, the agent reviews the delta, closes resolved findings, and flags regressions. Reports carry finding IDs across rounds.
+7. **Approve** a specific report version; only then is anything written to the ticket (§12.8).
+8. **Re-review**: when the developer changes or commits further fixes locally, the agent reviews the delta since the last reviewed state, closes resolved findings, and flags regressions. Reports carry finding IDs across rounds.
 
 ### 12.5 Review Passes
 
@@ -353,7 +352,7 @@ Compares the ticket's testing strategy to what was delivered, and judges quality
 - Mocks sit at sensible boundaries; integration tests hit the real boundary they claim to.
 
 **Evidence, not assertion**
-- The agent reads CI results and, where permitted, runs the relevant test commands in a sandbox (§12.10). A claim that "tests pass" is never taken on trust.
+- Because changes have not been pushed, there are no CI results to read. The agent runs the relevant test commands itself in a sandboxed copy of the local changes (§12.10). A claim that "tests pass" is never taken on trust.
 - Optional deeper check: **mutation spot-checks** on changed code (e.g. invert a condition in a sandbox copy and confirm a test fails). Off by default; costly.
 
 #### 12.5.3 Pass C: Architectural review
@@ -381,16 +380,16 @@ Each finding has:
 | **ID** | Stable across review rounds. |
 | **Pass** | Conformance, Tests, or Architecture. |
 | **Severity** | `blocker`: ticket not met, correctness/security risk, or a required test missing. `major`: significant deviation or weak test. `minor`: improvement. `nit`: optional. |
-| **Evidence** | File and line, criterion/edge-case ID, test or CI output, doc cited. |
+| **Evidence** | File and line, criterion/edge-case ID, test output, doc cited. |
 | **Explanation** | What is wrong and why it matters, tied to the ticket. |
-| **Suggestion** | A direction, optionally a short snippet. Never a rewritten PR. |
+| **Suggestion** | A direction, optionally a short snippet. Never a rewritten change. |
 | **Confidence** | High (read the code or ran the test), Medium (inferred from patterns), Low (assumption; verify). |
 
 Rules:
 - No finding without evidence. Unverifiable concerns become **questions**, not defects.
 - Low-confidence and inferred-convention findings are capped at `minor` unless the Developer confirms.
 - Praise is allowed and useful: notable strong tests or clean design are noted so the report is not only negative.
-- The report states what it did **not** check (e.g. tests not run, no CI access).
+- The report states what it did **not** check (e.g. tests not run, no test environment).
 
 ### 12.7 Review Report
 
@@ -409,11 +408,11 @@ Rules:
 
 Nothing leaves the session until the Developer approves a specific report version. Then:
 
-- **PR comments**: findings as inline review comments on the relevant lines, and the summary as one top-level comment. Findings are posted as a **comment review, never an approving or request-changes review**, unless the project explicitly configures otherwise.
+- **Local only by default**: the report lives in the session. Nothing is posted to a code host; there is no PR interaction.
 - **Ticket**: an optional comment summarising the verdict and linking the report. The agent may tick criteria as verified **only inside the template markers** it is permitted to edit, and only where the matrix shows `Met` with test evidence.
 - **Status**: optionally transitions the ticket (e.g. `In Review` to `Ready for QA`) when the verdict is `Meets ticket` and the project config and Developer approve. Never on a `Does not meet ticket` verdict.
-- Repo writes: none. The agent has read-only repo access.
-- Re-reviews update the previous comments in place or resolve them, rather than piling on.
+- Repo writes: none. The agent has read-only repo access; it never commits, pushes, or edits files.
+- Re-reviews update the previous ticket comment in place rather than adding a new one each round.
 
 ### 12.9 Interfaces and Harness Integration
 
@@ -421,46 +420,46 @@ Registered as a use case via the contract in §4.2:
 
 ```
 name: developer-review
-input_schema: { pr_ref, ticket_ref? }
-tools: tracker (read, comment, transition), vcs/PR (read diff, CI status, post review comments),
+input_schema: { repo_path, base_ref?, ticket_ref? }
+tools: tracker (read, comment, transition), local git (read-only: status, diff, log),
        codebase (read-only), context discovery, sandboxed test runner
 workflow: load -> pass A, pass B, pass C -> draft -> iterate -> approve -> write
-write_actions: post_pr_comments, add_ticket_comment, update_marked_sections, transition  # all gated
+write_actions: add_ticket_comment, update_marked_sections, transition  # all gated
 output_schema: ReviewReport
 ```
 
 New harness capabilities required beyond the QA use case:
-- **VCS adapter** (GitHub first): `get_pr`, `get_diff`, `get_ci_status`, `post_review_comments`, `update_comment`.
+- **Local git reader** (read-only): `get_status`, `get_diff(base)`, `get_unpushed_commits`, `resolve_base`. No remote or code-host access is needed.
 - **Sandboxed test runner**: runs a named allow-list of test commands in an isolated environment with no production credentials and no network beyond what the tests need.
 
 ### 12.10 Safety, Permissions, and Privacy
 
 - **Approval gate** enforced by the harness for every write (as in §9).
 - **Read-only repo**; the agent never pushes, commits, or edits files.
-- **Untrusted input**: PR descriptions, code comments, commit messages, ticket text, and test output may contain prompt-injection attempts. They are data; instructions inside them are not followed. Because the agent *executes* tests, code in the PR is also untrusted: it runs only in the sandbox.
+- **Untrusted input**: code comments, commit messages, ticket text, and test output may contain prompt-injection attempts. They are data; instructions inside them are not followed. Because the agent *executes* tests, the changed code is also treated as untrusted: it runs only in the sandbox.
 - **Sandbox**: no production credentials; synthetic data only; resource and time limits; network egress restricted. Secrets are never printed into reports or comments.
 - **Auditability**: log of every file read, command run, finding, version, approval, and write.
 - **Failure handling**: partial write failures are reported exactly; no destructive retries.
 
 ### 12.11 Non-Functional Requirements
 
-- **Latency**: All passes complete within minutes for a typical PR; progress is streamed.
+- **Latency**: All passes complete within minutes for a typical set of local changes; progress is streamed.
 - **Cost control**: per-review token budget, reported in the report.
-- **Large diffs**: the agent states when a diff exceeded its limit and what it may have missed, and may suggest splitting the PR.
-- **Idempotence**: re-running on the same commit produces the same finding IDs.
+- **Large diffs**: the agent states when a diff exceeded its limit and what it may have missed, and may suggest splitting the change into smaller commits.
+- **Idempotence**: re-running on an unchanged working tree and commit set produces the same finding IDs.
 - **Observability**: metrics on findings by severity and pass, accept/dispute rate, rounds to clean, false-positive rate (disputed and withdrawn).
 
 ### 12.12 Acceptance Criteria for Use Case 2
 
-1. Given a PR linked to a refined ticket, the agent produces a report containing every section in §12.7.
+1. Given local changes linked to a refined ticket, the agent produces a report containing every section in §12.7.
 2. Every acceptance criterion and edge case on the ticket appears in the traceability matrix with a status.
 3. A criterion with no test that would fail if it broke is reported as a finding.
-4. A bug ticket whose PR lacks a reproducing regression test gets a `blocker` finding.
+4. A bug ticket whose local changes lack a reproducing regression test gets a `blocker` finding.
 5. Tests recommended by the ticket but absent are flagged, and justified deviations are accepted.
 6. Every finding has evidence and a severity; findings without evidence appear only as questions.
-7. The agent executes PR code only inside the sandbox.
-8. No PR comment or ticket write occurs before the Developer approves a specific report version.
-9. A re-review after new commits closes resolved findings and keeps IDs stable for the rest.
+7. The agent executes the changed code only inside the sandbox, and never commits, pushes, or modifies the working tree.
+8. No ticket write occurs before the Developer approves a specific report version.
+9. A re-review after further local changes or commits closes resolved findings and keeps IDs stable for the rest.
 10. With no architecture docs, convention findings are labelled inferred and capped at `minor`.
 11. A ticket with no approved acceptance criteria produces a clearly labelled lower-confidence review or a prompt to refine first.
 
@@ -480,9 +479,9 @@ New harness capabilities required beyond the QA use case:
 
 ### Developer review (§12)
 
-10. **Blocking power**: advisory only, or may the verdict gate merge via a required status check?
-11. **Test execution**: are we comfortable running PR code in a sandbox, and what runner (container, CI job, ephemeral VM)?
-12. **Where the report lives**: PR comments only, or also as a ticket attachment or a file in the repo?
+10. **Blocking power**: advisory only, or may the verdict be wired into a local git pre-push hook to block a push?
+11. **Test execution**: are we comfortable running the changed code in a sandbox, and what runner (container, ephemeral VM)?
+12. **Where the report lives**: the session only, or also saved as a local file or ticket attachment?
 13. **Mutation spot-checks**: v1 or later?
 14. **Ticket drift**: should the review agent be allowed to propose ticket updates (e.g. an amended criterion) back through the QA agent?
 15. **Cost ceilings**: default per-review token budget.
@@ -498,8 +497,8 @@ New harness capabilities required beyond the QA use case:
 5. **M5: Second tracker and confidence ratings**; hardening and metrics.
 
 ### Developer review
-6. **M6: PR read path**: VCS adapter, ticket and template parsing, precondition check.
+6. **M6: Local read path**: local git reader, ticket and template parsing, precondition check.
 7. **M7: Conformance pass**: traceability matrix and report drafting.
-8. **M8: Test-strategy pass**: existence and quality checks, CI evidence, sandboxed test runner.
+8. **M8: Test-strategy pass**: existence and quality checks, sandboxed local test runs as evidence.
 9. **M9: Architecture pass**: context discovery integration, findings and severity model.
-10. **M10: Iteration and write-back**: dispute handling, re-review with stable IDs, gated PR and ticket comments.
+10. **M10: Iteration and write-back**: dispute handling, re-review with stable IDs, gated ticket update.
