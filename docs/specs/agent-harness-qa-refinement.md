@@ -134,6 +134,7 @@ Guidance the agent follows:
 
 On approval, the agent updates the ticket:
 - Adds the approved content to the ticket. Default: append structured sections (Acceptance Criteria, Edge Cases, Testing Strategy) to the description, delimited by markers so later runs can update them idempotently rather than duplicating. Tracker-specific alternatives (e.g. a Jira custom field for acceptance criteria) are configurable.
+- **Templates**: the structure of each ticket type (bug, story, task, chore), the author/agent section ownership model, and the marker format live in [`docs/templates/`](../templates/README.md). The agent selects the template by ticket type, flags missing author sections as open questions, and writes only inside the template's markers.
 - Original description text is **never deleted or rewritten**.
 - **Status**: optionally transitions the ticket (e.g. `Needs Refinement` -> `Ready for Dev`). The target status is configured per project and **requires its own explicit approval** unless the Requester pre-authorised it when invoking the agent. If the transition is not permitted by the tracker workflow, the agent reports this and leaves the status unchanged.
 - Posts a short comment summarising what was added and which draft version was approved.
