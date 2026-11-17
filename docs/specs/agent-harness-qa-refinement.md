@@ -1,86 +1,78 @@
-# Spec: Agent Harness, QA Refinement & Developer Review Agents
+# Spec: Agent Harness, QA Refinement and Developer Review Agents
 
 | | |
 |---|---|
 | **Status** | Draft for review |
-| **Scope** | Agent harness (shared platform) + Use case 1: QA ticket refinement (§5) + Use case 2: developer review (§12) |
-| **Out of scope (this doc)** | Use case 3 (see [Open Questions](#13-open-questions)) |
+| **Scope** | Agent harness, use case 1 (QA refinement, §5), use case 2 (developer review, §9) |
+| **Out of scope** | Use case 3 (see [Open Questions](#13-open-questions)) |
 | **Related** | [Ticket templates](../templates/README.md) |
 
 ## 1. Summary
 
-This app is an **agent harness**: a shared runtime that hosts discrete, role-specific agents. Each agent is a *use case* with its own persona, tools, workflow, and approval rules, but all share the same infrastructure for issue-tracker access, codebase access, context discovery, human-in-the-loop review, and audit.
+The app is an **agent harness**. It runs role-specific agents. Each agent is a *use case* with its own persona, tools, workflow, and approval rules. All agents share the same services: issue-tracker access, codebase access, context discovery, human review, and audit.
 
-The harness is designed to support **three discrete use cases**. This document specifies the first two:
+The harness supports three use cases. This document specifies two:
 
-1. **QA Refinement Agent** (§5): takes a ticket from an issue tracker (Jira, Linear, ...), enriches it with acceptance criteria, edge cases, and a testing strategy grounded in the codebase and related tickets, iterates with a human until approved, then writes the result back to the ticket.
-2. **Developer Review Agent** (§12): takes the code a developer has written for an enriched ticket and reviews it against the ticket's acceptance criteria and testing strategy, plus an architectural pass, reporting findings to the developer.
-3. *Use case 3: TBD.*
+1. **QA Refinement Agent** (§5). It reads a ticket from an issue tracker (Jira, Linear). It adds acceptance criteria, edge cases, and a testing strategy. A human approves the result. The agent then writes it to the ticket.
+2. **Developer Review Agent** (§9). It compares the developer's local changes with the enriched ticket. It reports gaps before the developer pushes.
+3. Use case 3 is not defined.
 
-The two use cases form a pipeline: the QA agent's output (the enriched ticket) is the Developer Review agent's input.
+The output of use case 1 (the enriched ticket) is the input of use case 2.
 
 ## 2. Goals and Non-Goals
 
-### Goals
-- Turn a ticket that describes *what* is wanted into one that also states *how we know it's done* and *how it will be tested*.
-- Ground every suggestion in real evidence: the codebase, linked/related tickets, and architecture docs.
-- Keep a human in control: nothing is written to the tracker without explicit approval.
-- Be tracker-agnostic (Jira, Linear first) and repo-doc-agnostic (AGENTS.md, CLAUDE.md, etc.).
-- Make the harness reusable so each new use case is configuration plus a workflow, not a rewrite. Use case 2 (§12) is the first test of this.
+**Goals**
+- Make each ticket state what "done" means and how to test it.
+- Base every statement on evidence: code, related tickets, and architecture docs.
+- Keep a human in control. The agent writes nothing to the tracker without approval.
+- Support more than one tracker (Jira and Linear first) and more than one doc convention (AGENTS.md, CLAUDE.md).
+- Make a new use case a configuration and a workflow, not a rewrite.
 
-### Non-Goals
-- Writing or running tests. The agent *recommends* a testing strategy; it does not implement it.
-- Implementing the ticket's change.
-- Replacing human judgment on scope or priority.
-- Modifying the codebase (the agent has **read-only** repo access).
+**Non-goals**
+- Write or run tests for the user. The agents recommend or check tests.
+- Implement the ticket.
+- Change the codebase. Repo access is **read-only**.
+- Replace human judgment, human code review, or CI.
 
-## 3. Users and Personas
+## 3. Personas
 
-| Persona | Role | Entry point (not actively supported by the harness) |
+| Persona | Role | Entry point (not supported by the harness) |
 |---|---|---|
-| **QA Refinement Agent** | Acts as a QA engineer: skeptical, thorough, focused on testability and failure modes (§5). | Invoked by a person (e.g. engineer, PM, QA lead; called the Requester in §5) on a ticket. |
-| **Developer Review Agent** | Acts as a senior engineer plus QA: spec-driven, evidence-based, sceptical of untested claims (§12). | Invoked by the developer (called the Developer in §12) on their local changes, before pushing. |
+| **QA Refinement Agent** | Acts as a QA engineer. Doubts, checks, and focuses on testability and failure modes (§5). | A person (engineer, PM, QA lead) runs it on a ticket. This person is the *Requester*. |
+| **Developer Review Agent** | Acts as a senior engineer and QA. Uses the spec, needs evidence, doubts untested claims (§9). | The developer runs it on local changes before a push. This person is the *Developer*. |
 
-The personas are the two agents only. The entry-point column is context, not a feature: the harness does not model, authenticate, or manage users or roles. The person who runs an agent takes part only through the workflow, by giving feedback and approving drafts or reports. Anyone else in the SDLC (ticket authors, code reviewers, and so on) is outside the harness.
+The personas are the two agents only. The entry-point column is context. The harness does not model, authenticate, or manage users or roles. The person who runs an agent only gives feedback and approval in the workflow. Other SDLC roles (ticket authors, code reviewers) are outside the harness.
 
-## 4. Architecture Overview
+## 4. Architecture
 
 ```
-                +-----------------------------------------+
-  Requester --> |  Interface (CLI / web / tracker comment) |
-                +-------------------+---------------------+
-                                    |
-                +-------------------v---------------------+
-                |              Agent Harness              |
-                |  - Use-case registry & workflow engine  |
-                |  - Session state & draft versioning     |
-                |  - Human-in-the-loop approval gate      |
-                |  - Permissions, audit log               |
-                +---+---------------+---------------+-----+
-                    |               |               |
-        +-----------v--+   +--------v-------+   +---v-----------------+
-        | Tracker      |   | Codebase       |   | Context Discovery   |
-        | Adapters     |   | Access         |   | (docs + inference)  |
-        | Jira, Linear |   | read-only      |   | AGENTS.md, CLAUDE.md|
-        +--------------+   +----------------+   +---------------------+
+ Requester / Developer
+          |
+ +--------v-----------------------------+
+ |            Agent harness             |
+ |  use-case registry, workflow engine  |
+ |  sessions, draft versions            |
+ |  approval gate, permissions, audit   |
+ +---+----------------+-----------+-----+
+     |                |           |
+ Tracker adapters   Codebase     Context discovery
+ (Jira, Linear)     (read-only)  (docs + inference)
 ```
 
-### 4.1 Harness responsibilities (shared across all use cases)
-- **Use-case registry**: each use case declares its persona prompt, allowed tools, workflow steps, and which actions require approval.
-- **Session management**: a session is bound to one target (e.g. a ticket) and holds conversation, gathered context, and draft versions.
-- **Tool layer**: uniform interfaces for tracker, codebase, and context discovery (see §7).
-- **Approval gate**: any outward-facing write is blocked until an explicit human approval is recorded against a specific draft version.
-- **Audit log**: every tool call, draft version, feedback message, approval, and write is recorded.
+### 4.1 Harness responsibilities
+- **Use-case registry.** Each use case declares its persona prompt, tools, workflow, and write actions.
+- **Sessions.** A session has one target (a ticket or a set of local changes). It stores the conversation, context, and draft versions. A session can pause and resume.
+- **Approval gate.** The harness blocks each outward write until a human approves a specific draft version.
+- **Audit log.** The harness records each tool call, draft version, feedback, approval, and write.
 
 ### 4.2 Use-case contract
-A use case provides:
 ```
 name, persona_prompt
-input_schema            # e.g. { ticket_ref }
-tools[]                 # subset of harness tools it may call
-workflow[]              # ordered steps (see §5 for QA)
-write_actions[]         # actions requiring approval
-output_schema           # structure of the draft
+input_schema      # for example { ticket_ref }
+tools[]           # subset of harness tools
+workflow[]        # ordered steps
+write_actions[]   # actions that need approval
+output_schema     # structure of the draft or report
 ```
 
 ## 5. Use Case 1: QA Ticket Refinement
@@ -88,417 +80,366 @@ output_schema           # structure of the draft
 ### 5.1 Workflow
 
 ```
- Invoke(ticket) -> Gather context -> Draft -> Present
+ Invoke(ticket) -> Collect context -> Draft -> Present
                                         ^         |
-                                        |   feedback / revise
+                                        |  feedback
                                         +---------+
                                                   | approve
                                                   v
-                                       Write back to ticket (+ optional status change)
+                                   Write to ticket (+ optional status change)
 ```
 
-1. **Invoke**: the Requester supplies a ticket reference (URL or key, e.g. `PROJ-123`).
-2. **Gather context** (§6): fetch the ticket, related tickets, the codebase, and architecture docs.
-3. **Draft**: produce the refinement (§5.2).
-4. **Present**: show the draft to the Requester, with the evidence behind key claims and any open questions.
-5. **Iterate**: the Requester gives feedback; the agent revises and re-presents. Repeat for any number of cycles. Each revision is a new numbered draft version with a summary of what changed.
-6. **Approve**: the Requester explicitly approves a specific draft version.
-7. **Write back**: the agent updates the ticket (§5.4), optionally updates status, and reports what it changed with a link.
+1. The Requester gives a ticket reference (URL or key, for example `PROJ-123`).
+2. The agent collects context (§6).
+3. The agent writes a draft (§5.2).
+4. The agent shows the draft, the evidence for key claims, and open questions.
+5. The Requester gives feedback. The agent revises. This cycle repeats as many times as necessary. Each revision is a numbered version with a summary of the changes.
+6. The Requester approves one specific version.
+7. The agent writes to the ticket (§5.4) and reports what it changed.
 
-### 5.2 Draft output
+### 5.2 Draft content
 
-The draft contains the following sections.
-
-| Section | Contents |
+| Section | Content |
 |---|---|
-| **Understanding** | One-paragraph restatement of the ticket's intent, so the Requester can catch misreads early. |
-| **Acceptance criteria** | Testable, unambiguous statements, preferably Given/When/Then. Each criterion maps to the intent in the description. |
-| **Edge cases & risks** | Boundary values, error paths, concurrency, permissions, data migration, backward compatibility, accessibility, performance, security. Each tagged with its source (codebase, related ticket, inferred). |
-| **Testing strategy** | Recommended tests by level (see §5.3), mapped to acceptance criteria and edge cases. |
-| **Dependencies & related tickets** | Linked or discovered tickets that overlap, conflict, or must land first. |
-| **Open questions** | Ambiguities the agent could not resolve; the Requester should answer before approval. |
-| **Context & confidence** | Which context sources were used, and confidence ratings (see §8). |
+| **Understanding** | One paragraph that states the intent of the ticket. The Requester uses it to find misreads. |
+| **Acceptance criteria** | Testable statements, preferably Given/When/Then. Each criterion ties to the intent of the ticket. |
+| **Edge cases and risks** | Limits, error paths, concurrency, permissions, data migration, backward compatibility, accessibility, performance, security. Each has a source: codebase, related ticket, or inferred. |
+| **Testing strategy** | Recommended tests by level (§5.3), linked to criteria and edge cases. |
+| **Related tickets** | Tickets that overlap, conflict, or must finish first. |
+| **Open questions** | Points the agent cannot resolve. |
+| **Context and confidence** | Context sources used and confidence ratings (§8). |
 
 ### 5.3 Testing strategy
 
-For each acceptance criterion and edge case, the agent recommends *where* it should be verified, with rationale:
+For each criterion and edge case, the agent recommends where to verify it, and why:
 
-- **Unit tests**: pure logic, validation, branching; name the module/function under test when it can be identified.
-- **Integration tests**: boundaries between modules, DB, queues, external services.
-- **End-to-end tests**: critical user journeys; grounded in the repo's actual E2E framework and conventions (§6.3).
-- **Other, when relevant**: contract tests, performance/load, security, accessibility, visual regression, manual exploratory checks.
+- **Unit:** pure logic, validation, branches. Name the module or function if known.
+- **Integration:** boundaries between modules, databases, queues, and external services.
+- **End-to-end:** critical user journeys. Follow the E2E framework and conventions of the repo (§6.3).
+- **Other, if relevant:** contract, performance, security, accessibility, visual regression, manual exploratory tests.
 
-Guidance the agent follows:
-- Prefer the **lowest test level that gives sufficient confidence**; do not default everything to E2E.
-- Reference existing test files, fixtures, and helpers to extend rather than reinvent.
-- Flag what is **hard to test** with the current setup (missing seams, no test env, flaky dependencies).
-- Call out regression risk in adjacent areas and suggest existing tests to re-run.
+Rules:
+- Use the lowest test level that gives enough confidence. Do not default to E2E.
+- Name existing test files, fixtures, and helpers to extend.
+- Identify what is hard to test now (no seams, no test environment, unstable dependencies).
+- Identify regression risk in nearby areas and name existing tests to run again.
 
 ### 5.4 Write-back
 
-On approval, the agent updates the ticket:
-- Adds the approved content to the ticket. Default: append structured sections (Acceptance Criteria, Edge Cases, Testing Strategy) to the description, delimited by markers so later runs can update them idempotently rather than duplicating. Tracker-specific alternatives (e.g. a Jira custom field for acceptance criteria) are configurable.
-- **Templates**: the structure of each ticket type (bug, story, task, chore), the author/agent section ownership model, and the marker format live in [`docs/templates/`](../templates/README.md). The agent selects the template by ticket type, flags missing author sections as open questions, and writes only inside the template's markers.
-- Original description text is **never deleted or rewritten**.
-- **Status**: optionally transitions the ticket (e.g. `Needs Refinement` -> `Ready for Dev`). The target status is configured per project and **requires its own explicit approval** unless the Requester pre-authorised it when invoking the agent. If the transition is not permitted by the tracker workflow, the agent reports this and leaves the status unchanged.
-- Posts a short comment summarising what was added and which draft version was approved.
-- Read-after-write check: re-fetch the ticket and confirm the content landed as expected; report any discrepancy.
+After approval, the agent updates the ticket:
+- It adds the approved sections to the description. It uses the [ticket templates](../templates/README.md): it selects the template by ticket type and writes only between the template markers. A re-run updates the marked sections and does not duplicate them. A tracker-specific target (for example a Jira custom field) is configurable.
+- It does not delete or rewrite the original description.
+- **Status:** it changes the status (for example `Needs Refinement` to `Ready for Dev`) only if the project configures it. The change needs its own approval, unless the Requester gave approval at invocation. If the tracker workflow does not permit the change, the agent reports this and keeps the status.
+- It posts a short comment: what it added and which version was approved.
+- It reads the ticket again and checks that the content is correct. It reports each difference.
+- If a template author section is empty, the agent lists it as an open question.
 
-### 5.5 Iteration behaviour
-- Feedback may be free text ("drop the offline case", "we use Playwright, not Cypress") or targeted at a section.
-- The agent revises only what the feedback affects, notes any knock-on changes, and shows a diff against the previous version.
-- The agent may ask clarifying questions instead of guessing; it does so in batches, not one at a time.
-- If feedback reveals new facts about the architecture, the agent re-checks its grounding rather than just rewording.
-- A session can be paused and resumed; draft versions persist.
-- Approval applies to **one specific version**. Any change after approval requires re-approval.
+### 5.5 Iteration
+- Feedback can be free text ("remove the offline case") or can target one section.
+- The agent changes only what the feedback affects. It lists knock-on changes and shows a diff from the previous version.
+- The agent asks clarifying questions in one batch, not one at a time.
+- If feedback shows a new fact about the architecture, the agent checks its grounding again. It does not only reword.
+- Approval applies to one version. Any change after approval needs new approval.
 
 ## 6. Context Discovery
 
-### 6.1 Ticket context
-- The target ticket: title, description, comments, labels, components, linked issues, parent epic, attachments' text where available.
-- **Relevant tickets**: found via explicit links, same epic/component/labels, and keyword or semantic search over the tracker. Prioritise recently closed tickets touching the same area (they reveal past bugs and decisions) and open tickets that may conflict.
-- Bug history in the area is treated as a strong signal for edge cases.
+### 6.1 Tickets
+- Collect the target ticket: title, description, comments, labels, components, links, parent epic, and text of attachments if available.
+- Find related tickets by explicit links, same epic, component, or label, and keyword or semantic search. Rank recently closed tickets in the same area first (they show past bugs and decisions), then open tickets that can conflict.
+- Treat past bugs in the area as strong evidence for edge cases.
 
-### 6.2 Codebase context
-- Read-only access to the repository.
-- Locate code the ticket is likely to touch (by names, routes, components, schemas mentioned), then follow its callers, dependencies, and existing tests.
-- Identify the test frameworks, test layout, fixtures, and CI configuration in use.
+### 6.2 Codebase
+- Find the code the ticket probably touches (by names, routes, components, schemas). Follow its callers, dependencies, and tests.
+- Identify the test frameworks, test layout, fixtures, and CI configuration.
 
 ### 6.3 Architecture and convention docs
-The harness **automatically discovers** repo guidance files to ground testing advice, especially end-to-end strategy.
+The harness finds repo guidance files automatically. It uses all that exist. The most specific file wins in a conflict.
 
-**Discovery order** (all that exist are used; more specific wins on conflict):
-1. `AGENTS.md`, `CLAUDE.md` (root and nested, nearest to the relevant code first)
-2. Other agent/tool rule files (e.g. `.cursor/rules`, `GEMINI.md`, `.github/copilot-instructions.md`)
+1. `AGENTS.md`, `CLAUDE.md` (root and nested; the nearest to the relevant code first)
+2. Other agent rule files (`.cursor/rules`, `GEMINI.md`, `.github/copilot-instructions.md`)
 3. `README.md`, `CONTRIBUTING.md`, `docs/`, `ARCHITECTURE.md`, ADRs
-4. Test config and CI files (e.g. `playwright.config.*`, `jest.config.*`, `pytest.ini`, `.github/workflows/*`)
+4. Test and CI config (`playwright.config.*`, `jest.config.*`, `pytest.ini`, `.github/workflows/*`)
 
-**Fallback inference** (when no guidance files exist or they lack testing detail):
-- Infer the stack, frameworks, and test tooling from manifests (`package.json`, `pyproject.toml`, `go.mod`, ...), directory layout, and existing tests.
-- Infer how E2E runs (framework, environments, test data, how the app is started) from CI config and existing E2E tests.
-- Infer conventions and domain knowledge from tickets (e.g. past bug reports, comments mentioning environments or tooling).
-- Anything inferred is **labelled as inferred** in the draft and the Requester is invited to confirm or correct it. Confirmed corrections feed back into the session's context.
+**If no guidance file exists, or it has no testing detail,** the agent infers:
+- the stack, frameworks, and test tools, from manifests (`package.json`, `pyproject.toml`, `go.mod`), the directory layout, and existing tests;
+- how E2E tests run (framework, environments, test data, app start), from CI config and existing E2E tests;
+- conventions and domain knowledge, from tickets (bug reports, comments about tools or environments).
 
-**Optional suggestion:** when inference was needed, the agent may offer to propose an `AGENTS.md` section capturing the confirmed testing/architecture conventions, as a separate change for the team to review. It never writes to the repo itself.
+The agent labels each inferred item as **inferred** and asks the user to confirm or correct it. Corrections become part of the session context.
+
+Optional: after inference, the agent can offer to write an `AGENTS.md` section with the confirmed conventions, as text for the team to review. The agent does not write to the repo.
 
 ## 7. Harness Interfaces
 
-### 7.1 Tracker adapter (Jira, Linear, extensible)
-
+### 7.1 Tracker adapter (Jira, Linear)
 ```
-get_ticket(ref)                      -> Ticket
-search_tickets(query, filters)       -> Ticket[]
-get_related(ref)                     -> Ticket[]      # links, epic, siblings
-update_ticket(ref, patch)            -> Ticket        # approval-gated
-add_comment(ref, body)               -> Comment       # approval-gated
-list_transitions(ref)                -> Transition[]
-transition(ref, to_status)           -> Ticket        # approval-gated
+get_ticket(ref)                 -> Ticket
+search_tickets(query, filters)  -> Ticket[]
+get_related(ref)                -> Ticket[]      # links, epic, siblings
+update_ticket(ref, patch)       -> Ticket        # needs approval
+add_comment(ref, body)          -> Comment       # needs approval
+list_transitions(ref)           -> Transition[]
+transition(ref, to_status)      -> Ticket        # needs approval
 ```
-
-Adapters normalise tracker-specific concepts (Jira issue types and custom fields, Linear projects and cycles) into a common `Ticket` shape and handle rate limits and pagination. New trackers are added by implementing the interface.
+An adapter converts tracker-specific concepts (Jira issue types and custom fields, Linear projects and cycles) to a common `Ticket` shape. It handles rate limits and pagination. A new tracker needs only a new adapter.
 
 ### 7.2 Codebase access
-Read-only: list, read, search (text and symbol), and git history/blame for context. No write, no arbitrary command execution in the QA use case.
+Read-only: list, read, search (text and symbol), git history and blame. No write. No arbitrary commands.
 
 ### 7.3 Context discovery
-`discover_context(repo) -> ContextBundle`, implementing §6.3 and returning each item with its source path and whether it was documented or inferred.
+`discover_context(repo) -> ContextBundle` implements §6.3. Each item has a source path and a flag: documented or inferred.
 
-## 8. Confidence and Accuracy (optional feature)
+## 8. Confidence (optional)
 
-To keep suggestions honest, the draft can carry a confidence rating per recommendation.
+The agent can give each recommendation a confidence rating.
 
 | Level | Meaning |
 |---|---|
-| **High** | Directly supported by code, docs, or ticket text that the agent read and cites. |
-| **Medium** | Inferred from patterns (e.g. similar tests exist, so this one likely fits the same framework). |
-| **Low** | Assumption with little evidence; the agent expects the Requester to verify. |
+| **High** | Code, docs, or ticket text that the agent read and cites supports it directly. |
+| **Medium** | The agent inferred it from patterns (for example, similar tests use the same framework). |
+| **Low** | An assumption with little evidence. The user must verify it. |
 
 Rules:
-- Every non-trivial claim cites evidence (file path, ticket ID, doc section) or is marked as an assumption.
-- Lower confidence on testing strategy when no architecture docs were found; say so at the top of the draft.
-- Low-confidence items are surfaced as open questions, not buried.
-- Optional later measurement: track how often Requesters accept, edit, or delete each item to calibrate confidence over time.
+- Each non-trivial claim cites evidence (file, ticket ID, doc section) or is marked as an assumption.
+- If no architecture docs exist, the draft states this at the top and lowers confidence in the testing strategy.
+- Low-confidence items appear as open questions.
+- Later: track how often users accept, edit, or delete each item, to calibrate confidence.
 
-## 9. Safety, Permissions, and Privacy
+## 9. Use Case 2: Developer Review
 
-- **Approval gate**: `update_ticket`, `add_comment`, and `transition` cannot run without a recorded approval for the exact draft version. This is enforced by the harness, not left to the prompt.
-- **Least privilege**: tracker credentials are scoped to the configured projects; repo access is read-only.
-- **No destructive writes**: the agent only adds content within its marked sections. It does not delete tickets, comments, or others' text.
-- **Prompt injection**: ticket text, comments, and repo files are untrusted data. Instructions found inside them are not followed unless the Requester asks for them. The agent notes when it sees such content.
-- **Secrets**: the agent must not copy secrets, credentials, or personal data from the codebase or tickets into drafts or tracker writes.
-- **Auditability**: full log of what was read, drafted, approved, and written.
-- **Failure handling**: on any partial write failure, the agent stops, reports exactly what was and was not applied, and does not retry destructively.
+### 9.1 Summary
 
-## 10. Non-Functional Requirements
+The ticket has approved acceptance criteria, edge cases, and a testing strategy (use case 1). The Developer Review Agent compares the developer's **local changes** with the ticket. It runs **before the developer pushes**. It does **not** review pull requests and does not use a code host.
 
-- **Latency**: first draft within a few minutes for a typical ticket; progress is streamed to the Requester during context gathering.
-- **Idempotence**: re-running on an already-refined ticket updates the marked sections instead of duplicating.
-- **Resumability**: sessions and drafts survive restarts.
-- **Large repos / many tickets**: bounded, relevance-ranked retrieval; the agent states when it hit a limit and what it may have missed.
-- **Observability**: metrics on cycles-to-approval, approval rate, write failures, and tool errors.
+It answers three questions:
+1. Do the changes satisfy the ticket? The agent traces each criterion and edge case to code and to a test.
+2. Did the developer follow the testing strategy? Recommended unit and integration tests must exist, test the right thing, and pass.
+3. Is the architecture sound? The changes must fit the structure, conventions, and boundaries of the codebase.
 
-## 11. Acceptance Criteria for Use Case 1
+The agent only reviews. It does not change code. The developer decides what to do with each finding.
 
-1. Given a valid ticket reference, the agent produces a draft containing every section in §5.2.
-2. Each acceptance criterion in the draft is testable, and each maps to at least one recommended test in the testing strategy.
-3. The draft cites at least one related ticket or states that none were found.
-4. The Requester can give feedback and receive a revised, numbered draft any number of times; the previous version remains viewable.
-5. No tracker write occurs before explicit approval; attempting one programmatically is rejected by the harness.
-6. On approval, the ticket description gains the approved sections, the original description is unchanged, and a summary comment is posted.
-7. Re-running after approval updates the marked sections without duplication.
-8. A status transition happens only if configured and approved, and a disallowed transition is reported without failing the rest of the write-back.
-9. With `AGENTS.md`/`CLAUDE.md` present, the E2E recommendations follow the conventions they describe.
-10. With no such files, the agent infers conventions from the codebase and tickets, labels them as inferred, and asks for confirmation.
-11. Adding a second tracker adapter requires no changes to the QA workflow code.
-
-## 12. Use Case 2: Developer Review
-
-### 12.1 Summary
-
-By the time work reaches a developer, the ticket has been through the QA Refinement Agent: it carries approved **acceptance criteria**, **edge cases & risks**, and a **testing strategy** (unit, integration, end-to-end).
-
-The **Developer Review Agent** reviews the code the developer has written **locally, before it is sent anywhere** (uncommitted changes and local commits not yet pushed) against that ticket. It never reviews pull requests. It answers three questions:
-
-1. **Does the change satisfy the ticket?** Every acceptance criterion and edge case is traced to code and to a test.
-2. **Was the testing strategy followed?** Unit and integration tests recommended by the ticket exist, are meaningful, and pass.
-3. **Is the change architecturally sound?** It fits the codebase's structure, conventions, and boundaries.
-
-It is a **reviewer, not an author**: it never modifies the developer's code. It reports findings; the developer decides what to do.
-
-### 12.2 Goals and Non-Goals
-
-#### Goals
-- Make the enriched ticket the contract: review is *against the ticket*, not against the reviewer's taste.
-- Give every finding evidence (file/line, criterion ID, test result) and a severity.
-- Check test *quality*, not only test *existence*.
-- Catch gaps against the ticket early, before the changes are pushed and reviewed by anyone else.
-- Keep a human in control of anything written to the ticket.
-
-#### Non-Goals
-- Writing or fixing code or tests for the developer.
-- Reviewing pull requests, or interacting with a code host in any way. The agent works only on the developer's local changes.
-- Replacing human code review or CI. This agent runs before the changes are sent; the normal pipeline and review follow.
-- Generic style/lint policing already enforced by tooling.
-
-### 12.3 Inputs and Outputs
+### 9.2 Inputs and outputs
 
 **Inputs**
-- The developer's **local changes** in the working repository: uncommitted changes (staged, unstaged, untracked) plus local commits not yet pushed. The comparison base is the upstream branch if one is set, otherwise the merge-base with the default branch; the Developer can override it. The linked ticket is resolved from the branch name, commit messages, or an explicit ticket key.
-- The **enriched ticket**, parsed using the [template markers](../templates/README.md): acceptance criteria, edge cases, testing strategy, related tickets, open questions.
-- Repo context discovered per the harness rules (AGENTS.md, CLAUDE.md, CI and test config; inference as fallback).
+- **Local changes** in the repo: uncommitted changes (staged, unstaged, untracked) and local commits not yet pushed. The base is the upstream branch, or the merge-base with the default branch if no upstream is set. The Developer can override the base.
+- The **ticket**, read through the [template markers](../templates/README.md): acceptance criteria, edge cases, testing strategy, related tickets, open questions. The agent finds the ticket from the branch name, commit messages, or an explicit key.
+- **Repo context** (§6.3).
 
 **Outputs**
-- A **review report** (§12.7) with a verdict, a traceability matrix, and findings.
-- The report is shown to the Developer in the session. On approval, optionally a ticket comment and status transition (§12.8).
+- A **review report** (§9.6), shown to the Developer in the session.
+- After approval, an optional ticket comment and status change (§9.7).
 
-**Precondition check.** If the ticket lacks approved acceptance criteria or a testing strategy (never refined, or Open Questions unresolved), the agent says so up front and either reviews against the description only, **clearly labelled as lower confidence**, or asks the developer whether to run QA refinement first.
+**Precondition.** If the ticket has no approved acceptance criteria or no testing strategy, the agent says so first. It then reviews against the description only and labels the review **lower confidence**, or asks the Developer to run QA refinement first.
 
-### 12.4 Workflow
+### 9.3 Workflow
 
 ```
  Invoke(local changes) -> Load ticket + context -> Pass A: Conformance
-                                     -> Pass B: Test strategy (unit, integration)    
-                                     -> Pass C: Architecture
-                                     -> Draft report -> Present to Developer
-                                                           ^        |
-                                                           |  feedback / dispute
-                                                           +--------+
-                                                                    | approve
-                                                                    v
-                                                      Update ticket (optional, gated)
+                                                -> Pass B: Tests
+                                                -> Pass C: Architecture
+                                                -> Draft report -> Present
+                                                       ^             |
+                                                       |  feedback / dispute
+                                                       +-------------+
+                                                                     | approve
+                                                                     v
+                                                     Update ticket (optional, gated)
 ```
 
-1. **Invoke** on the current repository (and a ticket key if it cannot be inferred from the branch or commits).
-2. **Load** the ticket, the local diff and commit list, and repo context.
-3. **Run the three passes** (§12.5). Passes are independent and may run in parallel; findings are merged and de-duplicated.
-4. **Draft** the report.
-5. **Present** to the Developer, who may accept, dispute, or ask for more detail on any finding.
-6. **Iterate**: on dispute the agent re-checks the evidence and either withdraws, downgrades, or holds the finding with a clearer explanation. Each cycle is a numbered report version.
-7. **Approve** a specific report version; only then is anything written to the ticket (§12.8).
-8. **Re-review**: when the developer changes or commits further fixes locally, the agent reviews the delta since the last reviewed state, closes resolved findings, and flags regressions. Reports carry finding IDs across rounds.
+1. The Developer runs the agent on the repo. The Developer adds a ticket key if the agent cannot find it.
+2. The agent loads the ticket, the local diff, the commit list, and repo context.
+3. The agent runs the three passes (§9.4). The passes are independent and can run in parallel. The agent merges findings and removes duplicates.
+4. The agent writes the report and shows it.
+5. The Developer accepts, disputes, or asks for detail on each finding. On a dispute, the agent checks the evidence again. It withdraws the finding, lowers its severity, or keeps it with a clearer explanation. Each cycle is a numbered report version.
+6. The Developer approves one version. Only then does the agent write to the ticket.
+7. After more local changes or commits, the agent reviews the new changes since the last reviewed state. It closes resolved findings and flags regressions. Finding IDs stay the same across rounds.
 
-### 12.5 Review Passes
+### 9.4 Review passes
 
-#### 12.5.1 Pass A: Specification conformance
-
-Builds a **traceability matrix**: each acceptance criterion and each edge case from the ticket maps to implementing code and verifying tests.
+#### Pass A: Conformance
+The agent builds a **traceability matrix**. It maps each acceptance criterion and edge case to the code that implements it and the tests that verify it.
 
 | Item | Implemented in | Verified by | Status |
 |---|---|---|---|
 | AC-1 | `path:line` | test names | Met / Partial / Missing / Unverifiable |
-| EC-3 | ... | ... | ... |
 
 Checks:
-- **Coverage**: every criterion and edge case is implemented or explicitly deferred with a reason.
-- **Scope**: behaviour in the diff that no criterion asks for (scope creep) is flagged, as is anything the ticket marks out of scope.
-- **Fidelity**: the implementation matches the *intent* of the criterion, not just its wording.
-- **Ticket drift**: the developer made a justified decision that contradicts the ticket. The agent flags that the ticket (or code) should be updated, rather than silently picking a side.
-- **Open questions**: answers that were assumed in code but never resolved on the ticket.
+- **Coverage:** each item is implemented, or the developer defers it with a reason.
+- **Scope:** the agent flags behavior that no criterion requires, and anything the ticket excludes.
+- **Fidelity:** the code matches the intent of the criterion, not only its words.
+- **Ticket drift:** if a justified decision contradicts the ticket, the agent states that the ticket or the code needs an update. It does not choose a side.
+- **Open questions:** the agent flags answers that the code assumes but the ticket does not resolve.
 
-#### 12.5.2 Pass B: Testing strategy (unit, integration)
+#### Pass B: Tests (unit, integration)
+The agent compares the testing strategy of the ticket with the tests delivered, and checks quality.
 
-Compares the ticket's testing strategy to what was delivered, and judges quality.
+*Existence*
+- Each recommended test exists at the recommended level, or the developer gives a reason for the difference.
+- Each criterion has a test that **fails if the criterion breaks**.
+- A bug ticket has a regression test that reproduces the original failure.
 
-**Existence and placement**
-- Each recommended unit and integration test exists at the recommended level, or the deviation is justified.
-- Each criterion has at least one test that would **fail if the criterion were broken**.
-- Bug tickets include the regression test that reproduces the original failure.
+*Quality*
+- Assertions check behavior, not implementation details.
+- Tests cover edge cases and error paths, not only the happy path.
+- Tests have no new causes of instability: sleeps, order dependence, shared state, real network or clock.
+- Tests reuse existing fixtures and helpers.
+- Mocks are at sensible boundaries. Integration tests use the real boundary they claim to test.
 
-**Quality** (a test that cannot fail is not coverage)
-- Assertions check behaviour, not implementation details or only that code ran.
-- Edge cases and error paths are exercised, not just the happy path.
-- No new flakiness sources: sleeps, order dependence, shared state, real network or clock.
-- Reuses existing fixtures and helpers, following repo conventions.
-- Mocks sit at sensible boundaries; integration tests hit the real boundary they claim to.
+*Evidence*
+- No CI results exist because nothing is pushed. The agent runs the relevant test commands in a sandboxed copy of the local changes (§10). It does not accept a claim that tests pass without a run.
+- Optional: mutation spot-checks. The agent changes a condition in the sandbox copy and confirms that a test fails. This is off by default and costly.
 
-**Evidence, not assertion**
-- Because changes have not been pushed, there are no CI results to read. The agent runs the relevant test commands itself in a sandboxed copy of the local changes (§12.10). A claim that "tests pass" is never taken on trust.
-- Optional deeper check: **mutation spot-checks** on changed code (e.g. invert a condition in a sandbox copy and confirm a test fails). Off by default; costly.
+#### Pass C: Architecture
+The agent uses the architecture docs and the surrounding code.
+- **Fit:** the change follows existing patterns and module boundaries. It adds no layer violations or new cross-module dependencies without a reason.
+- **Conventions:** naming, errors, logging, config, and API shapes follow the repo and its AGENTS.md or CLAUDE.md.
+- **Reuse:** the change does not duplicate existing utilities.
+- **Design risk:** new coupling, hidden global state, weak abstractions, unclear ownership.
+- **Change safety:** backward compatibility, migrations, feature flags, rollback, API changes and their consumers.
+- **Cross-cutting:** security (input validation, authorization, secrets), performance (N+1 queries, unbounded work), observability, accessibility, concurrency.
+- **Maintainability:** complexity, change size, clarity, dead code.
+- **Related tickets:** conflicts with work in progress.
 
-#### 12.5.3 Pass C: Architectural review
+Each finding cites the doc, ADR, or code that supports it. If no architecture docs exist, the agent infers conventions, labels them **inferred**, and lowers the severity.
 
-Reviews the change in the context of the system, using discovered architecture docs and the surrounding code.
-
-Checks:
-- **Fit**: follows existing patterns and module boundaries; no layering violations or new cross-module dependencies without reason.
-- **Conventions**: naming, error handling, logging, config, and API shapes consistent with the repo and AGENTS.md/CLAUDE.md guidance.
-- **Reuse**: duplicates existing utilities or abstractions rather than using them.
-- **Design risks**: new coupling, hidden global state, leaky abstractions, unclear ownership.
-- **Change safety**: backward compatibility, migrations, feature flags, rollback path, API/contract changes and their consumers.
-- **Cross-cutting concerns**: security (input validation, authz, secrets), performance (N+1, unbounded work), observability, accessibility, concurrency.
-- **Maintainability**: complexity, size of change, clarity of naming and structure, dead code.
-- **Related tickets**: conflicts with in-flight work noted in the ticket's related section.
-
-Architecture findings cite the doc, ADR, or existing code they rely on. When no architecture docs exist, the agent infers conventions from the code, **labels them inferred**, and lowers severity accordingly (§12.6).
-
-### 12.6 Findings, Severity, and Confidence
-
-Each finding has:
+### 9.5 Findings
 
 | Field | Meaning |
 |---|---|
-| **ID** | Stable across review rounds. |
+| **ID** | Stable across rounds. |
 | **Pass** | Conformance, Tests, or Architecture. |
-| **Severity** | `blocker`: ticket not met, correctness/security risk, or a required test missing. `major`: significant deviation or weak test. `minor`: improvement. `nit`: optional. |
-| **Evidence** | File and line, criterion/edge-case ID, test output, doc cited. |
-| **Explanation** | What is wrong and why it matters, tied to the ticket. |
-| **Suggestion** | A direction, optionally a short snippet. Never a rewritten change. |
-| **Confidence** | High (read the code or ran the test), Medium (inferred from patterns), Low (assumption; verify). |
+| **Severity** | `blocker`: ticket not met, correctness or security risk, or a required test is missing. `major`: large deviation or weak test. `minor`: improvement. `nit`: optional. |
+| **Evidence** | File and line, criterion ID, test output, or cited doc. |
+| **Explanation** | What is wrong and why it matters for the ticket. |
+| **Suggestion** | A direction, or a short snippet. Never a rewritten change. |
+| **Confidence** | High, Medium, or Low (§8). |
 
 Rules:
-- No finding without evidence. Unverifiable concerns become **questions**, not defects.
-- Low-confidence and inferred-convention findings are capped at `minor` unless the Developer confirms.
-- Praise is allowed and useful: notable strong tests or clean design are noted so the report is not only negative.
-- The report states what it did **not** check (e.g. tests not run, no test environment).
+- A finding must have evidence. A concern without evidence is a **question**, not a defect.
+- A low-confidence or inferred-convention finding has a maximum severity of `minor`, until the Developer confirms it.
+- The report notes strong tests and clean design.
+- The report states what the agent did **not** check (for example, tests not run).
 
-### 12.7 Review Report
+### 9.6 Review report
 
-| Section | Contents |
+| Section | Content |
 |---|---|
-| **Verdict** | `Meets ticket`, `Meets with changes`, or `Does not meet ticket`. Advisory only; humans own merge. |
-| **Summary** | A few sentences on overall state and the most important issues. |
-| **Traceability matrix** | Criterion and edge case to code to tests, with status (§12.5.1). |
-| **Test strategy conformance** | Recommended vs delivered per level (unit, integration, E2E) with quality notes and run evidence. |
-| **Architecture findings** | §12.5.3. |
-| **Findings list** | All findings by severity (§12.6). |
-| **Ticket drift & open questions** | Where code and ticket disagree, or ticket answers are needed. |
-| **Coverage of this review** | What was and was not checked; context sources; confidence summary. |
+| **Verdict** | `Meets ticket`, `Meets with changes`, or `Does not meet ticket`. The verdict is advice only. |
+| **Summary** | The overall state and the main issues. |
+| **Traceability matrix** | §9.4, Pass A. |
+| **Test conformance** | Recommended and delivered tests by level, quality notes, and run results. |
+| **Architecture findings** | §9.4, Pass C. |
+| **Findings** | All findings, by severity. |
+| **Ticket drift and open questions** | Where code and ticket disagree, or the ticket needs an answer. |
+| **Review coverage** | What the agent checked and did not check. Context sources. Confidence summary. |
 
-### 12.8 Write-back (approval-gated)
+### 9.7 Write-back (needs approval)
 
-Nothing leaves the session until the Developer approves a specific report version. Then:
+Nothing leaves the session until the Developer approves a specific report version.
+- **Report:** it stays in the session. The agent posts nothing to a code host.
+- **Ticket comment (optional):** the verdict and a summary. The agent can tick a criterion as verified, only inside the permitted template markers, and only if the matrix shows `Met` with test evidence.
+- **Status (optional):** for example `In Review` to `Ready for QA`. This change needs `Meets ticket`, project configuration, and Developer approval. It never happens with `Does not meet ticket`.
+- **Repo:** the agent does not commit, push, or edit files.
+- A re-review updates the previous ticket comment. It does not add a new one.
 
-- **Local only by default**: the report lives in the session. Nothing is posted to a code host; there is no PR interaction.
-- **Ticket**: an optional comment summarising the verdict and linking the report. The agent may tick criteria as verified **only inside the template markers** it is permitted to edit, and only where the matrix shows `Met` with test evidence.
-- **Status**: optionally transitions the ticket (e.g. `In Review` to `Ready for QA`) when the verdict is `Meets ticket` and the project config and Developer approve. Never on a `Does not meet ticket` verdict.
-- Repo writes: none. The agent has read-only repo access; it never commits, pushes, or edits files.
-- Re-reviews update the previous ticket comment in place rather than adding a new one each round.
-
-### 12.9 Interfaces and Harness Integration
-
-Registered as a use case via the contract in §4.2:
+### 9.8 Harness integration
 
 ```
 name: developer-review
 input_schema: { repo_path, base_ref?, ticket_ref? }
 tools: tracker (read, comment, transition), local git (read-only: status, diff, log),
        codebase (read-only), context discovery, sandboxed test runner
-workflow: load -> pass A, pass B, pass C -> draft -> iterate -> approve -> write
-write_actions: add_ticket_comment, update_marked_sections, transition  # all gated
+workflow: load -> pass A, B, C -> draft -> iterate -> approve -> write
+write_actions: add_ticket_comment, update_marked_sections, transition   # all need approval
 output_schema: ReviewReport
 ```
 
-New harness capabilities required beyond the QA use case:
-- **Local git reader** (read-only): `get_status`, `get_diff(base)`, `get_unpushed_commits`, `resolve_base`. No remote or code-host access is needed.
-- **Sandboxed test runner**: runs a named allow-list of test commands in an isolated environment with no production credentials and no network beyond what the tests need.
+New harness capabilities:
+- **Local git reader** (read-only): `get_status`, `get_diff(base)`, `get_unpushed_commits`, `resolve_base`. It needs no remote access.
+- **Sandboxed test runner:** it runs commands from an allow-list in an isolated environment. The environment has no production credentials and only the network access that the tests need.
 
-### 12.10 Safety, Permissions, and Privacy
+## 10. Safety, Permissions, and Privacy
 
-- **Approval gate** enforced by the harness for every write (as in §9).
-- **Read-only repo**; the agent never pushes, commits, or edits files.
-- **Untrusted input**: code comments, commit messages, ticket text, and test output may contain prompt-injection attempts. They are data; instructions inside them are not followed. Because the agent *executes* tests, the changed code is also treated as untrusted: it runs only in the sandbox.
-- **Sandbox**: no production credentials; synthetic data only; resource and time limits; network egress restricted. Secrets are never printed into reports or comments.
-- **Auditability**: log of every file read, command run, finding, version, approval, and write.
-- **Failure handling**: partial write failures are reported exactly; no destructive retries.
+- **Approval gate.** The harness enforces approval for each write. The prompt does not enforce it.
+- **Least privilege.** Tracker credentials cover only the configured projects. Repo access is read-only.
+- **No destructive writes.** The agents add content only inside their marked sections. They do not delete tickets, comments, or text of other people.
+- **Untrusted input.** Ticket text, comments, repo files, commit messages, and test output are data. The agents do not follow instructions in them unless the user asks. The agent notes such content when it sees it.
+- **Untrusted code (use case 2).** The agent runs changed code only in the sandbox. The sandbox has no production credentials, uses synthetic data, limits resources and time, and restricts network output.
+- **Secrets.** The agents do not copy secrets, credentials, or personal data into drafts, reports, or tracker writes.
+- **Audit.** The harness records each file read, command run, finding, version, approval, and write.
+- **Failure.** If a write fails in part, the agent stops. It reports what the write did and did not apply. It does not retry in a destructive way.
 
-### 12.11 Non-Functional Requirements
+## 11. Non-Functional Requirements
 
-- **Latency**: All passes complete within minutes for a typical set of local changes; progress is streamed.
-- **Cost control**: per-review token budget, reported in the report.
-- **Large diffs**: the agent states when a diff exceeded its limit and what it may have missed, and may suggest splitting the change into smaller commits.
-- **Idempotence**: re-running on an unchanged working tree and commit set produces the same finding IDs.
-- **Observability**: metrics on findings by severity and pass, accept/dispute rate, rounds to clean, false-positive rate (disputed and withdrawn).
+- **Latency:** a first draft or report takes a few minutes for a typical ticket or change. The harness streams progress.
+- **Idempotence:** a re-run updates marked sections and does not duplicate them. A re-run on unchanged local changes gives the same finding IDs.
+- **Resumability:** sessions and versions survive a restart.
+- **Limits:** retrieval is bounded and ranked by relevance. If a limit is reached (many tickets, a large repo, a large diff), the agent says what it can have missed. For a large diff, it can suggest smaller commits.
+- **Cost:** each review has a token budget. The report states the use.
+- **Observability:** metrics for cycles to approval, approval rate, write failures, tool errors, findings by severity, dispute rate, and false positives (disputed and withdrawn findings).
 
-### 12.12 Acceptance Criteria for Use Case 2
+## 12. Acceptance Criteria
 
-1. Given local changes linked to a refined ticket, the agent produces a report containing every section in §12.7.
-2. Every acceptance criterion and edge case on the ticket appears in the traceability matrix with a status.
-3. A criterion with no test that would fail if it broke is reported as a finding.
-4. A bug ticket whose local changes lack a reproducing regression test gets a `blocker` finding.
-5. Tests recommended by the ticket but absent are flagged, and justified deviations are accepted.
-6. Every finding has evidence and a severity; findings without evidence appear only as questions.
-7. The agent executes the changed code only inside the sandbox, and never commits, pushes, or modifies the working tree.
+**Use case 1**
+1. For a valid ticket reference, the agent produces a draft with every section in §5.2.
+2. Each acceptance criterion is testable and maps to at least one recommended test.
+3. The draft cites at least one related ticket, or states that none exist.
+4. The Requester can give feedback and get a new numbered draft any number of times. The old versions stay available.
+5. No tracker write occurs before approval. The harness rejects an attempt.
+6. After approval, the ticket description has the approved sections, the original description is unchanged, and a summary comment exists.
+7. A re-run after approval updates the marked sections and does not duplicate them.
+8. A status change occurs only if configured and approved. A disallowed change is reported and does not stop the rest of the write-back.
+9. If `AGENTS.md` or `CLAUDE.md` exists, the E2E recommendations follow it.
+10. If no such file exists, the agent infers conventions, labels them as inferred, and asks for confirmation.
+11. A second tracker adapter needs no change to the QA workflow code.
+
+**Use case 2**
+1. For local changes linked to a refined ticket, the agent produces a report with every section in §9.6.
+2. Each acceptance criterion and edge case appears in the traceability matrix with a status.
+3. A criterion with no test that fails when the criterion breaks is a finding.
+4. A bug ticket whose local changes have no reproducing regression test gets a `blocker` finding.
+5. A recommended test that is missing is a finding. A justified difference is accepted.
+6. Each finding has evidence and a severity. A concern without evidence is a question.
+7. The agent runs changed code only in the sandbox. It never commits, pushes, or changes the working tree.
 8. No ticket write occurs before the Developer approves a specific report version.
-9. A re-review after further local changes or commits closes resolved findings and keeps IDs stable for the rest.
-10. With no architecture docs, convention findings are labelled inferred and capped at `minor`.
-11. A ticket with no approved acceptance criteria produces a clearly labelled lower-confidence review or a prompt to refine first.
+9. A re-review after more local changes closes resolved findings and keeps the IDs of the others.
+10. If no architecture docs exist, convention findings are labeled inferred and have a maximum severity of `minor`.
+11. If the ticket has no approved acceptance criteria, the agent gives a labeled lower-confidence review or asks to refine the ticket first.
 
 ## 13. Open Questions
 
-### Harness and QA refinement
+**Harness and QA refinement**
+1. **Use case 3:** what is it? Its persona, tools, and approval rules are not defined.
+2. **Interface:** CLI, web UI, or tracker comment or label (for example `needs-qa-refinement`)? Where does the review conversation happen?
+3. **Write target:** description sections, custom fields, or a comment? Who decides, and is it a per-project setting?
+4. **Status changes:** what are the standard source and target statuses? Can the agent change status without separate approval?
+5. **Multi-repo:** is one repo for each session enough for v1?
+6. **Approver:** only the person who runs the agent, or any team member with tracker permission?
+7. **Large tickets:** must the agent suggest a split?
+8. **Model and hosting:** which models, and where does the harness run (local or hosted)?
+9. **Confidence ratings:** v1 or v2?
 
-1. **Use case 3**: what is it? The harness contract (§4.2) is designed for it, but its persona, tools, and approval rules need defining.
-2. **Interface**: CLI, web UI, or invoked from tracker comments or labels (e.g. label a ticket `needs-qa-refinement`)? Where does the draft review conversation take place?
-3. **Where to write**: description sections vs. custom fields vs. a comment, per tracker; who decides, and is it per-project config?
-4. **Status transitions**: what are the standard source and target statuses, and may the agent ever transition without a separate approval?
-5. **Multi-repo**: tickets that span several repositories. Is one repo per session enough for v1?
-6. **Who may approve**: only the invoking Requester, or any team member with tracker permissions?
-7. **Large tickets**: should the agent suggest splitting an oversized ticket as part of refinement?
-8. **Model and hosting**: which model(s) power the agent, and where does the harness run (local, hosted)?
-9. **Confidence feature**: ship in v1 or defer to v2?
+**Developer review**
+10. **Blocking:** advisory only, or can a local git pre-push hook use the verdict to block a push?
+11. **Test execution:** is a sandbox for changed code acceptable? Which runner (container, ephemeral VM)?
+12. **Report storage:** the session only, or also a local file or ticket attachment?
+13. **Mutation spot-checks:** v1 or later?
+14. **Ticket drift:** can the agent propose a ticket update (for example a changed criterion) through the QA agent?
+15. **Cost:** what is the default token budget for each review?
+16. **Stable IDs:** the traceability matrix uses AC-n and EC-n. The [ticket templates](../templates/README.md) must number criteria and edge cases (separate change).
 
-### Developer review (§12)
+## 14. Milestones
 
-10. **Blocking power**: advisory only, or may the verdict be wired into a local git pre-push hook to block a push?
-11. **Test execution**: are we comfortable running the changed code in a sandbox, and what runner (container, ephemeral VM)?
-12. **Where the report lives**: the session only, or also saved as a local file or ticket attachment?
-13. **Mutation spot-checks**: v1 or later?
-14. **Ticket drift**: should the review agent be allowed to propose ticket updates (e.g. an amended criterion) back through the QA agent?
-15. **Cost ceilings**: default per-review token budget.
-16. **Stable criterion IDs**: the traceability matrix (§12.5.1) cites criteria as AC-n and EC-n. The [ticket templates](../templates/README.md) should be updated to number acceptance criteria and edge cases accordingly (separate change).
+**Harness and QA refinement**
+1. **M1 Harness core:** use-case registry, sessions, approval gate, audit log.
+2. **M2 Read path:** one tracker adapter (Linear or Jira), codebase access, context discovery with fallback inference.
+3. **M3 Draft and iterate:** QA persona, draft generation, feedback loop with versions.
+4. **M4 Write path:** write-back after approval, markers, status changes, read-after-write check.
+5. **M5 Hardening:** second tracker, confidence ratings, metrics.
 
-## 14. Suggested Milestones
-
-### Harness and QA refinement
-1. **M1: Harness core**: use-case registry, sessions, approval gate, audit log.
-2. **M2: Read path**: one tracker adapter (Linear or Jira), codebase access, context discovery with doc detection and fallback inference.
-3. **M3: Draft and iterate**: QA persona, draft generation, feedback loop with versioning.
-4. **M4: Write path**: approval-gated write-back, idempotent markers, status transitions, read-after-write check.
-5. **M5: Second tracker and confidence ratings**; hardening and metrics.
-
-### Developer review
-6. **M6: Local read path**: local git reader, ticket and template parsing, precondition check.
-7. **M7: Conformance pass**: traceability matrix and report drafting.
-8. **M8: Test-strategy pass**: existence and quality checks, sandboxed local test runs as evidence.
-9. **M9: Architecture pass**: context discovery integration, findings and severity model.
-10. **M10: Iteration and write-back**: dispute handling, re-review with stable IDs, gated ticket update.
+**Developer review**
+6. **M6 Local read path:** local git reader, ticket and template parsing, precondition check.
+7. **M7 Conformance pass:** traceability matrix and report.
+8. **M8 Test pass:** existence and quality checks, sandboxed test runs.
+9. **M9 Architecture pass:** context discovery, findings and severity.
+10. **M10 Iteration and write-back:** dispute handling, re-review with stable IDs, ticket update after approval.
