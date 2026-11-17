@@ -1,0 +1,13 @@
+[project]
+name = "harness"
+version = "0.1.0"
+description = "A minimal agent harness built on the Claude API"
+requires-python = ">=3.10"
+dependencies = ["anthropic"]
+
+[project.scripts]
+harness = "harness.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
