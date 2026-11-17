@@ -1,20 +1,23 @@
-# Spec: Agent Harness & QA Ticket Refinement Agent
+# Spec: Agent Harness, QA Refinement & Developer Review Agents
 
 | | |
 |---|---|
 | **Status** | Draft for review |
-| **Scope** | Agent harness (shared platform) + Use case 1: QA ticket refinement |
-| **Out of scope (this doc)** | Use cases 2 and 3 (see [Open Questions](#12-open-questions)) |
+| **Scope** | Agent harness (shared platform) + Use case 1: QA ticket refinement (§5) + Use case 2: developer review (§12) |
+| **Out of scope (this doc)** | Use case 3 (see [Open Questions](#13-open-questions)) |
+| **Related** | [Ticket templates](../templates/README.md) |
 
 ## 1. Summary
 
 This app is an **agent harness**: a shared runtime that hosts discrete, role-specific agents. Each agent is a *use case* with its own persona, tools, workflow, and approval rules, but all share the same infrastructure for issue-tracker access, codebase access, context discovery, human-in-the-loop review, and audit.
 
-The harness is designed to support **three discrete use cases**. This document fully specifies the first:
+The harness is designed to support **three discrete use cases**. This document specifies the first two:
 
-1. **QA Refinement Agent** (this doc): takes a ticket from an issue tracker (Jira, Linear, ...), enriches it with acceptance criteria, edge cases, and a testing strategy grounded in the codebase and related tickets, iterates with a human until approved, then writes the result back to the ticket.
-2. *Use case 2: TBD.*
+1. **QA Refinement Agent** (§5): takes a ticket from an issue tracker (Jira, Linear, ...), enriches it with acceptance criteria, edge cases, and a testing strategy grounded in the codebase and related tickets, iterates with a human until approved, then writes the result back to the ticket.
+2. **Developer Review Agent** (§12): takes the code a developer has written for an enriched ticket and reviews it against the ticket's acceptance criteria and testing strategy, plus an architectural pass, reporting findings to the developer.
 3. *Use case 3: TBD.*
+
+The two use cases form a pipeline: the QA agent's output (the enriched ticket) is the Developer Review agent's input.
 
 ## 2. Goals and Non-Goals
 
@@ -23,7 +26,7 @@ The harness is designed to support **three discrete use cases**. This document f
 - Ground every suggestion in real evidence: the codebase, linked/related tickets, and architecture docs.
 - Keep a human in control: nothing is written to the tracker without explicit approval.
 - Be tracker-agnostic (Jira, Linear first) and repo-doc-agnostic (AGENTS.md, CLAUDE.md, etc.).
-- Make the harness reusable so use cases 2 and 3 are configuration plus a workflow, not a rewrite.
+- Make the harness reusable so each new use case is configuration plus a workflow, not a rewrite. Use case 2 (§12) is the first test of this.
 
 ### Non-Goals
 - Writing or running tests. The agent *recommends* a testing strategy; it does not implement it.
@@ -38,6 +41,9 @@ The harness is designed to support **three discrete use cases**. This document f
 | **Requester** (human) | Engineer, PM, or QA lead who invokes the agent on a ticket and reviews drafts. Owns approval. |
 | **QA Refinement Agent** | Acts as a QA engineer: skeptical, thorough, focused on testability and failure modes. |
 | **Ticket author** (human, passive) | May be notified via the tracker when the ticket is updated. |
+| **Developer** (human) | Wrote the change; invokes the Developer Review Agent, reads findings, responds, fixes. Owns approval of review reports (§12). |
+| **Human reviewer** (human) | Optional; may consume the review report to focus their own review. |
+| **Developer Review Agent** | Acts as a senior engineer plus QA: spec-driven, evidence-based, sceptical of untested claims (§12). |
 
 ## 4. Architecture Overview
 
@@ -233,7 +239,7 @@ Rules:
 - **Large repos / many tickets**: bounded, relevance-ranked retrieval; the agent states when it hit a limit and what it may have missed.
 - **Observability**: metrics on cycles-to-approval, approval rate, write failures, and tool errors.
 
-## 11. Acceptance Criteria for This Spec's Implementation
+## 11. Acceptance Criteria for Use Case 1
 
 1. Given a valid ticket reference, the agent produces a draft containing every section in §5.2.
 2. Each acceptance criterion in the draft is testable, and each maps to at least one recommended test in the testing strategy.
@@ -247,9 +253,222 @@ Rules:
 10. With no such files, the agent infers conventions from the codebase and tickets, labels them as inferred, and asks for confirmation.
 11. Adding a second tracker adapter requires no changes to the QA workflow code.
 
-## 12. Open Questions
+## 12. Use Case 2: Developer Review
 
-1. **Use cases 2 and 3**: what are they? The harness contract (§4.2) is designed for them, but their personas, tools, and approval rules need definition in follow-up specs.
+### 12.1 Summary
+
+By the time work reaches a developer, the ticket has been through the QA Refinement Agent: it carries approved **acceptance criteria**, **edge cases & risks**, and a **testing strategy** (unit, integration, end-to-end).
+
+The **Developer Review Agent** reviews the code the developer has written (a branch or pull request) against that ticket. It answers three questions:
+
+1. **Does the change satisfy the ticket?** Every acceptance criterion and edge case is traced to code and to a test.
+2. **Was the testing strategy followed?** Unit and integration tests recommended by the ticket exist, are meaningful, and pass.
+3. **Is the change architecturally sound?** It fits the codebase's structure, conventions, and boundaries.
+
+It is a **reviewer, not an author**: it never modifies the developer's code. It reports findings; the developer decides what to do.
+
+### 12.2 Goals and Non-Goals
+
+#### Goals
+- Make the enriched ticket the contract: review is *against the ticket*, not against the reviewer's taste.
+- Give every finding evidence (file/line, criterion ID, test result) and a severity.
+- Check test *quality*, not only test *existence*.
+- Keep a human in control of what is posted to the pull request and the ticket.
+
+#### Non-Goals
+- Writing or fixing code or tests for the developer.
+- Replacing human code review. This agent is an additional reviewer; humans still approve merges.
+- Replacing CI. The agent reads CI results; it does not substitute for the pipeline.
+- Generic style/lint policing already enforced by tooling.
+
+### 12.3 Inputs and Outputs
+
+**Inputs**
+- A **pull request or branch** (diff, commits, CI results) linked to a ticket. The ticket is resolved from the PR description, branch name, or explicit reference.
+- The **enriched ticket**, parsed using the [template markers](../templates/README.md): acceptance criteria, edge cases, testing strategy, related tickets, open questions.
+- Repo context discovered per the harness rules (AGENTS.md, CLAUDE.md, CI and test config; inference as fallback).
+
+**Outputs**
+- A **review report** (§12.7) with a verdict, a traceability matrix, and findings.
+- On approval: PR comments, and optionally a ticket comment and status transition (§12.8).
+
+**Precondition check.** If the ticket lacks approved acceptance criteria or a testing strategy (never refined, or Open Questions unresolved), the agent says so up front and either reviews against the description only, **clearly labelled as lower confidence**, or asks the developer whether to run QA refinement first.
+
+### 12.4 Workflow
+
+```
+ Invoke(PR) -> Load ticket + context -> Pass A: Conformance
+                                     -> Pass B: Test strategy (unit, integration)    
+                                     -> Pass C: Architecture
+                                     -> Draft report -> Present to Developer
+                                                           ^        |
+                                                           |  feedback / dispute
+                                                           +--------+
+                                                                    | approve
+                                                                    v
+                                                      Post to PR / ticket (gated)
+```
+
+1. **Invoke** with a PR URL or branch (and ticket key if it cannot be inferred).
+2. **Load** the ticket, the diff, CI results, and repo context.
+3. **Run the three passes** (§12.5). Passes are independent and may run in parallel; findings are merged and de-duplicated.
+4. **Draft** the report.
+5. **Present** to the Developer, who may accept, dispute, or ask for more detail on any finding.
+6. **Iterate**: on dispute the agent re-checks the evidence and either withdraws, downgrades, or holds the finding with a clearer explanation. Each cycle is a numbered report version.
+7. **Approve** a specific report version; only then are comments posted (§12.8).
+8. **Re-review**: when the developer pushes fixes, the agent reviews the delta, closes resolved findings, and flags regressions. Reports carry finding IDs across rounds.
+
+### 12.5 Review Passes
+
+#### 12.5.1 Pass A: Specification conformance
+
+Builds a **traceability matrix**: each acceptance criterion and each edge case from the ticket maps to implementing code and verifying tests.
+
+| Item | Implemented in | Verified by | Status |
+|---|---|---|---|
+| AC-1 | `path:line` | test names | Met / Partial / Missing / Unverifiable |
+| EC-3 | ... | ... | ... |
+
+Checks:
+- **Coverage**: every criterion and edge case is implemented or explicitly deferred with a reason.
+- **Scope**: behaviour in the diff that no criterion asks for (scope creep) is flagged, as is anything the ticket marks out of scope.
+- **Fidelity**: the implementation matches the *intent* of the criterion, not just its wording.
+- **Ticket drift**: the developer made a justified decision that contradicts the ticket. The agent flags that the ticket (or code) should be updated, rather than silently picking a side.
+- **Open questions**: answers that were assumed in code but never resolved on the ticket.
+
+#### 12.5.2 Pass B: Testing strategy (unit, integration)
+
+Compares the ticket's testing strategy to what was delivered, and judges quality.
+
+**Existence and placement**
+- Each recommended unit and integration test exists at the recommended level, or the deviation is justified.
+- Each criterion has at least one test that would **fail if the criterion were broken**.
+- Bug tickets include the regression test that reproduces the original failure.
+
+**Quality** (a test that cannot fail is not coverage)
+- Assertions check behaviour, not implementation details or only that code ran.
+- Edge cases and error paths are exercised, not just the happy path.
+- No new flakiness sources: sleeps, order dependence, shared state, real network or clock.
+- Reuses existing fixtures and helpers, following repo conventions.
+- Mocks sit at sensible boundaries; integration tests hit the real boundary they claim to.
+
+**Evidence, not assertion**
+- The agent reads CI results and, where permitted, runs the relevant test commands in a sandbox (§12.10). A claim that "tests pass" is never taken on trust.
+- Optional deeper check: **mutation spot-checks** on changed code (e.g. invert a condition in a sandbox copy and confirm a test fails). Off by default; costly.
+
+#### 12.5.3 Pass C: Architectural review
+
+Reviews the change in the context of the system, using discovered architecture docs and the surrounding code.
+
+Checks:
+- **Fit**: follows existing patterns and module boundaries; no layering violations or new cross-module dependencies without reason.
+- **Conventions**: naming, error handling, logging, config, and API shapes consistent with the repo and AGENTS.md/CLAUDE.md guidance.
+- **Reuse**: duplicates existing utilities or abstractions rather than using them.
+- **Design risks**: new coupling, hidden global state, leaky abstractions, unclear ownership.
+- **Change safety**: backward compatibility, migrations, feature flags, rollback path, API/contract changes and their consumers.
+- **Cross-cutting concerns**: security (input validation, authz, secrets), performance (N+1, unbounded work), observability, accessibility, concurrency.
+- **Maintainability**: complexity, size of change, clarity of naming and structure, dead code.
+- **Related tickets**: conflicts with in-flight work noted in the ticket's related section.
+
+Architecture findings cite the doc, ADR, or existing code they rely on. When no architecture docs exist, the agent infers conventions from the code, **labels them inferred**, and lowers severity accordingly (§12.6).
+
+### 12.6 Findings, Severity, and Confidence
+
+Each finding has:
+
+| Field | Meaning |
+|---|---|
+| **ID** | Stable across review rounds. |
+| **Pass** | Conformance, Tests, or Architecture. |
+| **Severity** | `blocker`: ticket not met, correctness/security risk, or a required test missing. `major`: significant deviation or weak test. `minor`: improvement. `nit`: optional. |
+| **Evidence** | File and line, criterion/edge-case ID, test or CI output, doc cited. |
+| **Explanation** | What is wrong and why it matters, tied to the ticket. |
+| **Suggestion** | A direction, optionally a short snippet. Never a rewritten PR. |
+| **Confidence** | High (read the code or ran the test), Medium (inferred from patterns), Low (assumption; verify). |
+
+Rules:
+- No finding without evidence. Unverifiable concerns become **questions**, not defects.
+- Low-confidence and inferred-convention findings are capped at `minor` unless the Developer confirms.
+- Praise is allowed and useful: notable strong tests or clean design are noted so the report is not only negative.
+- The report states what it did **not** check (e.g. tests not run, no CI access).
+
+### 12.7 Review Report
+
+| Section | Contents |
+|---|---|
+| **Verdict** | `Meets ticket`, `Meets with changes`, or `Does not meet ticket`. Advisory only; humans own merge. |
+| **Summary** | A few sentences on overall state and the most important issues. |
+| **Traceability matrix** | Criterion and edge case to code to tests, with status (§12.5.1). |
+| **Test strategy conformance** | Recommended vs delivered per level (unit, integration, E2E) with quality notes and run evidence. |
+| **Architecture findings** | §12.5.3. |
+| **Findings list** | All findings by severity (§12.6). |
+| **Ticket drift & open questions** | Where code and ticket disagree, or ticket answers are needed. |
+| **Coverage of this review** | What was and was not checked; context sources; confidence summary. |
+
+### 12.8 Write-back (approval-gated)
+
+Nothing leaves the session until the Developer approves a specific report version. Then:
+
+- **PR comments**: findings as inline review comments on the relevant lines, and the summary as one top-level comment. Findings are posted as a **comment review, never an approving or request-changes review**, unless the project explicitly configures otherwise.
+- **Ticket**: an optional comment summarising the verdict and linking the report. The agent may tick criteria as verified **only inside the template markers** it is permitted to edit, and only where the matrix shows `Met` with test evidence.
+- **Status**: optionally transitions the ticket (e.g. `In Review` to `Ready for QA`) when the verdict is `Meets ticket` and the project config and Developer approve. Never on a `Does not meet ticket` verdict.
+- Repo writes: none. The agent has read-only repo access.
+- Re-reviews update the previous comments in place or resolve them, rather than piling on.
+
+### 12.9 Interfaces and Harness Integration
+
+Registered as a use case via the contract in §4.2:
+
+```
+name: developer-review
+input_schema: { pr_ref, ticket_ref? }
+tools: tracker (read, comment, transition), vcs/PR (read diff, CI status, post review comments),
+       codebase (read-only), context discovery, sandboxed test runner
+workflow: load -> pass A, pass B, pass C -> draft -> iterate -> approve -> write
+write_actions: post_pr_comments, add_ticket_comment, update_marked_sections, transition  # all gated
+output_schema: ReviewReport
+```
+
+New harness capabilities required beyond the QA use case:
+- **VCS adapter** (GitHub first): `get_pr`, `get_diff`, `get_ci_status`, `post_review_comments`, `update_comment`.
+- **Sandboxed test runner**: runs a named allow-list of test commands in an isolated environment with no production credentials and no network beyond what the tests need.
+
+### 12.10 Safety, Permissions, and Privacy
+
+- **Approval gate** enforced by the harness for every write (as in §9).
+- **Read-only repo**; the agent never pushes, commits, or edits files.
+- **Untrusted input**: PR descriptions, code comments, commit messages, ticket text, and test output may contain prompt-injection attempts. They are data; instructions inside them are not followed. Because the agent *executes* tests, code in the PR is also untrusted: it runs only in the sandbox.
+- **Sandbox**: no production credentials; synthetic data only; resource and time limits; network egress restricted. Secrets are never printed into reports or comments.
+- **Auditability**: log of every file read, command run, finding, version, approval, and write.
+- **Failure handling**: partial write failures are reported exactly; no destructive retries.
+
+### 12.11 Non-Functional Requirements
+
+- **Latency**: All passes complete within minutes for a typical PR; progress is streamed.
+- **Cost control**: per-review token budget, reported in the report.
+- **Large diffs**: the agent states when a diff exceeded its limit and what it may have missed, and may suggest splitting the PR.
+- **Idempotence**: re-running on the same commit produces the same finding IDs.
+- **Observability**: metrics on findings by severity and pass, accept/dispute rate, rounds to clean, false-positive rate (disputed and withdrawn).
+
+### 12.12 Acceptance Criteria for Use Case 2
+
+1. Given a PR linked to a refined ticket, the agent produces a report containing every section in §12.7.
+2. Every acceptance criterion and edge case on the ticket appears in the traceability matrix with a status.
+3. A criterion with no test that would fail if it broke is reported as a finding.
+4. A bug ticket whose PR lacks a reproducing regression test gets a `blocker` finding.
+5. Tests recommended by the ticket but absent are flagged, and justified deviations are accepted.
+6. Every finding has evidence and a severity; findings without evidence appear only as questions.
+7. The agent executes PR code only inside the sandbox.
+8. No PR comment or ticket write occurs before the Developer approves a specific report version.
+9. A re-review after new commits closes resolved findings and keeps IDs stable for the rest.
+10. With no architecture docs, convention findings are labelled inferred and capped at `minor`.
+11. A ticket with no approved acceptance criteria produces a clearly labelled lower-confidence review or a prompt to refine first.
+
+## 13. Open Questions
+
+### Harness and QA refinement
+
+1. **Use case 3**: what is it? The harness contract (§4.2) is designed for it, but its persona, tools, and approval rules need defining.
 2. **Interface**: CLI, web UI, or invoked from tracker comments or labels (e.g. label a ticket `needs-qa-refinement`)? Where does the draft review conversation take place?
 3. **Where to write**: description sections vs. custom fields vs. a comment, per tracker; who decides, and is it per-project config?
 4. **Status transitions**: what are the standard source and target statuses, and may the agent ever transition without a separate approval?
@@ -259,10 +478,28 @@ Rules:
 8. **Model and hosting**: which model(s) power the agent, and where does the harness run (local, hosted)?
 9. **Confidence feature**: ship in v1 or defer to v2?
 
-## 13. Suggested Milestones
+### Developer review (§12)
 
+10. **Blocking power**: advisory only, or may the verdict gate merge via a required status check?
+11. **Test execution**: are we comfortable running PR code in a sandbox, and what runner (container, CI job, ephemeral VM)?
+12. **Where the report lives**: PR comments only, or also as a ticket attachment or a file in the repo?
+13. **Mutation spot-checks**: v1 or later?
+14. **Ticket drift**: should the review agent be allowed to propose ticket updates (e.g. an amended criterion) back through the QA agent?
+15. **Cost ceilings**: default per-review token budget.
+16. **Stable criterion IDs**: the traceability matrix (§12.5.1) cites criteria as AC-n and EC-n. The [ticket templates](../templates/README.md) should be updated to number acceptance criteria and edge cases accordingly (separate change).
+
+## 14. Suggested Milestones
+
+### Harness and QA refinement
 1. **M1: Harness core**: use-case registry, sessions, approval gate, audit log.
 2. **M2: Read path**: one tracker adapter (Linear or Jira), codebase access, context discovery with doc detection and fallback inference.
 3. **M3: Draft and iterate**: QA persona, draft generation, feedback loop with versioning.
 4. **M4: Write path**: approval-gated write-back, idempotent markers, status transitions, read-after-write check.
 5. **M5: Second tracker and confidence ratings**; hardening and metrics.
+
+### Developer review
+6. **M6: PR read path**: VCS adapter, ticket and template parsing, precondition check.
+7. **M7: Conformance pass**: traceability matrix and report drafting.
+8. **M8: Test-strategy pass**: existence and quality checks, CI evidence, sandboxed test runner.
+9. **M9: Architecture pass**: context discovery integration, findings and severity model.
+10. **M10: Iteration and write-back**: dispute handling, re-review with stable IDs, gated PR and ticket comments.
