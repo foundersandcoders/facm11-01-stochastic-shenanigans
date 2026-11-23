@@ -7,7 +7,7 @@ A minimal agent loop on the Claude API (`claude-opus-5-5`). No tools yet: prompt
 
 ```bash
 uv tool install --editable .       # installs the `qa_harness` command globally
-export ANTHROPIC_API_KEY=...        # or `ant auth login`
+cp .env.example .env               # then put your key in .env
 qa_harness                          # opens a conversation (/exit or Ctrl-D quits)
 ```
 

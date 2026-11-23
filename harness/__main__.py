@@ -1,9 +1,12 @@
 """Conversational CLI: `qa_harness`. /exit or Ctrl-D quits."""
 
+from dotenv import load_dotenv
+
 from harness.agent import Agent
 
 
 def main():
+    load_dotenv()  # reads ANTHROPIC_API_KEY from the repo's .env
     agent = Agent()
     while True:
         try:

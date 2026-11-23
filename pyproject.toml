@@ -3,7 +3,10 @@ name = "harness"
 version = "0.1.0"
 description = "A minimal agent harness built on the Claude API"
 requires-python = ">=3.10"
-dependencies = ["anthropic"]
+dependencies = [
+    "anthropic",
+    "python-dotenv>=1.2.4",
+]
 
 [project.scripts]
 qa_harness = "harness.__main__:main"
