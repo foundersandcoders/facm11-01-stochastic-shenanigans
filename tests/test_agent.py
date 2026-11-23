@@ -1,0 +1,107 @@
+from types import SimpleNamespace
+
+import pytest
+
+import harness.agent
+from harness.agent import MODEL, Agent
+
+
+class FakeStream:
+    def __init__(self, chunks, stop_reason):
+        self.text_stream = iter(chunks)
+        self._final = SimpleNamespace(
+            content=[SimpleNamespace(type="text", text="".join(chunks))],
+            stop_reason=stop_reason,
+        )
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def get_final_message(self):
+        return self._final
+
+
+class FakeClient:
+    """Stands in for anthropic.Anthropic(); returns queued replies in order."""
+
+    def __init__(self):
+        self.replies = []
+        self.calls = []
+        self.messages = SimpleNamespace(stream=self._stream)
+
+    def reply(self, *chunks, stop_reason="end_turn"):
+        self.replies.append(FakeStream(list(chunks), stop_reason))
+
+    def _stream(self, **kwargs):
+        # Snapshot: the agent mutates its history after the call.
+        self.calls.append({**kwargs, "messages": list(kwargs["messages"])})
+        return self.replies.pop(0)
+
+
+@pytest.fixture
+def client(monkeypatch):
+    fake = FakeClient()
+    monkeypatch.setattr(harness.agent.anthropic, "Anthropic", lambda: fake)
+    return fake
+
+
+def test_streams_text_chunks_to_callback(client):
+    client.reply("Hel", "lo")
+    chunks = []
+
+    Agent().run("hi", on_text=chunks.append)
+
+    assert chunks == ["Hel", "lo"]
+
+
+def test_records_user_and_assistant_turns(client):
+    client.reply("Hello")
+    agent = Agent()
+
+    agent.run("hi", on_text=lambda t: None)
+
+    assert [m["role"] for m in agent.messages] == ["user", "assistant"]
+    assert agent.messages[0]["content"] == "hi"
+    assert agent.messages[1]["content"][0].text == "Hello"
+
+
+def test_sends_prior_history_on_next_turn(client):
+    client.reply("OK")
+    client.reply("42")
+    agent = Agent()
+
+    agent.run("My favourite number is 7.", on_text=lambda t: None)
+    agent.run("Times 6?", on_text=lambda t: None)
+
+    sent = client.calls[1]["messages"]
+    assert [m["role"] for m in sent] == ["user", "assistant", "user"]
+    assert sent[0]["content"] == "My favourite number is 7."
+    assert sent[2]["content"] == "Times 6?"
+
+
+def test_uses_configured_model_and_max_tokens(client):
+    client.reply("ok")
+
+    Agent().run("hi", on_text=lambda t: None)
+
+    assert client.calls[0]["model"] == MODEL
+    assert client.calls[0]["max_tokens"] == 64000
+
+
+def test_reports_non_end_turn_stop_reason(client, capsys):
+    client.reply("partial", stop_reason="max_tokens")
+
+    Agent().run("hi", on_text=lambda t: None)
+
+    assert "[stopped: max_tokens]" in capsys.readouterr().out
+
+
+def test_silent_on_normal_end_turn(client, capsys):
+    client.reply("done")
+
+    Agent().run("hi", on_text=lambda t: None)
+
+    assert "[stopped" not in capsys.readouterr().out

@@ -11,3 +11,9 @@ cp .env.example .env               # then put your key in .env
 qa_harness                          # opens a conversation (/exit or Ctrl-D quits)
 ```
 
+Run the unit tests (no API key or network needed):
+
+```bash
+uv run pytest
+```
+
