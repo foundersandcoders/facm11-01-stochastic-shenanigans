@@ -8,14 +8,6 @@ A minimal agent loop on the Claude API (`claude-opus-5-5`). No tools yet: prompt
 ```bash
 uv tool install --editable .       # installs the `qa_harness` command globally
 export ANTHROPIC_API_KEY=...        # or `ant auth login`
-qa_harness                          # opens a conversation (/reset, /exit, Ctrl-D)
-qa_harness "first message"          # opens a conversation starting with that message
+qa_harness                          # opens a conversation (/exit or Ctrl-D quits)
 ```
 
-From Python:
-
-```python
-from harness import Agent
-agent = Agent()                     # model, system, effort, max_tokens are configurable
-print(agent.run("Hello"))
-```
