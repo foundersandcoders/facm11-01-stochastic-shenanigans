@@ -11,3 +11,4 @@ cp .env.example .env               # then put your key in .env
 qa_harness                          # opens a conversation (/exit or Ctrl-D quits)
 ```
 
+Each session writes a trace to `traces/<timestamp>.jsonl` (gitignored), one line per turn: prompt, response content, stop reason, token usage, latency and API request ID.

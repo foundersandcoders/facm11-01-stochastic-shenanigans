@@ -8,6 +8,7 @@ from harness.agent import Agent
 def main():
     load_dotenv()  # reads ANTHROPIC_API_KEY from the repo's .env
     agent = Agent()
+    print(f"trace: {agent.trace_path}")
     while True:
         try:
             prompt = input("\n> ").strip()
