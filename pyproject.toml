@@ -6,7 +6,7 @@ requires-python = ">=3.10"
 dependencies = ["anthropic"]
 
 [project.scripts]
-harness = "harness.__main__:main"
+qa_harness = "harness.__main__:main"
 
 [build-system]
 requires = ["hatchling"]
