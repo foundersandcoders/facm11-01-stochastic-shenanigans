@@ -111,3 +111,40 @@ def test_incomplete_oauth_warns_naming_what_is_missing(monkeypatch, caplog):
 
     assert discover() == []
     assert "oauth auth incomplete" in caplog.text and "ATLASSIAN_OAUTH_CLOUD_ID" in caplog.text
+
+
+def test_jira_service_account_exchanges_credentials_for_a_token(monkeypatch):
+    import harness.mcp.jira as jira_mod
+
+    clear_env(monkeypatch)
+    monkeypatch.setenv("ATLASSIAN_SERVICE_CLIENT_ID", "cid")
+    monkeypatch.setenv("ATLASSIAN_SERVICE_CLIENT_SECRET", "secret")
+    monkeypatch.setenv("JIRA_URL", "https://x.atlassian.net")
+    posted = []
+    monkeypatch.setattr(
+        jira_mod, "_post_json", lambda url, payload: posted.append((url, payload)) or {"access_token": "AT"}
+    )
+    monkeypatch.setattr(jira_mod, "_cloud_id", lambda url: "cloud-123")
+
+    (jira,) = discover()
+
+    assert posted == [
+        (
+            "https://auth.atlassian.com/oauth/token",
+            {"grant_type": "client_credentials", "client_id": "cid", "client_secret": "secret"},
+        )
+    ]
+    assert jira.env["ATLASSIAN_OAUTH_ACCESS_TOKEN"] == "AT"
+    assert jira.env["ATLASSIAN_OAUTH_CLOUD_ID"] == "cloud-123"
+    assert "ATLASSIAN_SERVICE_CLIENT_SECRET" not in jira.env  # secret stays out of the child
+
+
+def test_jira_service_account_failure_is_a_warning_not_a_crash(monkeypatch, caplog):
+    import harness.mcp.jira as jira_mod
+
+    clear_env(monkeypatch)
+    monkeypatch.setenv("ATLASSIAN_SERVICE_CLIENT_ID", "cid")
+    monkeypatch.setenv("ATLASSIAN_SERVICE_CLIENT_SECRET", "secret")
+
+    assert discover() == []  # no cloud id and no JIRA_URL
+    assert "service-account auth failed" in caplog.text and "JIRA_URL" in caplog.text
