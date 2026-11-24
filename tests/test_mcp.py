@@ -6,20 +6,71 @@ import pytest
 
 import harness.mcp as mcp_pkg
 from harness.mcp import MCPServer, MCPToolbox, discover
+from harness.mcp.base import is_read_only
 
 FAKE = str(Path(__file__).with_name("fake_mcp_server.py"))
 
 
 @pytest.fixture
-def toolbox():
+def toolbox(tmp_path):
     box = MCPToolbox(
         [
             MCPServer("fake", sys.executable, [FAKE]),
             MCPServer("missing", "definitely-not-a-real-binary"),
-        ]
+        ],
+        log_dir=tmp_path,
     ).start()
     yield box
     box.close()
+
+
+def test_server_stderr_goes_to_a_log_file_not_the_terminal(toolbox, capfd):
+    toolbox.call("fake__boom", {})
+    toolbox.close()  # flushes and stops the server
+
+    assert "FAKE-SERVER-STDERR" not in capfd.readouterr().err
+    log = toolbox.log_path("fake").read_text()
+    assert "FAKE-SERVER-STDERR banner" in log
+    assert "FAKE-SERVER-STDERR boom called" in log
+
+
+def test_read_only_comes_from_annotations_or_is_assumed_false(toolbox):
+    assert toolbox.is_read_only("fake__echo")  # readOnlyHint=True
+    assert not toolbox.is_read_only("fake__boom")  # unannotated, no read verb
+    assert not toolbox.is_read_only("nope__x")
+
+
+@pytest.mark.parametrize(
+    "name, read_only",
+    [
+        ("jira_get_issue", True),
+        ("jira_search", True),
+        ("jira_batch_get_changelogs", True),
+        ("jira_create_issue", False),
+        ("jira_transition_issue", False),
+        ("jira_add_comment", False),
+        ("jira_download_attachments", False),
+        ("get_or_create_thing", False),
+        ("discord_send", False),
+        ("mystery", False),
+    ],
+)
+def test_unannotated_tools_are_classified_by_name(name, read_only):
+    from mcp.types import Tool
+
+    tool = Tool(name=name, input_schema={"type": "object"})
+    assert is_read_only(tool) is read_only
+
+
+def test_annotation_beats_the_name():
+    from mcp.types import Tool, ToolAnnotations
+
+    tool = Tool(
+        name="get_and_reset",
+        input_schema={"type": "object"},
+        annotations=ToolAnnotations(read_only_hint=False),
+    )
+    assert is_read_only(tool) is False
 
 
 def test_lists_tools_in_claude_format_namespaced_by_server(toolbox):

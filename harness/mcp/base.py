@@ -6,10 +6,13 @@ only describes how to launch its server; everything else lives here.
 
 import asyncio
 import logging
+import os
 import re
 import threading
 from contextlib import AsyncExitStack
 from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
@@ -18,6 +21,32 @@ log = logging.getLogger(__name__)
 
 SEPARATOR = "__"  # exposed tool name = <server><SEPARATOR><tool>
 _BAD_CHARS = re.compile(r"[^a-zA-Z0-9_-]")  # Claude API tool-name charset
+
+# Used only when a server doesn't annotate its tools with readOnlyHint.
+# A tool counts as read-only if its name has a read verb and no write verb;
+# anything else is treated as a write, so unknown tools are gated.
+_READ_VERBS = {"get", "search", "list", "read", "fetch", "find", "view", "describe"}
+_WRITE_VERBS = {
+    "create", "update", "delete", "remove", "add", "set", "edit", "transition",
+    "post", "send", "link", "upload", "download", "assign", "move",
+}
+
+
+def default_log_dir():
+    """Where MCP server stderr goes: $QA_HARNESS_LOG_DIR, else the XDG state dir."""
+    if os.environ.get("QA_HARNESS_LOG_DIR"):
+        return Path(os.environ["QA_HARNESS_LOG_DIR"]).expanduser()
+    state = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
+    return Path(state) / "qa_harness" / "logs"
+
+
+def is_read_only(tool):
+    """Classify an MCP tool: trust its readOnlyHint, else guess from its name."""
+    hint = tool.annotations.read_only_hint if tool.annotations else None
+    if hint is not None:
+        return hint
+    words = set(re.split(r"[^a-z]+", tool.name.lower()))
+    return bool(words & _READ_VERBS) and not words & _WRITE_VERBS
 
 
 @dataclass
@@ -38,8 +67,10 @@ class MCPToolbox:
     and exit the stdio contexts itself, hence the `_main` / stop-event shape.
     """
 
-    def __init__(self, servers):
+    def __init__(self, servers, log_dir=None):
         self._servers = list(servers)
+        self.log_dir = Path(log_dir) if log_dir else default_log_dir()
+        self._read_only = {}  # exposed tool name -> bool
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._loop.run_forever, daemon=True)
         self._ready = threading.Event()
@@ -56,6 +87,12 @@ class MCPToolbox:
 
     def definitions(self):
         return list(self._definitions)
+
+    def is_read_only(self, name):
+        return self._read_only.get(name, False)
+
+    def log_path(self, server_name):
+        return self.log_dir / f"mcp-{server_name}.log"
 
     def call(self, name, arguments):
         """Run a tool. Returns (text, is_error); never raises for tool failures."""
@@ -86,7 +123,10 @@ class MCPToolbox:
                     try:
                         await self._connect(stack, server)
                     except Exception as exc:  # one bad server must not stop the rest
-                        log.warning("MCP server %r unavailable: %s", server.name, exc)
+                        log.warning(
+                            "MCP server %r unavailable: %s (server log: %s)",
+                            server.name, exc, self.log_path(server.name),
+                        )
                 self._ready.set()
                 await self._stop.wait()
         finally:
@@ -96,12 +136,19 @@ class MCPToolbox:
         params = StdioServerParameters(
             command=server.command, args=server.args, env=server.env or None
         )
-        read, write = await stack.enter_async_context(stdio_client(params))
+        # The server's stderr (banners, tracebacks) goes to a log file, not the
+        # user's terminal; the model already gets the error via the tool result.
+        self.log_dir.mkdir(parents=True, exist_ok=True)
+        errlog = stack.enter_context(open(self.log_path(server.name), "a", encoding="utf-8"))
+        errlog.write(f"--- {datetime.now().isoformat(timespec='seconds')} start {server.command}\n")
+        errlog.flush()
+        read, write = await stack.enter_async_context(stdio_client(params, errlog=errlog))
         session = await stack.enter_async_context(ClientSession(read, write))
         await session.initialize()
         for tool in (await session.list_tools()).tools:
             name = _BAD_CHARS.sub("_", f"{server.name}{SEPARATOR}{tool.name}")[:64]
             self._sessions[name] = (session, tool.name)
+            self._read_only[name] = is_read_only(tool)
             self._definitions.append(
                 {
                     "name": name,
