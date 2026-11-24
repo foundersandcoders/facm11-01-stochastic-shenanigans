@@ -1,0 +1,242 @@
+{
+  "collections": [
+    { "handle": "dice-and-chance", "title": "Dice & Chance", "blurb": "Instruments of controlled uncertainty." },
+    { "handle": "wearables", "title": "Wearables", "blurb": "Dress for the distribution you want." },
+    { "handle": "home-and-hearth", "title": "Home & Hearth", "blurb": "Domestic variance, lovingly sourced." },
+    { "handle": "snacks", "title": "Statistical Snacks", "blurb": "Sample size: one mouth." }
+  ],
+  "products": [
+    {
+      "handle": "allegedly-fair-die",
+      "title": "The Allegedly Fair Die",
+      "tagline": "Passed every test we ran. We ran one.",
+      "description": "A hand-finished resin die with a certificate of fairness signed by an intern. Rolls are independent, identically distributed and, in our experience, mostly sixes.",
+      "collection": "dice-and-chance",
+      "glyph": "die",
+      "hue": 18,
+      "price": 1200,
+      "tags": ["bestseller", "gift"],
+      "variants": [
+        { "id": "die-d6", "label": "D6", "stock": 40 },
+        { "id": "die-d20", "label": "D20", "stock": 25 },
+        { "id": "die-d100", "label": "D100 (ambitious)", "stock": 6 }
+      ]
+    },
+    {
+      "handle": "two-headed-coin",
+      "title": "Unbiased Two-Headed Coin",
+      "tagline": "P(heads) = 1. Totally unbiased about it.",
+      "description": "Settle any dispute with perfect confidence. Heads, as it turns out, is what we all wanted anyway.",
+      "collection": "dice-and-chance",
+      "glyph": "coin",
+      "hue": 44,
+      "price": 800,
+      "tags": ["gift"],
+      "variants": [{ "id": "coin-std", "label": "Brass", "stock": 60 }]
+    },
+    {
+      "handle": "monte-carlo-mug",
+      "title": "Monte Carlo Mug",
+      "tagline": "Fills to a random level. Every sip is a simulation.",
+      "description": "A 350ml ceramic mug whose fill line was determined by 10,000 random draws and one stern committee. Dishwasher safe in most universes.",
+      "collection": "home-and-hearth",
+      "glyph": "mug",
+      "hue": 200,
+      "price": 1800,
+      "tags": ["bestseller"],
+      "variants": [
+        { "id": "mug-s", "label": "Small", "stock": 30 },
+        { "id": "mug-l", "label": "Large", "stock": 12 }
+      ]
+    },
+    {
+      "handle": "markov-chain-hoodie",
+      "title": "Markov Chain Hoodie",
+      "tagline": "Next size depends only on your current size.",
+      "description": "A memoryless heavyweight hoodie. It doesn't care how you got here, only where you are right now. Brushed fleece interior, state-transition cuffs.",
+      "collection": "wearables",
+      "glyph": "hoodie",
+      "hue": 265,
+      "price": 6400,
+      "tags": ["new"],
+      "variants": [
+        { "id": "hoodie-s", "label": "S", "stock": 8 },
+        { "id": "hoodie-m", "label": "M", "stock": 14 },
+        { "id": "hoodie-l", "label": "L", "stock": 9 },
+        { "id": "hoodie-xl", "label": "XL", "stock": 0 }
+      ]
+    },
+    {
+      "handle": "gaussian-blur-sunglasses",
+      "title": "Gaussian Blur Sunglasses",
+      "tagline": "Smooths out the sharp edges of your day.",
+      "description": "Polarised lenses with a sigma of 3.5. Rejects outliers, softens deadlines, flatters everyone at the 68th percentile.",
+      "collection": "wearables",
+      "glyph": "glasses",
+      "hue": 330,
+      "price": 3800,
+      "tags": [],
+      "variants": [{ "id": "glasses-std", "label": "One size (σ = 3.5)", "stock": 20 }]
+    },
+    {
+      "handle": "law-of-large-numbers-socks",
+      "title": "Law of Large Numbers Socks",
+      "tagline": "Pack of 30. Eventually, two will match.",
+      "description": "Thirty socks in assorted colours. Given enough wash cycles, the expected number of matching pairs converges to something wearable.",
+      "collection": "wearables",
+      "glyph": "socks",
+      "hue": 150,
+      "price": 2900,
+      "tags": ["gift"],
+      "variants": [
+        { "id": "socks-m", "label": "Medium", "stock": 35 },
+        { "id": "socks-l", "label": "Large", "stock": 22 }
+      ]
+    },
+    {
+      "handle": "random-walk-boots",
+      "title": "Random Walk Boots",
+      "tagline": "You'll get there. Eventually. Probably.",
+      "description": "Trail boots with a drunkard's-walk tread. Expected displacement after n steps: root n. Expected blisters: also root n.",
+      "collection": "wearables",
+      "glyph": "boots",
+      "hue": 28,
+      "price": 12000,
+      "tags": ["new"],
+      "variants": [
+        { "id": "boots-8", "label": "UK 8", "stock": 4 },
+        { "id": "boots-9", "label": "UK 9", "stock": 5 },
+        { "id": "boots-10", "label": "UK 10", "stock": 3 }
+      ]
+    },
+    {
+      "handle": "outlier-hat",
+      "title": "The Outlier Hat",
+      "tagline": "Three standard deviations from every other hat.",
+      "description": "A bucket hat so far from the mean that it has been excluded from the dataset. Wear it and be excluded too.",
+      "collection": "wearables",
+      "glyph": "hat",
+      "hue": 95,
+      "price": 3100,
+      "tags": [],
+      "variants": [{ "id": "hat-os", "label": "One size", "stock": 15 }]
+    },
+    {
+      "handle": "bayesian-prior-candle",
+      "title": "Bayesian Prior Candle",
+      "tagline": "Smells exactly like you expected it to.",
+      "description": "A soy candle scented with cedar, vanilla and your existing beliefs. Burns for 40 hours, updating its aroma slightly with every new piece of evidence.",
+      "collection": "home-and-hearth",
+      "glyph": "candle",
+      "hue": 38,
+      "price": 2200,
+      "tags": ["gift"],
+      "variants": [
+        { "id": "candle-weak", "label": "Weak prior", "stock": 18 },
+        { "id": "candle-strong", "label": "Strong prior", "stock": 18 }
+      ]
+    },
+    {
+      "handle": "seed-42-succulent",
+      "title": "Seed 42 Succulent",
+      "tagline": "Grows identically every single time.",
+      "description": "A fully reproducible houseplant. Same leaves, same pot, same slightly smug demeanour on every run. Pass --seed 42 to the watering can.",
+      "collection": "home-and-hearth",
+      "glyph": "plant",
+      "hue": 140,
+      "price": 1500,
+      "tags": ["bestseller"],
+      "variants": [{ "id": "plant-42", "label": "Seed 42", "stock": 50 }]
+    },
+    {
+      "handle": "jar-of-entropy",
+      "title": "Jar of Entropy (Sealed)",
+      "tagline": "Contents are increasing. Do not open.",
+      "description": "A sealed glass jar containing a carefully ordered arrangement of glitter. Check back in a week; it will not look the same. Second-law compliant.",
+      "collection": "home-and-hearth",
+      "glyph": "jar",
+      "hue": 290,
+      "price": 2700,
+      "tags": ["new"],
+      "variants": [{ "id": "jar-std", "label": "500ml", "stock": 11 }]
+    },
+    {
+      "handle": "type-one-error-alarm",
+      "title": "Type I Error Smoke Alarm",
+      "tagline": "Detects fires that are not there. Often.",
+      "description": "Our alpha is a generous 0.30, so you will never, ever miss a fire. You will, however, be woken at 3am by a piece of toast. Batteries included.",
+      "collection": "home-and-hearth",
+      "glyph": "alarm",
+      "hue": 5,
+      "price": 3500,
+      "tags": [],
+      "variants": [{ "id": "alarm-std", "label": "α = 0.30", "stock": 9 }]
+    },
+    {
+      "handle": "black-swan-plush",
+      "title": "Black Swan Plush",
+      "tagline": "Rare, unpredictable, and currently out of stock.",
+      "description": "Nobody saw this restock coming. Nobody will. Join the waitlist and be surprised.",
+      "collection": "home-and-hearth",
+      "glyph": "swan",
+      "hue": 250,
+      "price": 4200,
+      "tags": [],
+      "variants": [{ "id": "swan-std", "label": "Standard", "stock": 0 }]
+    },
+    {
+      "handle": "central-limit-tea",
+      "title": "Central Limit Tea",
+      "tagline": "n ≥ 30 bags. Tastes normal no matter what.",
+      "description": "A box of 30 assorted teas. Whatever the distribution of the individual bags, the average cup is reliably, comfortingly, bell-shaped.",
+      "collection": "snacks",
+      "glyph": "tea",
+      "hue": 160,
+      "price": 1400,
+      "tags": ["bestseller", "gift"],
+      "variants": [{ "id": "tea-30", "label": "30 bags", "stock": 45 }]
+    },
+    {
+      "handle": "regression-to-the-mean-bagel",
+      "title": "Regression to the Mean Bagel",
+      "tagline": "Exceptional bagels get a little more average.",
+      "description": "Half a dozen bagels. The first one is incredible. Each subsequent one is, statistically, a bit less so. Plan your day accordingly.",
+      "collection": "snacks",
+      "glyph": "bagel",
+      "hue": 36,
+      "price": 600,
+      "tags": [],
+      "variants": [
+        { "id": "bagel-6", "label": "Box of 6", "stock": 70 },
+        { "id": "bagel-12", "label": "Box of 12", "stock": 30 }
+      ]
+    },
+    {
+      "handle": "high-variance-trail-mix",
+      "title": "High Variance Trail Mix",
+      "tagline": "One bag is all chocolate. The next is all raisins.",
+      "description": "The mean bag is excellent. Your actual bag will be nothing like it. Sold by weight, experienced by luck.",
+      "collection": "snacks",
+      "glyph": "mix",
+      "hue": 12,
+      "price": 900,
+      "tags": ["new"],
+      "variants": [
+        { "id": "mix-200", "label": "200g", "stock": 55 },
+        { "id": "mix-500", "label": "500g", "stock": 20 }
+      ]
+    },
+    {
+      "handle": "p-hacking-starter-kit",
+      "title": "P-Hacking Starter Kit",
+      "tagline": "p < 0.05 or your money back.",
+      "description": "Includes a spreadsheet, twelve slightly different hypotheses and a sticker reading 'significant*'. Ethics sold separately. Actually, not sold at all.",
+      "collection": "dice-and-chance",
+      "glyph": "kit",
+      "hue": 70,
+      "price": 4900,
+      "tags": ["new"],
+      "variants": [{ "id": "kit-std", "label": "Starter", "stock": 13 }]
+    }
+  ]
+}

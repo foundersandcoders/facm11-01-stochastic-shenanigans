@@ -1,0 +1,38 @@
+name: QA
+
+# NOTE: GitHub only runs workflows from the repository root's .github/workflows/.
+# This copy documents the pipeline for the demo app; copy it there (with
+# `working-directory: demo/stochastic-store`) to activate it.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+defaults:
+  run:
+    working-directory: demo/stochastic-store
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: demo/stochastic-store/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run coverage # unit + API, enforces coverage thresholds
+      - run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e # builds with Vite, then runs browser + axe + mobile suites
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-reports
+          path: |
+            demo/stochastic-store/coverage
+            demo/stochastic-store/playwright-report
+            demo/stochastic-store/test-results

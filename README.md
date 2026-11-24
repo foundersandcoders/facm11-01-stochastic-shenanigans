@@ -17,3 +17,7 @@ Run the unit tests (no API key or network needed):
 uv run pytest
 ```
 
+
+## Demo target codebase
+
+`demo/stochastic-store/` is a dummy storefront (Vite + Express, with unit, API, e2e and accessibility tests) for demoing the harness against. See its README.
