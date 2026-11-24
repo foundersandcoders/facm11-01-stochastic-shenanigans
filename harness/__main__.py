@@ -1,0 +1,24 @@
+"""Conversational CLI: `qa_harness`. /exit or Ctrl-D quits."""
+
+from dotenv import load_dotenv
+
+from harness.agent import Agent
+
+
+def main():
+    load_dotenv()  # reads ANTHROPIC_API_KEY from the repo's .env
+    agent = Agent()
+    while True:
+        try:
+            prompt = input("\n> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            break
+        if prompt == "/exit":
+            break
+        if prompt:
+            agent.run(prompt, on_text=lambda t: print(t, end="", flush=True))
+            print()
+
+
+if __name__ == "__main__":
+    main()
