@@ -105,3 +105,45 @@ def test_silent_on_normal_end_turn(client, capsys):
     Agent().run("hi", on_text=lambda t: None)
 
     assert "[stopped" not in capsys.readouterr().out
+
+
+class FakeTools:
+    def __init__(self):
+        self.calls = []
+
+    def definitions(self):
+        return [{"name": "t", "description": "", "input_schema": {"type": "object"}}]
+
+    def call(self, name, arguments):
+        self.calls.append((name, arguments))
+        return "tool says hi", False
+
+
+def test_runs_tool_calls_then_continues_until_end_turn(client):
+    use = SimpleNamespace(type="tool_use", id="u1", name="t", input={"a": 1})
+    client.replies.append(FakeStream([], "tool_use"))
+    client.replies[0]._final.content = [use]
+    client.reply("all done")
+    tools, chunks = FakeTools(), []
+    agent = Agent(tools=tools)
+
+    agent.run("go", on_text=chunks.append)
+
+    assert tools.calls == [("t", {"a": 1})]
+    assert chunks == ["all done"]
+    assert client.calls[0]["tools"] == tools.definitions()
+    result = client.calls[1]["messages"][-1]["content"][0]
+    assert result == {
+        "type": "tool_result",
+        "tool_use_id": "u1",
+        "content": "tool says hi",
+        "is_error": False,
+    }
+
+
+def test_omits_tools_param_without_a_provider(client):
+    client.reply("ok")
+
+    Agent().run("hi", on_text=lambda t: None)
+
+    assert "tools" not in client.calls[0]

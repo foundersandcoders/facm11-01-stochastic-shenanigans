@@ -15,7 +15,8 @@ class FakeAgent:
 @pytest.fixture
 def agent(monkeypatch):
     fake = FakeAgent()
-    monkeypatch.setattr(cli, "Agent", lambda: fake)
+    monkeypatch.setattr(cli, "Agent", lambda tools=None: fake)
+    monkeypatch.setattr(cli, "build_toolbox", lambda: None)
     monkeypatch.setattr(cli, "load_dotenv", lambda: None)
     return fake
 

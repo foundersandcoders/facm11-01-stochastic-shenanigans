@@ -17,3 +17,12 @@ Run the unit tests (no API key or network needed):
 uv run pytest
 ```
 
+
+## MCP integrations
+
+The harness is an MCP client. Each integration is one module in `harness/mcp/` that defines `server()` and returns an `MCPServer` (or `None` when unconfigured). Modules are discovered automatically, so adding one means adding one file. Tools reach the model namespaced as `<server>__<tool>`.
+
+| Module | Server (default) | Enabled by (set in `.env`) | Launch override |
+|---|---|---|---|
+| `jira.py` | `uvx mcp-atlassian` | `JIRA_URL`, `JIRA_USERNAME`, `JIRA_API_TOKEN` | `JIRA_MCP_COMMAND` |
+| `discord.py` | `npx -y mcp-discord` | `DISCORD_TOKEN` | `DISCORD_MCP_COMMAND` |
