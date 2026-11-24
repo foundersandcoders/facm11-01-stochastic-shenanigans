@@ -65,3 +65,11 @@ def test_blank_input_is_ignored_and_prompts_are_stripped(agent, monkeypatch):
     cli.main()
 
     assert agent.prompts == ["hi"]
+
+
+def test_tells_the_user_when_no_mcp_integration_is_configured(agent, monkeypatch, capsys):
+    feed(monkeypatch, "/exit")
+
+    cli.main()
+
+    assert "no integrations configured" in capsys.readouterr().err
