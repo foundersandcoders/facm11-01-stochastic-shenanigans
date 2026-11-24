@@ -3,7 +3,7 @@ FACM11 Stochastic Shenanigans, project 1
 
 ## Agent harness
 
-A minimal agent loop on the Claude API (`claude-opus-5-5`). No tools yet: prompt in, streamed output out, conversation history kept between turns.
+A minimal agent loop on the Claude API (`claude-opus-5-5`). Prompt in, streamed output out, conversation history kept between turns. Tools come from optional [MCP integrations](#mcp-integrations).
 
 ```bash
 uv tool install --editable .       # installs the `qa_harness` command globally
@@ -17,6 +17,14 @@ Run the unit tests (no API key or network needed):
 uv run pytest
 ```
 
+## MCP integrations
+
+The harness is an MCP client. Each integration is one module in `harness/mcp/` that defines `server()` and returns an `MCPServer` (or `None` when unconfigured). Modules are discovered automatically, so adding one means adding one file. Tools reach the model namespaced as `<server>__<tool>`.
+
+| Module | Server (default) | Enabled by (set in `.env`) | Launch override |
+|---|---|---|---|
+| `jira.py` | `uvx mcp-atlassian` | `JIRA_URL`, `JIRA_USERNAME`, `JIRA_API_TOKEN` | `JIRA_MCP_COMMAND` |
+| `discord.py` | `npx -y mcp-discord` | `DISCORD_TOKEN` | `DISCORD_MCP_COMMAND` |
 
 ## Demo target codebase
 
