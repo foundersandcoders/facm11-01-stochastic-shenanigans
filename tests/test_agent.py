@@ -147,3 +147,19 @@ def test_omits_tools_param_without_a_provider(client):
     Agent().run("hi", on_text=lambda t: None)
 
     assert "tools" not in client.calls[0]
+
+
+def test_failed_turn_leaves_history_unchanged(client):
+    client.reply("fine")
+    agent = Agent()
+    agent.run("one", on_text=lambda t: None)
+    before = list(agent.messages)
+
+    def boom(t):
+        raise RuntimeError("stream died")
+
+    client.reply("x")
+    with pytest.raises(RuntimeError):
+        agent.run("two", on_text=boom)
+
+    assert agent.messages == before

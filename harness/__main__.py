@@ -1,7 +1,10 @@
 """Conversational CLI: `qa_harness`. /exit or Ctrl-D quits."""
 
 import logging
+import os
 import sys
+
+import anthropic
 
 from dotenv import load_dotenv
 
@@ -12,6 +15,9 @@ from harness.mcp import build_toolbox
 def main():
     load_dotenv()  # reads ANTHROPIC_API_KEY and MCP credentials from the repo's .env
     logging.basicConfig(level=logging.WARNING, format="[%(name)s] %(message)s")
+    if not os.environ.get("ANTHROPIC_API_KEY"):
+        print("[error] ANTHROPIC_API_KEY is not set. Add it to .env (see .env.example).", file=sys.stderr)
+        sys.exit(1)
     toolbox = build_toolbox()  # None when no MCP server is configured
     if toolbox is None:
         print(
@@ -30,7 +36,10 @@ def main():
             if prompt == "/exit":
                 break
             if prompt:
-                agent.run(prompt, on_text=lambda t: print(t, end="", flush=True))
+                try:
+                    agent.run(prompt, on_text=lambda t: print(t, end="", flush=True))
+                except anthropic.APIError as exc:  # bad key, rate limit, network...
+                    print(f"\n[error] {type(exc).__name__}: {exc}", file=sys.stderr)
                 print()
     finally:
         if toolbox:

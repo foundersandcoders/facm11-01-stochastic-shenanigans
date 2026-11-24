@@ -19,6 +19,15 @@ class Agent:
         self.tools = tools
 
     def run(self, prompt, on_text):
+        """Run one user turn. On failure the history is rolled back, then re-raised."""
+        checkpoint = len(self.messages)
+        try:
+            self._run(prompt, on_text)
+        except BaseException:
+            del self.messages[checkpoint:]
+            raise
+
+    def _run(self, prompt, on_text):
         self.messages.append({"role": "user", "content": prompt})
         definitions = self.tools.definitions() if self.tools else []
         extra = {"tools": definitions} if definitions else {}

@@ -62,3 +62,12 @@ def test_discover_finds_jira_and_discord_from_env(monkeypatch):
     assert servers["jira"].command == "uvx"
     assert servers["jira"].env["JIRA_API_TOKEN"] == "tok"
     assert (servers["discord"].command, servers["discord"].args) == ("node", ["server.js"])
+
+
+def test_partial_jira_config_warns_naming_what_is_missing(monkeypatch, caplog):
+    for key in ("JIRA_URL", "JIRA_USERNAME", "JIRA_API_TOKEN", "DISCORD_TOKEN"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("JIRA_API_TOKEN", "tok")
+
+    assert discover() == []
+    assert "JIRA_URL, JIRA_USERNAME" in caplog.text
