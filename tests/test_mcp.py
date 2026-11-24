@@ -1,3 +1,4 @@
+import os
 import sys
 from pathlib import Path
 
@@ -42,14 +43,20 @@ def test_unknown_tool_is_an_error(toolbox):
     assert toolbox.call("nope__x", {}) == ("Unknown tool: nope__x", True)
 
 
+def clear_env(monkeypatch):
+    for key in list(os.environ):
+        if key.startswith(("JIRA_", "ATLASSIAN_", "DISCORD_")):
+            monkeypatch.delenv(key)
+
+
 def test_discover_skips_unconfigured_integrations(monkeypatch):
-    for key in ("JIRA_URL", "JIRA_USERNAME", "JIRA_API_TOKEN", "DISCORD_TOKEN"):
-        monkeypatch.delenv(key, raising=False)
+    clear_env(monkeypatch)
     assert discover() == []
     assert mcp_pkg.build_toolbox() is None
 
 
 def test_discover_finds_jira_and_discord_from_env(monkeypatch):
+    clear_env(monkeypatch)
     monkeypatch.setenv("JIRA_URL", "https://x.atlassian.net")
     monkeypatch.setenv("JIRA_USERNAME", "me@example.com")
     monkeypatch.setenv("JIRA_API_TOKEN", "tok")
@@ -65,9 +72,42 @@ def test_discover_finds_jira_and_discord_from_env(monkeypatch):
 
 
 def test_partial_jira_config_warns_naming_what_is_missing(monkeypatch, caplog):
-    for key in ("JIRA_URL", "JIRA_USERNAME", "JIRA_API_TOKEN", "DISCORD_TOKEN"):
-        monkeypatch.delenv(key, raising=False)
+    clear_env(monkeypatch)
     monkeypatch.setenv("JIRA_API_TOKEN", "tok")
 
     assert discover() == []
     assert "JIRA_URL, JIRA_USERNAME" in caplog.text
+
+
+def test_jira_oauth_token_needs_no_username_or_api_token(monkeypatch):
+    clear_env(monkeypatch)
+    monkeypatch.setenv("ATLASSIAN_OAUTH_CLOUD_ID", "cloud")
+    monkeypatch.setenv("ATLASSIAN_OAUTH_ACCESS_TOKEN", "at")
+
+    (jira,) = discover()
+
+    assert jira.env == {
+        "ATLASSIAN_OAUTH_CLOUD_ID": "cloud",
+        "ATLASSIAN_OAUTH_ACCESS_TOKEN": "at",
+    }
+
+
+def test_jira_oauth_3lo_passes_client_settings_and_optional_url(monkeypatch):
+    clear_env(monkeypatch)
+    for key in ("CLOUD_ID", "CLIENT_ID", "CLIENT_SECRET", "REDIRECT_URI", "SCOPE"):
+        monkeypatch.setenv(f"ATLASSIAN_OAUTH_{key}", key.lower())
+    monkeypatch.setenv("JIRA_URL", "https://x.atlassian.net")
+
+    (jira,) = discover()
+
+    assert jira.env["ATLASSIAN_OAUTH_CLIENT_SECRET"] == "client_secret"
+    assert jira.env["JIRA_URL"] == "https://x.atlassian.net"
+    assert "JIRA_API_TOKEN" not in jira.env
+
+
+def test_incomplete_oauth_warns_naming_what_is_missing(monkeypatch, caplog):
+    clear_env(monkeypatch)
+    monkeypatch.setenv("ATLASSIAN_OAUTH_CLIENT_ID", "id")
+
+    assert discover() == []
+    assert "oauth auth incomplete" in caplog.text and "ATLASSIAN_OAUTH_CLOUD_ID" in caplog.text

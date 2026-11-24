@@ -23,7 +23,7 @@ The harness is an MCP client. Each integration is one module in `harness/mcp/` t
 
 | Module | Server (default) | Enabled by (set in `.env`) | Launch override |
 |---|---|---|---|
-| `jira.py` | `uvx mcp-atlassian` | `JIRA_URL`, `JIRA_USERNAME`, `JIRA_API_TOKEN` | `JIRA_MCP_COMMAND` |
+| `jira.py` | `uvx mcp-atlassian` | OAuth (`ATLASSIAN_OAUTH_*`) or API token (`JIRA_URL`, `JIRA_USERNAME`, `JIRA_API_TOKEN`); see the module docstring | `JIRA_MCP_COMMAND` |
 | `discord.py` | `npx -y mcp-discord` | `DISCORD_TOKEN` | `DISCORD_MCP_COMMAND` |
 
 ## Demo target codebase
