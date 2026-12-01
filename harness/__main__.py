@@ -20,6 +20,7 @@ from dotenv import load_dotenv
 from harness.agent import Agent
 from harness.approval import GatedTools, ask_in_terminal
 from harness.mcp import build_toolbox
+from harness.skills import SkillSession
 
 EXIT_OK, EXIT_ERROR, EXIT_INCOMPLETE = 0, 1, 3
 
@@ -86,6 +87,12 @@ def main(argv=None):
         print(f"[mcp] server logs: {toolbox.log_dir}", file=sys.stderr)
     try:
         agent = Agent(tools=tools)
+        skills = SkillSession(agent)
+        # TODO(STOS-5): call skills.choose(persona) from persona selection once that PR
+        # lands, on the first choice and on every change. Until then no persona is
+        # chosen, so only skills open to every persona (no assigned_roles) load.
+        loaded = skills.choose(None)
+        print(f"[skills] loaded: {[s.name for s in loaded] or 'none'}", file=sys.stderr)
         if one_shot:
             sys.exit(run_once(agent, tools, prompt, as_json=args.json))
         converse(agent)

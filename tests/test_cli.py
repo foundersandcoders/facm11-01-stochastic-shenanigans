@@ -1,11 +1,17 @@
 import pytest
 
 import harness.__main__ as cli
+from harness.skills import SkillSession
+from skill_helpers import make_skill
 
 
 class FakeAgent:
     def __init__(self):
         self.prompts = []
+        self.system = None
+
+    def set_system(self, system):
+        self.system = system
 
     def run(self, prompt, on_text):
         self.prompts.append(prompt)
@@ -247,3 +253,17 @@ def test_json_lists_the_tool_calls(toolbox, agent, capsys):
     assert json.loads(capsys.readouterr().out)["tool_calls"] == [
         {"name": "jira__create", "arguments": {"summary": "x"}, "ran": False, "is_error": True}
     ]
+
+
+def test_loads_skills_open_to_every_persona_until_persona_selection_lands(
+    agent, monkeypatch, capsys, tmp_path
+):
+    make_skill(tmp_path, "shared")
+    make_skill(tmp_path, "qa-only", assigned_roles="qa")
+    monkeypatch.setattr(cli, "SkillSession", lambda a: SkillSession(a, tmp_path))
+    feed(monkeypatch, "/exit")
+
+    cli.main([])
+
+    assert "[skills] loaded: ['shared']" in capsys.readouterr().err
+    assert '<skill name="shared">' in agent.system[1]["text"]
