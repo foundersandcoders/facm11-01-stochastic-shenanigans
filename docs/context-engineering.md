@@ -62,7 +62,9 @@ call 10: [tools][system][user1] ... [user10][system: "now also use skill X"]
 
 ### 1. Put skills in the system prompt, refreshed on persona choice
 
-Skills are operator instructions ("how to write a Jira ticket"), not user input, so they belong in `system`, not in the first user message. They are loaded from the file system each time a persona is chosen or changed (a refresh), and stay fixed in between. That makes `tools + system` a stable prefix that every turn and every tool-loop step can read from cache, with one full-price call per persona change (see "The one deliberate exception" above). Because a refresh re-reads the files, edits to a skill on disk are picked up at the next persona change.
+Skills are operator instructions ("how to write a Jira ticket"), not user input, so they belong in `system`, not in the first user message. They are loaded from the file system each time a persona is chosen or changed (a refresh), and stay fixed in between. That makes `tools + system` a stable prefix that every turn and every tool-loop step can read from cache. Because a refresh re-reads the files, edits to a skill on disk are picked up at the next persona change.
+
+*As built:* STOS-6 (merged alongside this work) starts a **fresh agent and conversation** for every persona choice, including `/use`. The refresh is therefore simply "build the system prompt when the agent is created"; no history is carried across, so the exception above (replacing `system` mid-conversation) never happens in practice.
 
 ### 2. Order from most stable to least stable
 
@@ -119,7 +121,7 @@ These are not part of STOS-5 but are the next biggest levers, noted here so the 
 
 ## Decisions (2026-12-01)
 
-1. **Changed.** Skills go in `system`, rendered sorted, with one explicit breakpoint after them, and are **re-loaded every time a persona is chosen or changed** (refresh mechanism). Re-choosing the same persona is a no-op.
+1. **Changed.** Skills go in `system`, rendered sorted, with one explicit breakpoint after them, and are **re-loaded every time a persona is chosen or changed** (refresh mechanism). Built as part of agent creation, since STOS-6 creates a fresh agent per persona.
 2. **Approved.** Iteration 1 inlines skill bodies; index + `load_skill` tool comes later, at the threshold in section 5.
 3. **Changed.** The skill header has `description` (required), `assigned_roles` (optional; missing or empty means every persona) and `assigned_tools` (optional; scripts from the skill's own `tools/` folder, in the listed order, checked for availability on load, with a warning to the user if any is unavailable).
 4. **Approved.** Automatic caching for the conversation tail is part of this work.

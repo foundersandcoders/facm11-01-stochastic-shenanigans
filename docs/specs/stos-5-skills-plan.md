@@ -4,17 +4,21 @@
 |---|---|
 | **Ticket** | STOS-5, "Add Skills and Templates support in the agentic harness" |
 | **Status** | Approved 2026-12-01; implemented on `feature/STOS-5` |
-| **Depends on** | [Context engineering](../context-engineering.md) (approved); persona selection (in progress elsewhere, not a blocker) |
+| **Depends on** | [Context engineering](../context-engineering.md) (approved); STOS-6 personas (merged in PR #12) |
+| **Next** | [Skill and template tools](skill-and-template-tools.md): on-demand `load_skill` / `load_template` |
+
+> **Update after merging STOS-6 (2026-12-01).** Persona selection landed in PR #12 while this was in review. STOS-6 creates a **fresh agent** for each persona (start-up and `/use`), so the planned `SkillSession` refresh and `Agent.set_system()` were dropped: building the agent is the refresh. Sections 5 and 6 below and the tests table describe what was built after the merge.
 
 ## Approach
 
-Start simple and stay decoupled. The skills layer takes the persona as a plain argument and returns what goes into the system prompt. It does not know how the persona is chosen. Persona selection is being built in a separate PR; until it lands, the call site is marked `TODO` and everything is covered by unit tests.
+Start simple and stay decoupled. The skills layer takes the persona as a plain argument and returns what goes into the system prompt. It does not know how the persona is chosen; the CLI (STOS-6) calls it whenever it creates an agent.
 
 ```
-persona chosen / changed (TODO: roles PR)
-   --> skills.load(persona)            re-reads harness/skills/ from disk
-   --> skills.render_system(skills)    system blocks, breakpoint after the last skill
-   --> agent.set_system(blocks)        replaces system, keeps history
+persona chosen at start-up or with /use (STOS-6)
+   --> new_agent(persona)
+         skills.load(persona)            re-reads harness/skills/ from disk, warns about missing tools
+         build_system(persona, skills)   persona prompt + shared rules, then skills; breakpoint on the last block
+         Agent(tools, system=blocks)     fresh history
 ```
 
 ## Phase 0: research (ticket steps 5-6)
@@ -32,7 +36,7 @@ persona chosen / changed (TODO: roles PR)
 
 ```
 harness/skills/
-  __init__.py                 # loader, rendering, SkillSession (refresh)
+  __init__.py                 # loader and rendering
   convention.py               # parsing and checks shared by loader and validator
   validate.py                 # validator CLI
   jira-ticket/
@@ -118,31 +122,21 @@ def render_system(skills) -> list[dict] | None        # system blocks, cache_con
 - `persona=None` returns only skills with no `assigned_roles` (open to every persona).
 - Rendering follows the context-engineering rules: sorted, stable bytes, one breakpoint after the last skill.
 
-### 5. Refresh mechanism
+### 5. Refresh mechanism (as built, on STOS-6)
 
 ```python
-class SkillSession:
-    """Keeps the agent's skills in step with the chosen persona."""
-    def __init__(self, agent, root=SKILLS_DIR): ...
-    def choose(self, persona) -> list[Skill]:
-        # same persona as now -> no-op (no reload, no cache miss)
-        # otherwise: load(persona) from disk, warn about missing tools,
-        #            agent.set_system(render_system(skills)), remember persona
+def new_agent(persona, tools):              # harness/__main__.py
+    skills = load_skills(persona, SKILLS_DIR)        # re-read from disk every time
+    return Agent(tools=tools, system=build_system(persona, skills))
 ```
 
-- Called on the first persona choice and on every change. Re-choosing the current persona does nothing.
-- `agent.set_system()` replaces only `system`; the conversation history is kept. The next call pays full price once (see the research doc), then caching resumes.
-- CLI call site until persona selection lands:
-
-```python
-# TODO(STOS-5): call session.choose(persona) from persona selection once that PR lands
-session = SkillSession(agent)
-session.choose(None)  # until then: skills open to every persona only
-```
+- Called at start-up and on every `/use <persona>`. Each call re-reads the skills, so edits on disk are picked up at the next persona switch or restart.
+- STOS-6 gives every persona switch a fresh conversation, so there is no history to keep and no `set_system()`.
+- `load()` warns the user (stderr) about unavailable tools of the skills it returns. The CLI prints `[skills] loaded: [...]`.
 
 ### 6. Agent changes (small)
 
-- `Agent(tools=None, system=None)` plus `set_system(blocks)`. When `system` is set it is passed to `messages.stream(...)`; when `None` the request is exactly what it is today.
+- `Agent(tools=None, system=None)` (`system` arrived with STOS-6); `system` may be a string or a list of blocks, and is fixed for the agent's lifetime.
 - Top-level automatic caching (`cache_control={"type": "ephemeral"}`) on every request for the conversation tail (decision 4).
 
 ### 7. First skill: `jira-ticket` (`assigned_roles: qa`)
@@ -152,9 +146,8 @@ Tells the agent to follow the ticket templates when it creates or refines ticket
 ### 8. Not in this iteration
 
 - Tool scripts are checked for availability but **not executed**, and not exposed to the model. Running them, and hooks in the style of Claude Code hooks, come in a later iteration. (The interface those scripts must provide is defined then.)
-- Index + on-demand loading (`load_skill` tool) comes later (research doc, section 5).
+- Index + on-demand loading (`load_skill` and `load_template` tools): designed in [skill-and-template-tools.md](skill-and-template-tools.md).
 - Sorting MCP tool definitions: separate follow-up.
-- Wiring persona selection: waits for the roles PR (one call, marked `TODO`).
 
 ### 9. Docs
 
@@ -167,8 +160,8 @@ Tells the agent to follow the ticket templates when it creates or refines ticket
 |---|---|
 | `tests/test_skill_validate.py` | **Names**: valid, uppercase, underscore, double/leading/trailing hyphen, 50 vs 51 chars. **Files**: missing, mismatched, empty `.md`. **Header**: missing `description`. **`assigned_roles`**: missing and empty valid; `qa`, `qa, dev` valid; `qa,dev`, `qa ,dev`, `qa, , dev`, `QA` rejected. **`assigned_tools`**: listed tool present and valid passes; missing file, syntax error, bad name (`Check-Markers`) fail; unlisted scripts ignored. **Word limit**: 1,000 words pass, 1,001 fail; `SKILLS_MAX_WORDS_SIZE=5` applies; `abc`, `0`, `-1` fall back to 1,000 with a warning. **CLI**: exit codes 0/1. **The repo's real `harness/skills/` passes**, so a broken skill fails CI. |
 | `tests/test_skills.py` | Loads skills from a temp folder, ignores stray files, sorted order. **Persona matching**: no `assigned_roles` loads for any persona and for `None`; `qa, dev` loads for `qa` and `dev`, not `ops`, `Qa` or `None`. **Tools**: kept in assigned order; an unavailable tool keeps the skill loaded, fills `missing_tools`, and logs the warning. Invalid skill skipped with a warning. **Rendering**: byte-identical across calls, `cache_control` only on the last block. |
-| `tests/test_skill_session.py` | First `choose()` sets `system`; same persona again is a no-op (no reload, `system` untouched); a different persona replaces `system` and keeps `agent.messages`; a skill edited on disk between two different choices shows up after the refresh; missing-tool warning shown on `choose()`. |
-| `tests/test_agent.py` | `system` sent when set and absent when `None`; `set_system()` changes the next request only; top-level `cache_control` present on every request. |
+| `tests/test_cli.py` | The persona's skills follow the persona prompt; one cache breakpoint, on the last block; `/use` re-reads skills from disk for the new persona; a persona with no skills gets only its prompt; the repo's `jira-ticket` loads for `qa` and not `dev`. |
+| `tests/test_agent.py` | `system` sent when set (string or blocks) and absent when `None`; top-level `cache_control` present on every request. |
 | `tests/test_templates.py` | Every type listed in `docs/templates/README.md` exists under `docs/templates/tickets/<type>/template.md`. |
 
 ## Delivery
