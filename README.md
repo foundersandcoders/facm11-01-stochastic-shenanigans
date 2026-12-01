@@ -49,17 +49,7 @@ uv run pytest
 
 ## File tools
 
-Every persona can work on the files of the folder `qa_harness` was started in (the *root*; the CLI prints it on startup as `[files] root: ...`). The tools live in `harness/files.py`:
-
-| Tool | What it does | Needs approval |
-|---|---|---|
-| `read_file` | Numbered lines of a text file; `offset` / `limit` page through long files (2000 lines per call) | no |
-| `list_files` | Paths matching a glob, e.g. `**/*.py` (max 500) | no |
-| `search_files` | Lines matching a regex, optionally limited by a glob (max 200) | no |
-| `write_file` | Create or overwrite a file, creating folders | yes |
-| `edit_file` | Replace an exact, unique piece of text (or every copy with `replace_all`) | yes |
-
-Paths that resolve outside the root (`..`, absolute paths, symlinks) are refused. Listing and searching skip `.git`, `.venv`, `node_modules` and caches. There is no shell, delete or move yet. To keep an agent read-only, hide the writes: `--deny write_file --deny edit_file`.
+`harness/files.py` gives every persona `read_file`, `list_files`, `search_files`, `write_file` and `edit_file` over the folder `qa_harness` was started in. Writes need approval; paths outside that folder are refused. To keep an agent read-only: `--deny write_file --deny edit_file`.
 
 ## MCP integrations
 

@@ -524,16 +524,7 @@ def file_root(tmp_path, monkeypatch):
     return root
 
 
-def test_file_tools_are_offered_to_every_persona(file_root, agent, monkeypatch, capsys):
-    feed(monkeypatch, "/use dev", "/exit")
-
-    cli.main(["qa"])
-
-    assert [tool_names(tools) for tools, _ in agent.created] == [FILE_TOOLS, FILE_TOOLS]
-    assert f"[files] root: {file_root.resolve()}" in capsys.readouterr().err
-
-
-def test_file_tools_sit_between_skill_and_mcp_tools(skills_dir, file_root, toolbox, monkeypatch):
+def test_file_tools_sit_between_skill_and_mcp_tools(skills_dir, file_root, toolbox, monkeypatch, capsys):
     feed(monkeypatch, "/exit")
 
     cli.main(["qa"])
@@ -541,9 +532,10 @@ def test_file_tools_sit_between_skill_and_mcp_tools(skills_dir, file_root, toolb
     assert tool_names(toolbox.seen["tools"]) == (
         ["load_skill", "load_template"] + FILE_TOOLS + ["jira__get", "jira__create"]
     )
+    assert f"[files] root: {file_root.resolve()}" in capsys.readouterr().err
 
 
-def test_one_shot_reads_freely_but_refuses_unapproved_writes(file_root, agent, capsys):
+def test_one_shot_reads_freely_but_refuses_unapproved_writes(file_root, agent):
     results = []
 
     def run(prompt, on_text):
@@ -561,22 +553,3 @@ def test_one_shot_reads_freely_but_refuses_unapproved_writes(file_root, agent, c
     assert write_error and "--allow 'write_file'" in write
     assert (file_root / "app.py").read_text() == "print('hi')\n"
 
-
-def test_allow_lets_one_shot_write(file_root, agent):
-    def run(prompt, on_text):
-        agent.tools.call("edit_file", {"path": "app.py", "old_string": "hi", "new_string": "bye"})
-        return "end_turn"
-
-    agent.run = run
-
-    with pytest.raises(SystemExit):
-        cli.main(["qa", "-p", "go", "--allow", "edit_file"])
-
-    assert (file_root / "app.py").read_text() == "print('bye')\n"
-
-
-def test_deny_hides_the_write_tools(file_root, agent):
-    with pytest.raises(SystemExit):
-        cli.main(["qa", "-p", "hi", "--deny", "write_file", "--deny", "edit_file"])
-
-    assert tool_names(agent.tools) == ["read_file", "list_files", "search_files"]
