@@ -1,6 +1,7 @@
 """Skills: task instructions the agent loads on demand, per persona.
 
-Each sub-folder of this package is one skill (see convention.py for the rules).
+Each sub-folder of this package is one skill in the Agent Skills format: a folder
+with SKILL.md and optional scripts/ (see convention.py for the rules).
 Nothing needs registering: drop a folder in, run `python -m harness.skills.validate`.
 
     skills = load("qa")          # re-reads disk; qa skills + skills open to everyone
@@ -44,8 +45,8 @@ class Skill:
     name: str
     description: str
     assigned_roles: tuple  # empty = every persona
-    tools: tuple  # paths of available tool scripts, in assigned order
-    missing_tools: tuple  # (name, reason) of assigned tools that are unavailable
+    scripts: tuple  # paths of available scripts (scripts/<name>.py), in assigned order
+    missing_scripts: tuple  # (name, reason) of assigned scripts that are unavailable
     body: str
     path: Path
     template: str = ""  # template folder under docs/templates ("" = none or unavailable)
@@ -63,7 +64,7 @@ def load(persona, root=SKILLS_DIR, warn=_warn_user, templates_dir=TEMPLATES_DIR)
     """Read skills from disk; return the valid ones for persona, sorted by name.
 
     persona=None gets only skills open to every persona. Invalid skills are
-    skipped with a logged warning. A skill whose tools or template are
+    skipped with a logged warning. A skill whose scripts or template are
     unavailable still loads without them, and the user is warned through `warn`.
     """
     limit = max_words()
@@ -77,8 +78,8 @@ def load(persona, root=SKILLS_DIR, warn=_warn_user, templates_dir=TEMPLATES_DIR)
             name=found.name,
             description=found.description,
             assigned_roles=found.assigned_roles,
-            tools=tuple(path for _, path in found.tools),
-            missing_tools=found.missing_tools,
+            scripts=tuple(path for _, path in found.scripts),
+            missing_scripts=found.missing_scripts,
             body=found.body,
             path=folder,
             template="" if found.missing_template else found.template,
@@ -86,9 +87,9 @@ def load(persona, root=SKILLS_DIR, warn=_warn_user, templates_dir=TEMPLATES_DIR)
         )
         if not skill.is_for(persona):
             continue
-        for name, reason in skill.missing_tools:
+        for name, reason in skill.missing_scripts:
             warn(
-                f"[skills] {skill.name}: tool '{name}' is not available ({reason}); "
+                f"[skills] {skill.name}: script '{name}' is not available ({reason}); "
                 "the skill will run without it"
             )
         if found.missing_template:

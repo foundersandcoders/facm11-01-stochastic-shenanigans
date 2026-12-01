@@ -40,46 +40,98 @@ def test_invalid_skill_names(tmp_path, name):
     assert len(errors) == 1 and "skill name" in errors[0]
 
 
-# --- files and header ------------------------------------------------------
+# --- SKILL.md and spec frontmatter (agentskills.io) ------------------------
 
-def test_md_file_must_have_the_folder_name(tmp_path):
-    errors = errors_for(tmp_path, "jira-task", md_name="README")
-
-    assert errors == ["jira-task.md not found (the file must have the folder's name)"]
+def test_skill_md_is_required(tmp_path):
+    assert errors_for(tmp_path, "jira-task", md_name="jira-task.md") == ["SKILL.md not found"]
 
 
 def test_body_must_not_be_empty(tmp_path):
     assert errors_for(tmp_path, body="   ") == ["skill body is empty"]
 
 
+def test_name_is_required(tmp_path):
+    assert errors_for(tmp_path, name_field=None) == ["frontmatter needs a 'name' (the folder name)"]
+
+
+def test_name_must_match_the_folder(tmp_path):
+    errors = errors_for(tmp_path, "jira-task", name_field="jira-tasks")
+
+    assert errors == ["name 'jira-tasks' must match the folder name 'jira-task'"]
+
+
 def test_description_is_required(tmp_path):
-    assert errors_for(tmp_path, description=None) == ["header needs a non-empty 'description'"]
+    assert errors_for(tmp_path, description=None) == ["frontmatter needs a non-empty 'description'"]
 
 
-def test_unknown_header_field_is_rejected(tmp_path):
-    errors = errors_for(tmp_path, assigned_role="qa")  # typo for assigned_roles
+def test_description_at_most_1024_characters(tmp_path):
+    assert errors_for(tmp_path, "ok", description="d" * 1024) == []
+    assert errors_for(tmp_path, "too-long", description="d" * 1025) == [
+        "description is longer than 1024 characters"
+    ]
 
-    assert "unknown header field 'assigned_role'" in errors[0]
+
+def test_harness_fields_at_the_top_level_are_rejected(tmp_path):
+    [error] = errors_for(tmp_path, extra=["assigned_roles: qa"])
+
+    assert "unknown frontmatter field(s) 'assigned_roles'" in error
+    assert "harness fields go under 'metadata'" in error
+
+
+def test_spec_optional_fields_are_accepted(tmp_path):
+    extra = [
+        "license: Apache-2.0",
+        "compatibility: Requires Python 3.10+ and uv",
+        "allowed-tools: Bash(git:*) Read",
+        "metadata:",
+        "  author: founders-and-coders",
+        '  version: "1.0"',
+        "  assigned_roles: qa",
+    ]
+    found = inspect_skill(make_skill(tmp_path, "s", extra=extra))
+
+    assert found.errors == []
+    assert found.assigned_roles == ("qa",)
+
+
+def test_compatibility_at_most_500_characters(tmp_path):
+    errors = errors_for(tmp_path, extra=[f"compatibility: {'c' * 501}"])
+
+    assert errors == ["'compatibility' must be 1-500 characters"]
+
+
+def test_metadata_values_must_be_strings(tmp_path):
+    errors = errors_for(tmp_path, extra=["metadata:", "  version: 1.0"])
+
+    assert errors == ["metadata 'version' must be a string value (quote it, e.g. version: \"1.0\")"]
+
+
+def test_metadata_must_be_a_mapping(tmp_path):
+    errors = errors_for(tmp_path, extra=["metadata: qa"])
+
+    assert errors == ["'metadata' must be a mapping of string keys to string values"]
 
 
 @pytest.mark.parametrize(
     "text, message",
     [
-        ("no header\n", "must start with a '---' header line"),
-        ("---\ndescription: x\nbody\n", "header is not closed with '---'"),
-        ("---\njust words\n---\nbody\n", "header line is not 'key: value'"),
-        ("---\ndescription: a\ndescription: b\n---\nbody\n", "appears twice"),
+        ("no frontmatter\n", "must start with '---' YAML frontmatter"),
+        ("---\ndescription: x\nbody\n", "frontmatter is not closed with '---'"),
+        ("---\ndescription: a: b\n---\nbody\n", "frontmatter is not valid YAML"),
+        ("---\n- a list\n---\nbody\n", "frontmatter must be a YAML mapping"),
     ],
 )
-def test_malformed_headers(text, message):
+def test_malformed_frontmatter(text, message):
     with pytest.raises(ValueError, match=message):
         parse(text)
 
 
-def test_parse_splits_header_and_body():
-    header, body = parse("---\ndescription: Hi: there\nassigned_roles:\n---\n\nLine 1\nLine 2\n")
+def test_parse_splits_frontmatter_and_body():
+    frontmatter, body = parse(
+        '---\nname: s\ndescription: "Hi: there"\nmetadata:\n  assigned_roles:\n---\n\nLine 1\nLine 2\n'
+    )
 
-    assert header == {"description": "Hi: there", "assigned_roles": ""}
+    assert frontmatter == {"name": "s", "description": "Hi: there", "metadata": {"assigned_roles": None}}
     assert body == "Line 1\nLine 2"
 
 
@@ -110,59 +162,59 @@ def test_role_names_follow_the_naming_rule(tmp_path, value):
     assert len(errors) == 1 and "role" in errors[0]
 
 
-# --- assigned_tools --------------------------------------------------------
+# --- assigned_scripts --------------------------------------------------------
 
-def test_assigned_tools_are_kept_in_listed_order(tmp_path):
+def test_assigned_scripts_are_kept_in_listed_order(tmp_path):
     folder = make_skill(
-        tmp_path, "s", assigned_tools="second, first", tools={"first": "x = 1\n", "second": "y = 2\n"}
+        tmp_path, "s", assigned_scripts="second, first", scripts={"first": "x = 1\n", "second": "y = 2\n"}
     )
 
     found = inspect_skill(folder)
 
-    assert found.errors == [] and found.missing_tools == ()
-    assert [name for name, _ in found.tools] == ["second", "first"]
-    assert found.tools[0][1] == folder / "tools" / "second.py"
+    assert found.errors == [] and found.missing_scripts == ()
+    assert [name for name, _ in found.scripts] == ["second", "first"]
+    assert found.scripts[0][1] == folder / "scripts" / "second.py"
 
 
-def test_tool_scripts_are_checked_but_never_executed(tmp_path):
-    folder = make_skill(tmp_path, "s", assigned_tools="boom", tools={"boom": "raise SystemExit(9)\n"})
+def test_scripts_are_checked_but_never_executed(tmp_path):
+    folder = make_skill(tmp_path, "s", assigned_scripts="boom", scripts={"boom": "raise SystemExit(9)\n"})
 
-    assert inspect_skill(folder).missing_tools == ()  # compiles fine, and did not run
+    assert inspect_skill(folder).missing_scripts == ()  # compiles fine, and did not run
 
 
-def test_missing_and_broken_tools_are_reported_not_fatal(tmp_path):
-    folder = make_skill(tmp_path, "s", assigned_tools="gone, broken", tools={"broken": "def (:\n"})
+def test_missing_and_broken_scripts_are_reported_not_fatal(tmp_path):
+    folder = make_skill(tmp_path, "s", assigned_scripts="gone, broken", scripts={"broken": "def (:\n"})
 
     found = inspect_skill(folder)
 
     assert found.errors == []  # the skill itself is still loadable
-    assert found.missing_tools == (
-        ("gone", "tools/gone.py not found"),
-        ("broken", "tools/broken.py has a syntax error on line 1"),
+    assert found.missing_scripts == (
+        ("gone", "scripts/gone.py not found"),
+        ("broken", "scripts/broken.py has a syntax error on line 1"),
     )
 
 
-def test_validator_counts_unavailable_tools_as_problems(tmp_path):
-    make_skill(tmp_path, "s", assigned_tools="gone")
+def test_validator_counts_unavailable_scripts_as_problems(tmp_path):
+    make_skill(tmp_path, "s", assigned_scripts="gone")
 
-    assert check(tmp_path) == ["s: assigned tool 'gone' is not available (tools/gone.py not found)"]
+    assert check(tmp_path) == ["s: assigned script 'gone' is not available (scripts/gone.py not found)"]
 
 
-def test_unlisted_tool_scripts_are_ignored(tmp_path):
-    make_skill(tmp_path, "s", tools={"helper": "x = 1\n"})
+def test_unlisted_scripts_are_ignored(tmp_path):
+    make_skill(tmp_path, "s", scripts={"helper": "x = 1\n"})
 
     assert check(tmp_path) == []
 
 
 @pytest.mark.parametrize("value", ["Check-Markers", "check-markers", "check_markers.py", "1tool"])
-def test_tool_names_must_be_module_names(tmp_path, value):
-    errors = errors_for(tmp_path, assigned_tools=value)
+def test_script_names_must_be_module_names(tmp_path, value):
+    errors = errors_for(tmp_path, assigned_scripts=value)
 
     assert len(errors) == 1 and "Python module name" in errors[0]
 
 
-def test_assigned_tools_use_the_same_list_format(tmp_path):
-    errors = errors_for(tmp_path, assigned_tools="a,b")
+def test_assigned_scripts_use_the_same_list_format(tmp_path):
+    errors = errors_for(tmp_path, assigned_scripts="a,b")
 
     assert len(errors) == 1 and "comma and one space" in errors[0]
 
@@ -297,7 +349,7 @@ def test_cli_prints_each_problem_and_exits_1(tmp_path, capsys):
     out = capsys.readouterr().out.splitlines()
     assert len(out) == 2
     assert out[0].startswith("Bad_Name: skill name")
-    assert out[1] == "no-desc: header needs a non-empty 'description'"
+    assert out[1] == "no-desc: frontmatter needs a non-empty 'description'"
 
 
 def test_cli_rejects_a_missing_directory(tmp_path, capsys):
