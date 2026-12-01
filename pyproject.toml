@@ -8,6 +8,8 @@ dependencies = [
     "mcp>=2.3.0",
     "python-dotenv>=1.2.4",
     "pyyaml>=6.0.4",
+    "rich>=15.0.0",
+    "rich-argparse>=1.8.0",
 ]
 
 [project.scripts]
