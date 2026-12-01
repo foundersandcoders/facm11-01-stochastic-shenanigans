@@ -58,31 +58,37 @@ The harness is an MCP client. Each integration is one module in `harness/mcp/` t
 
 ## Skills
 
-Skills are task instructions the agent loads on demand. The system prompt lists each skill available to the persona (name and description only). The agent decides when a skill fits and calls the **`load_skill`** tool for its instructions, and **`load_template`** for a template the skill names. Both tools are read-only, so they run without approval. Each skill is a folder in `harness/skills/`, found automatically:
+Skills are task instructions the agent loads on demand. The system prompt lists each skill available to the persona (name and description only). The agent decides when a skill fits and calls the **`load_skill`** tool for its instructions, and **`load_template`** for a template the skill names. Both tools are read-only, so they run without approval.
+
+Skills use the open [Agent Skills format](https://agentskills.io/specification). Each skill is a folder in `harness/skills/`, found automatically:
 
 ```
 harness/skills/my-skill/
-  my-skill.md          # required, same name as the folder
-  tools/               # optional Python scripts (checked, not run yet)
+  SKILL.md             # required: YAML frontmatter + instructions
+  scripts/             # optional Python scripts (checked, not run yet)
 ```
 
-`<name>.md` starts with a header:
+`SKILL.md` starts with YAML frontmatter. The harness's own fields go under `metadata`, which the spec reserves for this, so the skill stays valid for other tools too:
 
 ```
 ---
-description: One line on what the skill does
-assigned_roles: qa, dev          # optional; missing or empty = every persona
-assigned_tools: check_markers    # optional; tools/check_markers.py, in this order
-template: tickets                # optional; ONE folder under docs/templates/
+name: my-skill                     # required; must equal the folder name
+description: What it does and when to use it   # required; at most 1,024 characters
+metadata:
+  assigned_roles: qa, dev          # optional; missing or empty = every persona
+  assigned_scripts: check_markers  # optional; scripts/check_markers.py, in this order
+  template: tickets                # optional; ONE folder under docs/templates/
 ---
 <instructions>
 ```
 
-- **Names**: lowercase words joined by single hyphens, at most 50 characters (`jira-task`, `prepare-test-strategy`). Role names follow the same rule.
+The spec's other optional fields (`license`, `compatibility`, `allowed-tools`, and any other `metadata` keys such as `author` or `version`) are accepted. Metadata values must be strings, so quote numbers (`version: "1.0"`). Quote any value that contains `: `.
+
+- **Names**: lowercase words joined by single hyphens, at most 50 characters (`jira-task`, `prepare-test-strategy`). The spec allows 64; we keep 50. Role names follow the same rule.
 - **Lists**: items separated by a comma and one space (`qa, dev`).
 - **Roles**: a skill is available when one of its roles exactly matches the chosen persona. Skills are re-read from disk whenever an agent is created (at start-up and on every `/use`).
 - **Template**: names one folder under `docs/templates/`. Each `template.md` in it, directly or one sub-folder down, can be loaded by name, e.g. `tickets/story`. A missing folder triggers a warning; the skill still loads without it.
-- **Tools**: script names without `.py`. A tool that is missing or does not compile triggers a warning when the skill loads; the skill still loads without it.
+- **Scripts**: names without `.py`, from the skill's `scripts/` folder. A script that is missing or does not compile triggers a warning when the skill loads; the skill still loads without it.
 - **Size**: at most 1,000 words per skill body, or `SKILLS_MAX_WORDS_SIZE` in `.env`.
 
 Check skills before committing (CI runs the same check in `uv run pytest`):

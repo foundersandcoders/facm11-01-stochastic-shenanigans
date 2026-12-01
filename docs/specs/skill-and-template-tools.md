@@ -35,12 +35,16 @@ conversation
 
 ```
 ---
-description: Create or refine Jira tickets so they follow the team's ticket templates
-assigned_roles: qa
-assigned_tools: check_markers
-template: tickets
+name: jira-create-ticket
+description: Create a new Jira ticket ... Use when the user asks to create a ticket in Jira.
+metadata:
+  assigned_roles: qa
+  assigned_scripts: check_markers
+  template: tickets
 ---
 ```
+
+> **Format update (2026-12-01).** Skills now follow the [Agent Skills spec](https://agentskills.io/specification): the file is `SKILL.md` with a required `name` equal to the folder name, scripts live in `scripts/` (field `assigned_scripts`, was `tools/` and `assigned_tools`), and the harness fields (`assigned_roles`, `assigned_scripts`, `template`) sit under the spec's `metadata` map. The `template` rules below are unchanged.
 
 | `template` | Meaning |
 |---|---|
@@ -182,7 +186,7 @@ The skill tools are **read-only and local**. As built, they go *through* the app
 | No skills in the repo (`jira-ticket` was removed) | Unchanged; `jira-ticket` appears in this doc only as an example |
 | Word limit covers the skill body | Unchanged. Templates are not counted: they are loaded only when needed. |
 
-`assigned_tools` scripts are still checked but not run. Running them stays a later iteration.
+`assigned_scripts` (formerly `assigned_tools`) are still checked but not run. Running them stays a later iteration.
 
 ## Tests (offline)
 

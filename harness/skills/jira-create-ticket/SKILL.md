@@ -1,6 +1,8 @@
 ---
-description: Create a new Jira ticket from a name, a description and a ticket type given by the user
-template: tickets
+name: jira-create-ticket
+description: Create a new Jira ticket from a name, a description and a ticket type (feature, bug, task or chore) given by the user. Use when the user asks to create, open, raise, log or file a ticket, issue or bug in Jira.
+metadata:
+  template: tickets
 ---
 Use this when the user asks you to create (open, raise, log, file) a new Jira ticket.
 

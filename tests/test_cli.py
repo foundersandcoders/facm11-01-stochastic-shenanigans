@@ -463,8 +463,8 @@ def test_use_reloads_skills_from_disk(skills_dir, agent, monkeypatch):
 
     def load_then_edit(persona, root):
         skills = real_load(persona, root)
-        (skills_dir / "dev-only" / "dev-only.md").write_text(
-            "---\ndescription: Edited\nassigned_roles: dev\n---\nEdited body\n"
+        (skills_dir / "dev-only" / "SKILL.md").write_text(
+            "---\nname: dev-only\ndescription: Edited\nmetadata:\n  assigned_roles: dev\n---\nEdited body\n"
         )
         return skills
 

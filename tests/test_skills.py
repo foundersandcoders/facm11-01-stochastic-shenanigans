@@ -68,29 +68,29 @@ def test_invalid_skills_are_skipped_with_a_warning(tmp_path, caplog):
     assert "skipping skill bad-roles" in caplog.text
 
 
-def test_unavailable_tools_do_not_skip_the_skill(tmp_path):
-    folder = make_skill(tmp_path, "s", assigned_tools="ok, gone", tools={"ok": "x = 1\n"})
+def test_unavailable_scripts_do_not_skip_the_skill(tmp_path):
+    folder = make_skill(tmp_path, "s", assigned_scripts="ok, gone", scripts={"ok": "x = 1\n"})
 
     [skill] = load(None, tmp_path)
 
-    assert skill.tools == (folder / "tools" / "ok.py",)
-    assert skill.missing_tools == (("gone", "tools/gone.py not found"),)
+    assert skill.scripts == (folder / "scripts" / "ok.py",)
+    assert skill.missing_scripts == (("gone", "scripts/gone.py not found"),)
 
 
-def test_warns_the_user_about_unavailable_tools(tmp_path):
-    make_skill(tmp_path, "jira-ticket", assigned_roles="qa", assigned_tools="check_markers")
+def test_warns_the_user_about_unavailable_scripts(tmp_path):
+    make_skill(tmp_path, "jira-ticket", assigned_roles="qa", assigned_scripts="check_markers")
     warnings = []
 
     load("qa", tmp_path, warn=warnings.append)
 
     assert warnings == [
-        "[skills] jira-ticket: tool 'check_markers' is not available "
-        "(tools/check_markers.py not found); the skill will run without it"
+        "[skills] jira-ticket: script 'check_markers' is not available "
+        "(scripts/check_markers.py not found); the skill will run without it"
     ]
 
 
 def test_no_warning_for_skills_the_persona_does_not_use(tmp_path):
-    make_skill(tmp_path, "dev-only", assigned_roles="dev", assigned_tools="gone")
+    make_skill(tmp_path, "dev-only", assigned_roles="dev", assigned_scripts="gone")
     warnings = []
 
     load("qa", tmp_path, warn=warnings.append)
@@ -99,11 +99,11 @@ def test_no_warning_for_skills_the_persona_does_not_use(tmp_path):
 
 
 def test_default_warning_goes_to_stderr(tmp_path, capsys):
-    make_skill(tmp_path, "s", assigned_tools="gone")
+    make_skill(tmp_path, "s", assigned_scripts="gone")
 
     load(None, tmp_path)
 
-    assert "tool 'gone' is not available" in capsys.readouterr().err
+    assert "script 'gone' is not available" in capsys.readouterr().err
 
 
 def test_over_the_word_limit_is_skipped(tmp_path, monkeypatch):
@@ -122,7 +122,7 @@ def test_loads_from_disk_every_time(tmp_path):
     folder = make_skill(tmp_path, "s", body="old")
     assert load(None, tmp_path)[0].body == "old"
 
-    (folder / "s.md").write_text("---\ndescription: d\n---\nnew\n")
+    (folder / "SKILL.md").write_text("---\nname: s\ndescription: d\n---\nnew\n")
 
     assert load(None, tmp_path)[0].body == "new"
 
