@@ -1,9 +1,9 @@
-"""Command line: `qa_harness qa|dev`.
+"""Command line: `qa_harness [qa|dev]`.
 
-The argument picks the persona: harness/prompts/<name>.md becomes the system
-prompt. Interactive by default (/exit or Ctrl-D quits; /use <persona> starts a
-fresh conversation as the other persona). With -p it runs one prompt and
-exits, for scripts and CI.
+The persona's harness/prompts/<name>.md becomes the system prompt. Interactive
+by default (/exit or Ctrl-D quits; /use <persona> picks a persona, or switches
+to a fresh conversation as the other one). With -p it runs one prompt and
+exits, for scripts and CI; that needs the persona argument.
 
 Exit codes: 0 done, 1 error (config, API), 2 bad usage, 3 the agent stopped
 before finishing (max_tokens, max_steps, refusal...).
@@ -41,7 +41,10 @@ def parse_args(argv):
         description="Claude agent with MCP tools (Jira, Discord). "
         "Read-only tools run freely; tools that change data ask first.",
     )
-    parser.add_argument("persona", choices=list(PERSONAS), help="which agent to run")
+    parser.add_argument(
+        "persona", nargs="?", choices=list(PERSONAS),
+        help="which agent to run; if omitted, pick one in the conversation with /use (-p needs it)",
+    )
     parser.add_argument(
         "-p", "--prompt",
         help="run this one prompt and exit ('-' reads it from stdin). "
@@ -65,6 +68,8 @@ def parse_args(argv):
     args = parser.parse_args(argv)
     if args.json and args.prompt is None:
         parser.error("--json needs -p/--prompt")
+    if args.prompt is not None and args.persona is None:
+        parser.error(f"-p needs a persona: {' or '.join(PERSONAS)}")
     return args
 
 
@@ -97,7 +102,7 @@ def main(argv=None):
         print(f"[mcp] tools: {sorted(d['name'] for d in tools.definitions())}", file=sys.stderr)
         print(f"[mcp] server logs: {toolbox.log_dir}", file=sys.stderr)
     try:
-        agent = new_agent(args.persona, tools)
+        agent = new_agent(args.persona, tools) if args.persona else None
         if one_shot:
             sys.exit(run_once(agent, tools, prompt, as_json=args.json))
         converse(agent, tools)
@@ -107,6 +112,9 @@ def main(argv=None):
 
 
 def converse(agent, tools):
+    pick = f"pick a persona: /use {' or /use '.join(PERSONAS)}"
+    if agent is None:
+        print(f"[persona] {pick}", file=sys.stderr)
     while True:
         try:
             prompt = input("\n> ").strip()
@@ -121,7 +129,9 @@ def converse(agent, tools):
             else:
                 print(f"[error] usage: /use {'|'.join(PERSONAS)}", file=sys.stderr)
             continue
-        if prompt:
+        if prompt and agent is None:
+            print(f"[error] {pick}", file=sys.stderr)
+        elif prompt:
             try:
                 stop = agent.run(prompt, on_text=lambda t: print(t, end="", flush=True))
                 if stop != "end_turn":

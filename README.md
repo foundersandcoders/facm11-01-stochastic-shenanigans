@@ -13,7 +13,7 @@ qa_harness qa                       # opens a conversation as the QA agent (/exi
 
 ### Personas
 
-The first argument picks the agent from the [spec](docs/specs/agent-harness-qa-refinement.md): `qa` (QA Refinement Agent) or `dev` (Developer Agent). Its prompt is `harness/prompts/<persona>.md`. In a conversation, `/use dev` or `/use qa` switches persona and starts a fresh conversation.
+The first argument picks the agent from the [spec](docs/specs/agent-harness-qa-refinement.md): `qa` (QA Refinement Agent) or `dev` (Developer Agent). Its prompt is `harness/prompts/<persona>.md`. Leave it out and pick one in the conversation with `/use qa` or `/use dev`. `/use` also switches persona later, starting a fresh conversation. One-shot mode (`-p`) needs the argument.
 
 ### Approving tool calls
 

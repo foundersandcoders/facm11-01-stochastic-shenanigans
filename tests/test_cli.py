@@ -283,8 +283,19 @@ def test_use_switches_to_a_fresh_agent(systems, monkeypatch, capsys):
     assert "usage: /use qa|dev" in capsys.readouterr().err
 
 
-def test_persona_is_required(agent):
+def test_without_a_persona_the_repl_asks_for_one_first(systems, agent, monkeypatch, capsys):
+    feed(monkeypatch, "hello", "/use dev", "hi", "/exit")
+
+    cli.main([])
+
+    assert systems == [prompt_for("dev")]
+    assert agent.prompts == ["hi"]  # "hello" was held back, not sent
+    assert "pick a persona: /use qa or /use dev" in capsys.readouterr().err
+
+
+def test_one_shot_needs_a_persona(agent):
     with pytest.raises(SystemExit) as exc:
         cli.main(["-p", "hi"])
 
     assert exc.value.code == 2
+    assert agent.prompts == []
