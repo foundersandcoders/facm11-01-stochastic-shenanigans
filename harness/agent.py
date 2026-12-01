@@ -19,10 +19,12 @@ class Agent:
         self.tools = tools
 
     def run(self, prompt, on_text):
-        """Run one user turn. On failure the history is rolled back, then re-raised."""
+        """Run one user turn and return why it stopped: the API's stop_reason
+        ("end_turn", "max_tokens", ...) or "max_steps" if the tool loop hit
+        MAX_STEPS. On failure the history is rolled back, then re-raised."""
         checkpoint = len(self.messages)
         try:
-            self._run(prompt, on_text)
+            return self._run(prompt, on_text)
         except BaseException:
             del self.messages[checkpoint:]
             raise
@@ -44,14 +46,9 @@ class Agent:
             self.messages.append({"role": "assistant", "content": response.content})
 
             if response.stop_reason != "tool_use":
-                break
+                return response.stop_reason
             self.messages.append({"role": "user", "content": self._run_tools(response)})
-        else:
-            print(f"\n[stopped: reached {MAX_STEPS} steps]")
-            return
-
-        if response.stop_reason != "end_turn":
-            print(f"\n[stopped: {response.stop_reason}]")
+        return "max_steps"
 
     def _run_tools(self, response):
         results = []

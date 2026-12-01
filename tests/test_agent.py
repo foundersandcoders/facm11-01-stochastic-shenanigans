@@ -91,20 +91,24 @@ def test_uses_configured_model_and_max_tokens(client):
     assert client.calls[0]["max_tokens"] == 64000
 
 
-def test_reports_non_end_turn_stop_reason(client, capsys):
+def test_returns_the_stop_reason_without_printing(client, capsys):
     client.reply("partial", stop_reason="max_tokens")
-
-    Agent().run("hi", on_text=lambda t: None)
-
-    assert "[stopped: max_tokens]" in capsys.readouterr().out
-
-
-def test_silent_on_normal_end_turn(client, capsys):
     client.reply("done")
+    agent = Agent()
 
-    Agent().run("hi", on_text=lambda t: None)
+    assert agent.run("hi", on_text=lambda t: None) == "max_tokens"
+    assert agent.run("again", on_text=lambda t: None) == "end_turn"
+    assert capsys.readouterr().out == ""
 
-    assert "[stopped" not in capsys.readouterr().out
+
+def test_returns_max_steps_when_the_tool_loop_never_ends(client, monkeypatch):
+    monkeypatch.setattr(harness.agent, "MAX_STEPS", 2)
+    for i in range(2):
+        use = SimpleNamespace(type="tool_use", id=f"u{i}", name="t", input={})
+        client.replies.append(FakeStream([], "tool_use"))
+        client.replies[-1]._final.content = [use]
+
+    assert Agent(tools=FakeTools()).run("go", on_text=lambda t: None) == "max_steps"
 
 
 class FakeTools:

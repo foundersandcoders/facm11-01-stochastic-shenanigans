@@ -11,6 +11,32 @@ cp .env.example .env               # then put your key in .env
 qa_harness                          # opens a conversation (/exit or Ctrl-D quits)
 ```
 
+### Approving tool calls
+
+Read-only tools (searching, getting issues) run straight away. A tool that can change data (create, comment, transition, delete...) shows its arguments and asks `Run this tool? [y/N]` first. A tool counts as read-only if its server marks it with `readOnlyHint` (mcp-atlassian does). Unmarked tools are classified by name, and anything unclear is treated as a write.
+
+```bash
+qa_harness --allow 'jira__jira_add_comment'   # run this tool without asking (fnmatch glob, repeatable)
+qa_harness --deny 'jira__jira_delete_issue'   # hide it from the model entirely (beats --allow/--yolo)
+qa_harness --yolo                             # run everything without asking
+```
+
+### One-shot mode (scripts and CI)
+
+```bash
+qa_harness -p "summarise SCRUM-2"                 # print the answer and exit
+echo "summarise SCRUM-2" | qa_harness -p -        # prompt from stdin
+qa_harness -p "summarise SCRUM-2" --json          # {"result", "stop_reason", "tool_calls"} on stdout
+```
+
+Nobody is there to approve writes in one-shot mode, so they are refused unless `--allow` or `--yolo` permits them. The model is told which flag would allow them.
+
+Exit codes: `0` done, `1` error (config or API), `2` bad usage, `3` the agent stopped before finishing (`max_tokens`, `max_steps`, ...).
+
+### Server logs
+
+MCP servers' stderr (startup banners, tracebacks) goes to `~/.local/state/qa_harness/logs/mcp-<server>.log` rather than the terminal. Set `QA_HARNESS_LOG_DIR` to change the location. The CLI prints the path on startup.
+
 Run the unit tests (no API key or network needed):
 
 ```bash
