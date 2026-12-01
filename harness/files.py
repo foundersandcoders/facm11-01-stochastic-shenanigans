@@ -4,6 +4,17 @@ A tool provider (definitions() / call() / is_read_only()) over one root folder,
 normally the directory qa_harness was started in. Paths that resolve outside the
 root (`..`, absolute paths, symlinks) are refused. The three read tools run
 freely; the gate asks before write_file and edit_file. UTF-8 text files only.
+
+Protected paths are refused before the approval gate is even asked, so a stray
+"y" cannot change them. Checks use the resolved path, so `..` and symlinks do
+not get around them:
+
+- Secrets (`.env`, `.env.*`, except `.env.example`): never read, written,
+  listed or searched, so their contents never reach the model.
+- Write-protected (readable, never written or edited): the harness's own folder
+  (code, personas, skills and their scripts) wherever qa_harness is started
+  from, anything inside `.git`, `pyproject.toml`, `uv.lock`, and any extra
+  glob the user passes with `--protect`.
 """
 
 import fnmatch
@@ -19,6 +30,11 @@ EDIT_FILE = "edit_file"
 READ_ONLY = {READ_FILE, LIST_FILES, SEARCH_FILES}
 
 SKIPPED_DIRS = {".git", ".venv", "node_modules", "__pycache__"}  # not listed or searched
+
+HARNESS_DIR = Path(__file__).resolve().parent  # write-protected wherever the root is
+SECRET_ALLOWED = {".env.example"}  # the documented template, holds no secrets
+WRITE_PROTECTED_NAMES = {"pyproject.toml", "uv.lock"}
+WRITE_PROTECTED_DIRS = {".git"}  # any path with one of these as a folder
 READ_LIMIT = 2000  # lines per read_file call
 LINE_LIMIT = 2000  # characters per line shown
 LIST_LIMIT = 500
@@ -103,9 +119,23 @@ class ToolError(Exception):
     """A problem to report to the model as an error result."""
 
 
+def is_secret(path):
+    """True for .env and .env.* files (case-insensitive), except .env.example."""
+    name = Path(path).name.lower()
+    return (name == ".env" or name.startswith(".env.")) and name not in SECRET_ALLOWED
+
+
 class FileTools:
-    def __init__(self, root):
+    def __init__(self, root, protect=()):
+        """`protect`: extra fnmatch globs over the root-relative path (e.g.
+        `docs/**`, `*.lock`) that the agent may read but not write or edit."""
         self.root = Path(root).resolve()
+        self.protect = tuple(protect)
+
+    def protected_summary(self):
+        """One line for the start-up banner."""
+        built_in = [".env* (no read)", f"{_display(HARNESS_DIR, self.root)}/", ".git/", "pyproject.toml", "uv.lock"]
+        return ", ".join(built_in + list(self.protect))
 
     def definitions(self):
         return DEFINITIONS
@@ -133,11 +163,32 @@ class FileTools:
         except OSError as exc:
             return f"{name} failed: {exc.strerror or exc}", True
 
-    def _resolve(self, path):
+    def _resolve(self, path, write=False):
         resolved = (self.root / path).resolve()
         if not resolved.is_relative_to(self.root):
             raise ToolError(f"{path!r} is outside the project root")
+        if is_secret(resolved) or is_secret(path):
+            raise ToolError(
+                f"{path!r} is protected: secret files (.env) cannot be read or changed by the agent"
+            )
+        if write and (reason := self._write_protection(resolved)):
+            raise ToolError(f"{path!r} is protected and cannot be changed by the agent ({reason})")
         return resolved
+
+    def _write_protection(self, resolved):
+        """Why the agent may not write this resolved path, or None."""
+        if _is_within(resolved, HARNESS_DIR):
+            return "the harness's own code, personas, skills and scripts"
+        relative = resolved.relative_to(self.root)
+        if any(part.lower() in WRITE_PROTECTED_DIRS for part in relative.parts):
+            return "git internals"
+        if resolved.name.lower() in WRITE_PROTECTED_NAMES:
+            return "dependency file"
+        rel = relative.as_posix()
+        for pattern in self.protect:
+            if _glob_match(rel, pattern):
+                return f"matches --protect {pattern!r}"
+        return None
 
     def _walk(self):
         """(path, relative posix path) of every file under the root, skipping
@@ -146,7 +197,10 @@ class FileTools:
             dirnames[:] = [d for d in dirnames if d not in SKIPPED_DIRS]
             for name in filenames:
                 path = Path(dirpath, name)
-                if path.is_file() and path.resolve().is_relative_to(self.root):
+                if is_secret(path):
+                    continue  # secrets are never listed or searched
+                resolved = path.resolve()
+                if path.is_file() and resolved.is_relative_to(self.root) and not is_secret(resolved):
                     yield path, path.relative_to(self.root).as_posix()
 
     def _read_file(self, path, offset=1, limit=READ_LIMIT):
@@ -195,13 +249,13 @@ class FileTools:
         return "\n".join(hits) or f"no matches for {pattern!r}"
 
     def _write_file(self, path, content):
-        target = self._resolve(path)
+        target = self._resolve(path, write=True)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
         return f"Wrote {path}"
 
     def _edit_file(self, path, old_string, new_string, replace_all=False):
-        target = self._resolve(path)
+        target = self._resolve(path, write=True)
         if not target.is_file():
             raise ToolError(f"{path!r} does not exist; use write_file to create it")
         if not old_string:
@@ -228,6 +282,17 @@ def _glob_match(relative, pattern):
     return fnmatch.fnmatchcase(relative, pattern) or (
         pattern.startswith("**/") and fnmatch.fnmatchcase(relative, pattern[3:])
     )
+
+
+def _is_within(path, folder):
+    """path is folder or inside it; case-insensitive, for case-insensitive file systems."""
+    path_text, folder_text = path.as_posix().lower(), folder.as_posix().lower()
+    return path_text == folder_text or path_text.startswith(folder_text + "/")
+
+
+def _display(path, root):
+    """path relative to root if inside it, else absolute (for messages)."""
+    return path.relative_to(root).as_posix() if path.is_relative_to(root) else path.as_posix()
 
 
 def _clip(line):

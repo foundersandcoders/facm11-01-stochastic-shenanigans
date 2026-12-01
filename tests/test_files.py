@@ -1,6 +1,7 @@
 import pytest
 
-from harness.files import LIST_LIMIT, READ_LIMIT, SEARCH_LIMIT, FileTools
+import harness.files
+from harness.files import HARNESS_DIR, LIST_LIMIT, READ_LIMIT, SEARCH_LIMIT, FileTools, is_secret
 
 
 @pytest.fixture
@@ -222,3 +223,143 @@ def test_unknown_tool_and_bad_arguments(tools):
     assert err(tools.call("delete_file", {"path": "x"})) == "unknown tool 'delete_file'"
     assert "bad arguments" in err(tools.call("read_file", {}))
     assert "bad arguments" in err(tools.call("read_file", "README.md"))
+
+
+# --- protected paths -------------------------------------------------------
+
+
+@pytest.fixture
+def guarded(root, monkeypatch):
+    """A project with secrets, a harness folder, git internals and dependency files."""
+    (root / ".env").write_text("ANTHROPIC_API_KEY=sk-secret\n")
+    (root / ".env.local").write_text("TOKEN=also-secret\n")
+    (root / ".env.example").write_text("ANTHROPIC_API_KEY=sk-ant-...\n")
+    (root / "pkg" / ".env").write_text("NESTED=secret\n")
+    (root / "harness" / "skills" / "s").mkdir(parents=True)
+    (root / "harness" / "agent.py").write_text("MODEL = 'x'\n")
+    (root / "harness" / "skills" / "s" / "SKILL.md").write_text("---\nname: s\n---\nDo it.\n")
+    (root / "pyproject.toml").write_text("[project]\n")
+    (root / "uv.lock").write_text("lock\n")
+    monkeypatch.setattr(harness.files, "HARNESS_DIR", root / "harness")
+    return FileTools(root, protect=["docs/**", "*.cfg"])
+
+
+@pytest.mark.parametrize("name", [".env", ".env.local", ".ENV", ".env.production", "pkg/.env"])
+def test_secrets_are_recognised(name):
+    assert is_secret(name)
+
+
+@pytest.mark.parametrize("name", [".env.example", "env.py", ".envrc", "README.md"])
+def test_non_secrets(name):
+    assert not is_secret(name)
+
+
+@pytest.mark.parametrize("path", [".env", ".env.local", "pkg/.env", "pkg/../.env", "./.env"])
+def test_secrets_cannot_be_read(guarded, path):
+    assert "secret files (.env) cannot be read or changed" in err(guarded.call("read_file", {"path": path}))
+
+
+@pytest.mark.parametrize(
+    "name, arguments",
+    [
+        ("write_file", {"path": ".env", "content": "X=1\n"}),
+        ("write_file", {"path": ".env.new", "content": "X=1\n"}),
+        ("edit_file", {"path": ".env", "old_string": "sk-secret", "new_string": "x"}),
+    ],
+)
+def test_secrets_cannot_be_written(guarded, root, name, arguments):
+    assert "is protected" in err(guarded.call(name, arguments))
+    assert (root / ".env").read_text() == "ANTHROPIC_API_KEY=sk-secret\n"
+    assert not (root / ".env.new").exists()
+
+
+def test_a_symlink_to_a_secret_cannot_be_read(guarded, root):
+    (root / "notes.txt").symlink_to(root / ".env")
+
+    assert "is protected" in err(guarded.call("read_file", {"path": "notes.txt"}))
+
+
+def test_secrets_are_hidden_from_list_and_search(guarded, root):
+    (root / "pointer.txt").symlink_to(root / ".env")
+
+    listing = ok(guarded.call("list_files", {"pattern": "**/*"})).splitlines()
+    found = ok(guarded.call("search_files", {"pattern": "secret|sk-"}))
+
+    assert ".env.example" in listing
+    assert not {".env", ".env.local", "pkg/.env", "pointer.txt"} & set(listing)
+    assert "sk-secret" not in found and "also-secret" not in found
+    assert ".env.example:1:" in found  # the template is still searchable
+
+
+def test_env_example_can_be_read_and_edited(guarded, root):
+    assert "sk-ant-..." in ok(guarded.call("read_file", {"path": ".env.example"}))
+    ok(guarded.call("edit_file", {"path": ".env.example", "old_string": "...", "new_string": "<key>"}))
+
+    assert (root / ".env.example").read_text() == "ANTHROPIC_API_KEY=sk-ant-<key>\n"
+
+
+@pytest.mark.parametrize(
+    "path, reason",
+    [
+        ("harness/agent.py", "the harness's own code, personas, skills and scripts"),
+        ("harness/skills/s/SKILL.md", "the harness's own code, personas, skills and scripts"),
+        ("harness/skills/s/scripts/run.py", "the harness's own code, personas, skills and scripts"),
+        ("pkg/../harness/agent.py", "the harness's own code, personas, skills and scripts"),
+        (".git/config", "git internals"),
+        (".git/hooks/pre-commit", "git internals"),
+        ("vendor/.git/config", "git internals"),
+        ("pyproject.toml", "dependency file"),
+        ("uv.lock", "dependency file"),
+        ("demo/pyproject.toml", "dependency file"),
+        ("docs/guide.md", "matches --protect 'docs/**'"),
+        ("setup.cfg", "matches --protect '*.cfg'"),
+    ],
+)
+def test_write_protected_paths_cannot_be_written(guarded, root, path, reason):
+    message = err(guarded.call("write_file", {"path": path, "content": "pwned\n"}))
+
+    assert message == f"{path!r} is protected and cannot be changed by the agent ({reason})"
+    assert not (root / "harness" / "skills" / "s" / "scripts").exists()  # nothing created
+    assert not (root / "docs").exists() and not (root / "demo").exists()
+    assert not (root / "vendor").exists()
+
+
+def test_write_protected_paths_cannot_be_edited(guarded, root):
+    arguments = {"path": "harness/agent.py", "old_string": "x", "new_string": "y"}
+
+    assert "is protected" in err(guarded.call("edit_file", arguments))
+    assert (root / "harness" / "agent.py").read_text() == "MODEL = 'x'\n"
+
+
+def test_a_symlink_into_the_harness_cannot_be_written(guarded, root):
+    (root / "pkg" / "agent_link.py").symlink_to(root / "harness" / "agent.py")
+
+    assert "is protected" in err(guarded.call("write_file", {"path": "pkg/agent_link.py", "content": "x"}))
+    assert (root / "harness" / "agent.py").read_text() == "MODEL = 'x'\n"
+
+
+@pytest.mark.parametrize(
+    "path", ["harness/agent.py", "harness/skills/s/SKILL.md", "pyproject.toml", ".git/config"]
+)
+def test_write_protected_paths_can_still_be_read(guarded, path):
+    ok(guarded.call("read_file", {"path": path}))
+
+
+def test_unprotected_writes_still_work(guarded, root):
+    ok(guarded.call("write_file", {"path": "pkg/new.py", "content": "Z = 3\n"}))
+
+    assert (root / "pkg" / "new.py").read_text() == "Z = 3\n"
+
+
+def test_the_real_harness_folder_is_protected():
+    tools = FileTools(HARNESS_DIR.parent)  # e.g. qa_harness started in the repo root
+    # Even if the guard failed, this edit could not change anything (old_string never matches).
+    arguments = {"path": "harness/skills/jira-create-ticket/SKILL.md", "old_string": "\0never", "new_string": ""}
+
+    assert "the harness's own code" in err(tools.call("edit_file", arguments))
+
+
+def test_protected_summary_lists_built_ins_and_extras(guarded):
+    assert guarded.protected_summary() == (
+        ".env* (no read), harness/, .git/, pyproject.toml, uv.lock, docs/**, *.cfg"
+    )
