@@ -7,8 +7,12 @@ A skill is a folder `<name>/` holding `<name>.md`, which starts with a header:
     description: One line on what the skill does
     assigned_roles: qa, dev          (optional; missing or empty = every persona)
     assigned_tools: check_markers    (optional; scripts in <name>/tools/, in this order)
+    template: tickets                (optional; ONE folder under docs/templates/)
     ---
     <instructions>
+
+A template folder holds `template.md` files, directly or one level down; each is
+loadable by name: docs/templates/tickets/story/template.md is "tickets/story".
 """
 
 import logging
@@ -20,12 +24,14 @@ from pathlib import Path
 log = logging.getLogger(__name__)
 
 SKILLS_DIR = Path(__file__).parent
+TEMPLATES_DIR = Path(__file__).parents[2] / "docs" / "templates"
+TEMPLATE_FILE = "template.md"
 NAME_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")  # skill and role names
 TOOL_RE = re.compile(r"^[a-z][a-z0-9_]*$")  # tool script names (Python modules)
 MAX_NAME_LENGTH = 50
 MAX_WORDS_ENV = "SKILLS_MAX_WORDS_SIZE"
 DEFAULT_MAX_WORDS = 1000
-FIELDS = ("description", "assigned_roles", "assigned_tools")
+FIELDS = ("description", "assigned_roles", "assigned_tools", "template")
 LIST_SEPARATOR = ", "
 
 
@@ -38,6 +44,9 @@ class Inspection:
     assigned_roles: tuple = ()
     tools: tuple = ()  # (name, path) of available tools, in assigned order
     missing_tools: tuple = ()  # (name, reason) of assigned tools that are unavailable
+    template: str = ""  # the template folder named in the header ("" = none)
+    templates: tuple = ()  # (name, path) of loadable templates, sorted, e.g. ("tickets/bug", ...)
+    missing_template: str = ""  # why the named template folder is unavailable ("" = fine)
     body: str = ""
     errors: list = field(default_factory=list)  # any error means the skill is skipped
 
@@ -126,7 +135,23 @@ def tool_problem(path):
     return None
 
 
-def inspect_skill(folder, word_limit=None):
+def find_templates(name, templates_dir=TEMPLATES_DIR):
+    """Templates in docs/templates/<name>/. Returns (((name, path), ...), problem or "")."""
+    folder = Path(templates_dir) / name
+    if not folder.is_dir():
+        return (), f"docs/templates/{name}/ not found"
+    found = []
+    if (folder / TEMPLATE_FILE).is_file():
+        found.append((name, folder / TEMPLATE_FILE))
+    for sub in sorted(p for p in folder.iterdir() if p.is_dir()):
+        if (sub / TEMPLATE_FILE).is_file():
+            found.append((f"{name}/{sub.name}", sub / TEMPLATE_FILE))
+    if not found:
+        return (), f"docs/templates/{name}/ has no {TEMPLATE_FILE}"
+    return tuple(found), ""
+
+
+def inspect_skill(folder, word_limit=None, templates_dir=TEMPLATES_DIR):
     """Read and check one skill folder. Never raises for a bad skill."""
     folder = Path(folder)
     found = Inspection(name=folder.name)
@@ -176,18 +201,34 @@ def inspect_skill(folder, word_limit=None):
         else:
             tools.append((name, path))
     found.tools, found.missing_tools = tuple(tools), tuple(missing)
+
+    template = header.get("template", "")
+    if "," in template:
+        found.errors.append(f"template: {template!r} must name one template folder only")
+    elif template:
+        if problem := name_problem(template, kind="template"):
+            found.errors.append(f"template: {problem}")
+        else:
+            found.template = template
+            found.templates, found.missing_template = find_templates(template, templates_dir)
     return found
 
 
-def check(root=SKILLS_DIR):
-    """Every problem under root, as '<skill>: <problem>' lines. Unavailable tools count."""
+def check(root=SKILLS_DIR, templates_dir=TEMPLATES_DIR):
+    """Every problem under root, as '<skill>: <problem>' lines. Unavailable tools and
+    templates count as problems here, so CI catches them."""
     limit = max_words()
     problems = []
     for folder in skill_dirs(root):
-        found = inspect_skill(folder, limit)
+        found = inspect_skill(folder, limit, templates_dir)
         problems += [f"{found.name}: {e}" for e in found.errors]
         problems += [
             f"{found.name}: assigned tool {name!r} is not available ({reason})"
             for name, reason in found.missing_tools
         ]
+        if found.missing_template:
+            problems.append(
+                f"{found.name}: template {found.template!r} is not available "
+                f"({found.missing_template})"
+            )
     return problems

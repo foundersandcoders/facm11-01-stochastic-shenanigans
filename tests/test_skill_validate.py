@@ -167,6 +167,87 @@ def test_assigned_tools_use_the_same_list_format(tmp_path):
     assert len(errors) == 1 and "comma and one space" in errors[0]
 
 
+# --- template --------------------------------------------------------------
+
+@pytest.fixture
+def templates(tmp_path):
+    root = tmp_path / "templates"
+    for variant in ("bug", "story"):
+        (root / "tickets" / variant).mkdir(parents=True)
+        (root / "tickets" / variant / "template.md").write_text("# t\n")
+    (root / "release-notes").mkdir()
+    (root / "release-notes" / "template.md").write_text("# r\n")
+    (root / "empty" / "nothing-here").mkdir(parents=True)
+    return root
+
+
+def inspect_with(tmp_path, templates, **header):
+    return inspect_skill(make_skill(tmp_path / "skills", "s", **header), templates_dir=templates)
+
+
+@pytest.mark.parametrize("value", [None, ""])
+def test_template_is_optional(tmp_path, templates, value):
+    found = inspect_with(tmp_path, templates, template=value)
+
+    assert found.errors == [] and found.template == "" and found.templates == ()
+
+
+def test_template_folder_variants_are_found_sorted(tmp_path, templates):
+    found = inspect_with(tmp_path, templates, template="tickets")
+
+    assert found.errors == [] and found.missing_template == ""
+    assert [name for name, _ in found.templates] == ["tickets/bug", "tickets/story"]
+    assert found.templates[0][1] == templates / "tickets" / "bug" / "template.md"
+
+
+def test_template_md_directly_in_the_folder(tmp_path, templates):
+    found = inspect_with(tmp_path, templates, template="release-notes")
+
+    assert [name for name, _ in found.templates] == ["release-notes"]
+
+
+@pytest.mark.parametrize("value", ["tickets, release-notes", "tickets,release-notes"])
+def test_only_one_template_folder_is_allowed(tmp_path, templates, value):
+    found = inspect_with(tmp_path, templates, template=value)
+
+    assert found.errors == [f"template: {value!r} must name one template folder only"]
+
+
+@pytest.mark.parametrize("value", ["Tickets", "tickets/bug", "../secrets", "my_templates"])
+def test_template_name_follows_the_naming_rule(tmp_path, templates, value):
+    errors = inspect_with(tmp_path, templates, template=value).errors
+
+    assert len(errors) == 1 and errors[0].startswith("template: template ")
+
+
+@pytest.mark.parametrize(
+    "value, reason",
+    [
+        ("docs", "docs/templates/docs/ not found"),
+        ("empty", "docs/templates/empty/ has no template.md"),
+    ],
+)
+def test_unavailable_template_is_reported_not_fatal(tmp_path, templates, value, reason):
+    found = inspect_with(tmp_path, templates, template=value)
+
+    assert found.errors == []  # the skill itself is still loadable
+    assert found.missing_template == reason
+    assert check(tmp_path / "skills", templates) == [
+        f"s: template {value!r} is not available ({reason})"
+    ]
+
+
+def test_the_repos_ticket_templates_are_loadable(tmp_path):
+    found = inspect_skill(make_skill(tmp_path, "s", template="tickets"))  # real docs/templates
+
+    assert [name for name, _ in found.templates] == [
+        "tickets/bug",
+        "tickets/chore",
+        "tickets/story",
+        "tickets/task",
+    ]
+
+
 # --- word limit ------------------------------------------------------------
 
 def test_default_word_limit(tmp_path, monkeypatch):
