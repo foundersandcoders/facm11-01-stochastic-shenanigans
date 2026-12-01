@@ -8,35 +8,21 @@ A minimal agent loop on the Claude API (`claude-opus-5-5`). Prompt in, streamed 
 ```bash
 uv tool install --editable .       # installs the `qa_harness` command globally
 cp .env.example .env               # then put your key in .env
-qa_harness                          # asks which agent, then opens a conversation (/exit or Ctrl-D quits)
+qa_harness qa                       # opens a conversation as the QA agent (/exit or Ctrl-D quits)
 ```
 
-### Use cases (personas)
+### Personas
 
-Each session runs one agent from the [spec](docs/specs/agent-harness-qa-refinement.md). The use case sets the system prompt and which tools the model can see.
-
-| Use case | Agent | Does |
-|---|---|---|
-| `qa` | QA Refinement Agent (§5) | Adds acceptance criteria, edge cases and a testing strategy to a ticket |
-| `dev` | Developer Agent (§9) | Plans and writes tests for a refined ticket, then reviews local changes |
-
-```bash
-qa_harness qa --ticket PROJ-123     # refine a ticket
-qa_harness dev -t PROJ-123          # then test and review the work on it
-```
-
-In a conversation, `/use dev` starts a **new** session as the other agent on the same ticket. The history is not carried over, so one persona's context and tools never leak into the other's. The two agents hand over through the ticket: `qa` writes the approved sections, `dev` reads them.
-
-The registry is `harness/use_cases.py`, and the persona prompts are `harness/prompts/<name>.md`. Each use case lists the tools it may see (`tools`) and the writes it may make (`write_actions`), as fnmatch globs. Other write tools are hidden, even with `--allow` or `--yolo`. Allowed writes still ask for approval. Both agents currently see the Jira read tools plus update issue, add/edit comment and transition. They can't create or delete issues, and they don't get Discord.
+The first argument picks the agent from the [spec](docs/specs/agent-harness-qa-refinement.md): `qa` (QA Refinement Agent) or `dev` (Developer Agent). Its prompt is `harness/prompts/<persona>.md`. In a conversation, `/use dev` or `/use qa` switches persona and starts a fresh conversation.
 
 ### Approving tool calls
 
 Read-only tools (searching, getting issues) run straight away. A tool that can change data (create, comment, transition, delete...) shows its arguments and asks `Run this tool? [y/N]` first. A tool counts as read-only if its server marks it with `readOnlyHint` (mcp-atlassian does). Unmarked tools are classified by name, and anything unclear is treated as a write.
 
 ```bash
-qa_harness --allow 'jira__jira_add_comment'   # run this tool without asking (fnmatch glob, repeatable)
-qa_harness --deny 'jira__jira_delete_issue'   # hide it from the model entirely (beats --allow/--yolo)
-qa_harness --yolo                             # run everything without asking
+qa_harness qa --allow 'jira__jira_add_comment'   # run this tool without asking (fnmatch glob, repeatable)
+qa_harness qa --deny 'jira__jira_delete_issue'   # hide it from the model entirely (beats --allow/--yolo)
+qa_harness qa --yolo                             # run everything without asking
 ```
 
 ### One-shot mode (scripts and CI)
@@ -46,8 +32,6 @@ qa_harness qa -p "summarise SCRUM-2"              # print the answer and exit
 echo "summarise SCRUM-2" | qa_harness qa -p -     # prompt from stdin
 qa_harness qa -p "summarise SCRUM-2" --json       # {"result", "stop_reason", "tool_calls"} on stdout
 ```
-
-One-shot mode needs a use case (`qa` or `dev`), since there is nobody to answer the menu.
 
 Nobody is there to approve writes in one-shot mode, so they are refused unless `--allow` or `--yolo` permits them. The model is told which flag would allow them.
 

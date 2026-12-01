@@ -1,9 +1,9 @@
-"""Command line: `qa_harness [qa|dev] [--ticket KEY]`.
+"""Command line: `qa_harness qa|dev`.
 
-Each session runs one use case (persona) from harness/use_cases.py, which fixes
-the system prompt and the tools the model can see. Interactive by default
-(/exit or Ctrl-D quits; /use <name> starts a fresh session as another persona).
-With -p it runs one prompt and exits, for scripts and CI.
+The argument picks the persona: harness/prompts/<name>.md becomes the system
+prompt. Interactive by default (/exit or Ctrl-D quits; /use <persona> starts a
+fresh conversation as the other persona). With -p it runs one prompt and
+exits, for scripts and CI.
 
 Exit codes: 0 done, 1 error (config, API), 2 bad usage, 3 the agent stopped
 before finishing (max_tokens, max_steps, refusal...).
@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import sys
+from pathlib import Path
 
 import anthropic
 
@@ -22,26 +23,25 @@ from dotenv import load_dotenv
 from harness.agent import Agent
 from harness.approval import GatedTools, ask_in_terminal
 from harness.mcp import build_toolbox
-from harness.use_cases import USE_CASES, ScopedTools
 
 EXIT_OK, EXIT_ERROR, EXIT_INCOMPLETE = 0, 1, 3
+PERSONAS = {"qa": "QA Refinement Agent", "dev": "Developer Agent"}
+PROMPTS_DIR = Path(__file__).parent / "prompts"
+
+
+def new_agent(persona, tools):
+    print(f"[persona] {PERSONAS[persona]} ({persona})", file=sys.stderr)
+    system = (PROMPTS_DIR / f"{persona}.md").read_text(encoding="utf-8")
+    return Agent(tools=tools, system=system)
 
 
 def parse_args(argv):
     parser = argparse.ArgumentParser(
         prog="qa_harness",
-        description="Claude agent with MCP tools (Jira, Discord). Pick a use case: "
-        + "; ".join(f"{uc.name} = {uc.summary}" for uc in USE_CASES.values())
-        + ". Read-only tools run freely; tools that change data ask first.",
+        description="Claude agent with MCP tools (Jira, Discord). "
+        "Read-only tools run freely; tools that change data ask first.",
     )
-    parser.add_argument(
-        "use_case", nargs="?", choices=list(USE_CASES),
-        help="which agent to run; interactive mode asks if omitted, -p requires it",
-    )
-    parser.add_argument(
-        "-t", "--ticket", metavar="KEY",
-        help="the ticket this session works on, e.g. PROJ-123",
-    )
+    parser.add_argument("persona", choices=list(PERSONAS), help="which agent to run")
     parser.add_argument(
         "-p", "--prompt",
         help="run this one prompt and exit ('-' reads it from stdin). "
@@ -53,21 +53,18 @@ def parse_args(argv):
     )
     parser.add_argument(
         "--allow", action="append", default=[], metavar="PATTERN",
-        help="run matching tools without asking, e.g. 'jira__*' (repeatable). "
-        "Cannot grant a tool the use case does not permit",
+        help="run matching tools without asking, e.g. 'jira__*' (repeatable)",
     )
     parser.add_argument(
         "--deny", action="append", default=[], metavar="PATTERN",
         help="hide matching tools from the model entirely; beats --allow and --yolo (repeatable)",
     )
     parser.add_argument(
-        "--yolo", action="store_true", help="run every permitted tool without asking (except --deny)",
+        "--yolo", action="store_true", help="run every tool without asking (except --deny)",
     )
     args = parser.parse_args(argv)
     if args.json and args.prompt is None:
         parser.error("--json needs -p/--prompt")
-    if args.prompt is not None and args.use_case is None:
-        parser.error(f"-p needs a use case: {' or '.join(USE_CASES)}")
     return args
 
 
@@ -85,64 +82,31 @@ def main(argv=None):
         print("[error] the prompt is empty.", file=sys.stderr)
         sys.exit(EXIT_ERROR)
 
-    use_case = USE_CASES[args.use_case] if args.use_case else choose_use_case()
-    if use_case is None:  # Ctrl-D at the menu
-        return
-
     toolbox = build_toolbox()  # None when no MCP server is configured
+    tools = None
     if toolbox is None:
         print("[mcp] no integrations configured; set JIRA_* / DISCORD_TOKEN in .env", file=sys.stderr)
     else:
+        tools = GatedTools(
+            toolbox,
+            ask=None if one_shot else ask_in_terminal,
+            allow=args.allow,
+            deny=args.deny,
+            yolo=args.yolo,
+        )
+        print(f"[mcp] tools: {sorted(d['name'] for d in tools.definitions())}", file=sys.stderr)
         print(f"[mcp] server logs: {toolbox.log_dir}", file=sys.stderr)
-
-    def new_session(use_case):
-        """A fresh agent for this use case: its own history, prompt and tool scope."""
-        tools = None
-        if toolbox is not None:
-            tools = GatedTools(
-                ScopedTools(toolbox, use_case),
-                ask=None if one_shot else ask_in_terminal,
-                allow=args.allow,
-                deny=args.deny,
-                yolo=args.yolo,
-            )
-        target = f" on {args.ticket}" if args.ticket else ""
-        print(f"[session] {use_case.title} ({use_case.name}){target}", file=sys.stderr)
-        if tools is not None:
-            print(f"[mcp] tools: {sorted(d['name'] for d in tools.definitions())}", file=sys.stderr)
-        return Agent(tools=tools, system=use_case.system_prompt(args.ticket)), tools
-
     try:
+        agent = new_agent(args.persona, tools)
         if one_shot:
-            agent, tools = new_session(use_case)
             sys.exit(run_once(agent, tools, prompt, as_json=args.json))
-        converse(new_session, use_case)
+        converse(agent, tools)
     finally:
         if toolbox:
             toolbox.close()
 
 
-def choose_use_case():
-    """Ask which use case to run. Returns None on Ctrl-D."""
-    names = list(USE_CASES)
-    print("Which agent?", file=sys.stderr)
-    for i, uc in enumerate(USE_CASES.values(), 1):
-        print(f"  {i}. {uc.name:<4} {uc.title}: {uc.summary}", file=sys.stderr)
-    while True:
-        try:
-            answer = input(f"Use case [{'/'.join(names)}]: ").strip().lower()
-        except (EOFError, KeyboardInterrupt):
-            print(file=sys.stderr)
-            return None
-        if answer in USE_CASES:
-            return USE_CASES[answer]
-        if answer.isdigit() and 1 <= int(answer) <= len(names):
-            return USE_CASES[names[int(answer) - 1]]
-        print(f"Type {' or '.join(names)}.", file=sys.stderr)
-
-
-def converse(new_session, use_case):
-    agent, _ = new_session(use_case)
+def converse(agent, tools):
     while True:
         try:
             prompt = input("\n> ").strip()
@@ -150,18 +114,12 @@ def converse(new_session, use_case):
             return
         if prompt == "/exit":
             return
-        words = prompt.split()
-        if words and words[0] == "/use":
-            if len(words) == 2 and words[1] in USE_CASES:
-                # A new session, not a persona swap: history and tool scope reset.
-                use_case = USE_CASES[words[1]]
-                agent, _ = new_session(use_case)
+        if prompt.startswith("/use"):
+            persona = prompt.removeprefix("/use").strip()
+            if persona in PERSONAS:
+                agent = new_agent(persona, tools)  # fresh history: personas never share one
             else:
-                print(
-                    f"[session] current: {use_case.name}. Start a new session with "
-                    f"/use {' or /use '.join(USE_CASES)}",
-                    file=sys.stderr,
-                )
+                print(f"[error] usage: /use {'|'.join(PERSONAS)}", file=sys.stderr)
             continue
         if prompt:
             try:

@@ -153,7 +153,7 @@ def test_json_output_is_a_single_object_on_stdout(agent, capsys):
 
 def test_json_without_prompt_is_a_usage_error(agent):
     with pytest.raises(SystemExit) as exc:
-        cli.main(["--json"])
+        cli.main(["qa", "--json"])
 
     assert exc.value.code == 2
 
@@ -249,86 +249,42 @@ def test_json_lists_the_tool_calls(toolbox, agent, capsys):
     ]
 
 
-# --- use cases (personas) -----------------------------------------------------
+# --- personas -----------------------------------------------------------------
 
 
 @pytest.fixture
-def sessions(agent, monkeypatch):
-    """Record the system prompt of every Agent the CLI creates."""
-    systems = []
-
-    def make(tools=None, system=None):
-        systems.append(system)
-        return agent
-
-    monkeypatch.setattr(cli, "Agent", make)
-    return systems
+def systems(agent, monkeypatch):
+    """The system prompt of every Agent the CLI creates."""
+    seen = []
+    monkeypatch.setattr(cli, "Agent", lambda tools=None, system=None: seen.append(system) or agent)
+    return seen
 
 
-def test_use_case_sets_the_persona_prompt(sessions, monkeypatch):
+def prompt_for(persona):
+    return (cli.PROMPTS_DIR / f"{persona}.md").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("persona", list(cli.PERSONAS))
+def test_persona_prompt_becomes_the_system_prompt(persona, systems, monkeypatch):
     feed(monkeypatch, "/exit")
 
-    cli.main(["dev"])
+    cli.main([persona])
 
-    assert sessions == [cli.USE_CASES["dev"].system_prompt()]
-
-
-def test_ticket_goes_into_the_system_prompt(sessions, monkeypatch, capsys):
-    feed(monkeypatch, "/exit")
-
-    cli.main(["qa", "--ticket", "PROJ-9"])
-
-    assert "The target ticket is `PROJ-9`." in sessions[0]
-    assert "[session] QA Refinement Agent (qa) on PROJ-9" in capsys.readouterr().err
+    assert systems == [prompt_for(persona)]
+    assert systems[0].startswith(f"# You are the {cli.PERSONAS[persona]}")
 
 
-def test_menu_asks_for_a_use_case_when_none_given(sessions, agent, monkeypatch):
-    feed(monkeypatch, "nope", "2", "hello", "/exit")
-
-    cli.main([])
-
-    assert sessions == [cli.USE_CASES["dev"].system_prompt()]
-    assert agent.prompts == ["hello"]
-
-
-def test_ctrl_d_at_the_menu_quits_quietly(sessions, monkeypatch):
-    feed(monkeypatch)
-
-    cli.main([])
-
-    assert sessions == []
-
-
-def test_use_command_starts_a_fresh_session(sessions, monkeypatch):
-    feed(monkeypatch, "/use dev", "/exit")
-
-    cli.main(["qa", "-t", "PROJ-1"])
-
-    assert sessions == [
-        cli.USE_CASES["qa"].system_prompt("PROJ-1"),
-        cli.USE_CASES["dev"].system_prompt("PROJ-1"),
-    ]
-
-
-def test_bare_or_unknown_use_command_shows_choices(sessions, agent, monkeypatch, capsys):
-    feed(monkeypatch, "/use", "/use ops", "/exit")
+def test_use_switches_to_a_fresh_agent(systems, monkeypatch, capsys):
+    feed(monkeypatch, "/use dev", "/use ops", "/exit")
 
     cli.main(["qa"])
 
-    assert len(sessions) == 1 and agent.prompts == []
-    assert "current: qa" in capsys.readouterr().err
+    assert systems == [prompt_for("qa"), prompt_for("dev")]
+    assert "usage: /use qa|dev" in capsys.readouterr().err
 
 
-def test_one_shot_needs_a_use_case(agent):
+def test_persona_is_required(agent):
     with pytest.raises(SystemExit) as exc:
         cli.main(["-p", "hi"])
-
-    assert exc.value.code == 2
-    assert agent.prompts == []
-
-
-def test_unknown_use_case_is_a_usage_error(agent):
-    with pytest.raises(SystemExit) as exc:
-        cli.main(["ops"])
 
     assert exc.value.code == 2
