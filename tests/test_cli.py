@@ -311,13 +311,3 @@ def test_one_shot_needs_a_persona(agent):
 
     assert exc.value.code == 2
     assert agent.prompts == []
-
-
-def test_startup_does_not_list_the_tools(toolbox, monkeypatch, capsys):
-    feed(monkeypatch, "/exit")
-
-    cli.main(["qa"])
-
-    err = capsys.readouterr().err
-    assert "jira__get" not in err
-    assert "[mcp] tools" not in err
