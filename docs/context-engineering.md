@@ -123,7 +123,7 @@ These are not part of STOS-5 but are the next biggest levers, noted here so the 
 
 1. **Changed.** Skills go in `system`, rendered sorted, with one explicit breakpoint after them, and are **re-loaded every time a persona is chosen or changed** (refresh mechanism). Built as part of agent creation, since STOS-6 creates a fresh agent per persona.
 2. **Approved, then moved forward.** Iteration 1 inlined skill bodies; on 2026-12-01 we switched to the index + `load_skill` / `load_template` tools straight away (see [skill-and-template-tools.md](specs/skill-and-template-tools.md)). The system prompt now carries names and descriptions only.
-3. **Changed.** The skill header has `description` (required), `assigned_roles` (optional; missing or empty means every persona) and `assigned_tools` (optional; scripts from the skill's own `tools/` folder, in the listed order, checked for availability on load, with a warning to the user if any is unavailable).
+3. **Changed.** The skill header has `description` (required), `assigned_roles` (optional; missing or empty means every persona) and `assigned_tools` (optional; scripts from the skill's own `tools/` folder, in the listed order, checked for availability on load, with a warning to the user if any is unavailable). *Later changed to the Agent Skills format: `SKILL.md` with `name` + `description`, harness fields under `metadata`, and `tools/` renamed `scripts/` (`assigned_scripts`); see the README.*
 4. **Approved.** Automatic caching for the conversation tail is part of this work.
 
 ## Resolved questions
