@@ -3,7 +3,7 @@ FACM11 Stochastic Shenanigans, project 1
 
 ## Agent harness
 
-A minimal agent loop on the Claude API (`claude-opus-5-5`). Prompt in, streamed output out, conversation history kept between turns. Tools come from optional [MCP integrations](#mcp-integrations).
+A minimal agent loop on the Claude API (`claude-opus-5-5`). Prompt in, streamed output out, conversation history kept between turns. Tools are the built-in [file tools](#file-tools), plus optional [MCP integrations](#mcp-integrations).
 
 ```bash
 uv tool install --editable .       # installs the `qa_harness` command globally
@@ -17,7 +17,7 @@ The first argument picks the agent from the [spec](docs/specs/agent-harness-qa-r
 
 ### Approving tool calls
 
-Read-only tools (searching, getting issues) run straight away. A tool that can change data (create, comment, transition, delete...) shows its arguments and asks `Run this tool? [y/N]` first. A tool counts as read-only if its server marks it with `readOnlyHint` (mcp-atlassian does). Unmarked tools are classified by name, and anything unclear is treated as a write.
+Read-only tools (reading files, searching, getting issues) run straight away. A tool that can change data (create, comment, transition, delete...) shows its arguments and asks `Run this tool? [y/N]` first. A tool counts as read-only if its server marks it with `readOnlyHint` (mcp-atlassian does). Unmarked tools are classified by name, and anything unclear is treated as a write.
 
 ```bash
 qa_harness qa --allow 'jira__jira_add_comment'   # run this tool without asking (fnmatch glob, repeatable)
@@ -46,6 +46,20 @@ Run the unit tests (no API key or network needed):
 ```bash
 uv run pytest
 ```
+
+## File tools
+
+Every persona can work on the files of the folder `qa_harness` was started in (the *root*; the CLI prints it on startup as `[files] root: ...`). The tools live in `harness/files.py`:
+
+| Tool | What it does | Needs approval |
+|---|---|---|
+| `read_file` | Numbered lines of a text file; `offset` / `limit` page through long files (2000 lines per call) | no |
+| `list_files` | Paths matching a glob, e.g. `**/*.py` (max 500) | no |
+| `search_files` | Lines matching a regex, optionally limited by a glob (max 200) | no |
+| `write_file` | Create or overwrite a file, creating folders | yes |
+| `edit_file` | Replace an exact, unique piece of text (or every copy with `replace_all`) | yes |
+
+Paths that resolve outside the root (`..`, absolute paths, symlinks) are refused. Listing and searching skip `.git`, `.venv`, `node_modules` and caches. There is no shell, delete or move yet. To keep an agent read-only, hide the writes: `--deny write_file --deny edit_file`.
 
 ## MCP integrations
 

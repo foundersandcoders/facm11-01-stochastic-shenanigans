@@ -25,6 +25,7 @@ from dotenv import load_dotenv
 
 from harness.agent import Agent
 from harness.approval import GatedTools, ask_in_terminal
+from harness.files import FileTools
 from harness.mcp import build_toolbox
 from harness.skills import SKILLS_DIR, SkillTools, render_index
 from harness.skills import load as load_skills
@@ -51,15 +52,20 @@ def build_system(persona, skills):
     return blocks
 
 
-def new_agent(persona, toolbox=None, gate=GatedTools):
+def build_file_tools():
+    """File tools rooted at the directory qa_harness was started in."""
+    return FileTools(Path.cwd())
+
+
+def new_agent(persona, toolbox=None, gate=GatedTools, files=None):
     """A fresh agent for the persona. Skills are re-read from disk every time, so a
     /use switch (or a restart) picks up the persona's current skills. The agent's
-    tools are load_skill / load_template (if the persona has skills) followed by
-    the MCP tools, all behind the approval gate."""
+    tools are load_skill / load_template (if the persona has skills), then the
+    file tools, then the MCP tools, all behind the approval gate."""
     print(f"[persona] {PERSONAS[persona]} ({persona})", file=sys.stderr)
     skills = load_skills(persona, SKILLS_DIR)
     print(f"[skills] available: {[s.name for s in skills] or 'none'}", file=sys.stderr)
-    provider = CombinedTools(SkillTools(skills), toolbox)
+    provider = CombinedTools(SkillTools(skills), files, toolbox)
     tools = gate(provider) if provider.definitions() else None
     return Agent(tools=tools, system=build_system(persona, skills))
 
@@ -67,7 +73,7 @@ def new_agent(persona, toolbox=None, gate=GatedTools):
 def parse_args(argv):
     parser = argparse.ArgumentParser(
         prog="qa_harness",
-        description="Claude agent with MCP tools (Jira, Discord). "
+        description="Claude agent with file tools and MCP tools (Jira, Discord). "
         "Read-only tools run freely; tools that change data ask first.",
     )
     parser.add_argument(
@@ -126,6 +132,10 @@ def main(argv=None):
     else:
         print(f"[mcp] server logs: {toolbox.log_dir}", file=sys.stderr)
 
+    files = build_file_tools()
+    if files is not None:
+        print(f"[files] root: {files.root}", file=sys.stderr)
+
     def gate(provider):
         return GatedTools(
             provider,
@@ -136,7 +146,7 @@ def main(argv=None):
         )
 
     def make_agent(persona):
-        return new_agent(persona, toolbox, gate)
+        return new_agent(persona, toolbox, gate, files)
 
     try:
         agent = make_agent(persona)
