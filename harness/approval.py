@@ -10,9 +10,9 @@ unchanged. The provider may also offer is_read_only(name); without it every
 tool counts as a write.
 """
 
-import json
-import sys
 from fnmatch import fnmatchcase
+
+from harness import ui
 
 
 class GatedTools:
@@ -68,11 +68,10 @@ def _matches(name, patterns):
 
 def ask_in_terminal(name, arguments):
     """Show the call on stderr and ask y/N. Anything but yes declines."""
-    print(f"\n[approve] {name}", file=sys.stderr)
-    print(json.dumps(arguments, indent=2, ensure_ascii=False), file=sys.stderr)
+    ui.tool_call(name, arguments)
     try:
         answer = input("Run this tool? [y/N] ")
     except (EOFError, KeyboardInterrupt):
-        print(file=sys.stderr)
+        ui.blank()
         return False
     return answer.strip().lower() in {"y", "yes"}

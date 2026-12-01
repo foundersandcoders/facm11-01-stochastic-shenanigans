@@ -22,7 +22,9 @@ from pathlib import Path
 import anthropic
 
 from dotenv import load_dotenv
+from rich_argparse import RichHelpFormatter
 
+from harness import ui
 from harness.agent import Agent
 from harness.approval import GatedTools, ask_in_terminal
 from harness.files import FileTools
@@ -63,9 +65,9 @@ def new_agent(persona, toolbox=None, gate=GatedTools, files=None):
     /use switch (or a restart) picks up the persona's current skills. The agent's
     tools are load_skill / load_template (if the persona has skills), then the
     file tools, then the MCP tools, all behind the approval gate."""
-    print(f"[persona] {PERSONAS[persona]} ({persona})", file=sys.stderr)
+    ui.status("persona", f"{PERSONAS[persona]} ({persona})")
     skills = load_skills(persona, SKILLS_DIR)
-    print(f"[skills] available: {[s.name for s in skills] or 'none'}", file=sys.stderr)
+    ui.status("skills", f"available: {[s.name for s in skills] or 'none'}")
     provider = CombinedTools(SkillTools(skills), files, toolbox)
     tools = gate(provider) if provider.definitions() else None
     return Agent(tools=tools, system=build_system(persona, skills))
@@ -74,6 +76,7 @@ def new_agent(persona, toolbox=None, gate=GatedTools, files=None):
 def parse_args(argv):
     parser = argparse.ArgumentParser(
         prog="qa_harness",
+        formatter_class=RichHelpFormatter,
         description="Claude agent with file tools and MCP tools (Jira, Discord). "
         "Read-only tools run freely; tools that change data ask first.",
     )
@@ -106,6 +109,10 @@ def parse_args(argv):
         help="never let the agent write or edit matching files, e.g. 'docs/**' (repeatable); "
         ".env files, the harness itself, .git, pyproject.toml and uv.lock are always protected",
     )
+    parser.add_argument(
+        "--plain", action="store_true",
+        help="no colours or boxes in the terminal output (NO_COLOR=1 does the same)",
+    )
     args = parser.parse_args(argv)
     if args.json and args.prompt is None:
         parser.error("--json needs -p/--prompt")
@@ -116,16 +123,18 @@ def parse_args(argv):
 
 def main(argv=None):
     args = parse_args(argv)
+    if args.plain:
+        ui.set_plain()
     load_dotenv()  # reads ANTHROPIC_API_KEY and MCP credentials from the repo's .env
     logging.basicConfig(level=logging.WARNING, format="[%(name)s] %(message)s")
     if not os.environ.get("ANTHROPIC_API_KEY"):
-        print("[error] ANTHROPIC_API_KEY is not set. Add it to .env (see .env.example).", file=sys.stderr)
+        ui.status("error", "ANTHROPIC_API_KEY is not set. Add it to .env (see .env.example).")
         sys.exit(EXIT_ERROR)
 
     one_shot = args.prompt is not None
     prompt = sys.stdin.read().strip() if args.prompt == "-" else (args.prompt or "").strip()
     if one_shot and not prompt:
-        print("[error] the prompt is empty.", file=sys.stderr)
+        ui.status("error", "the prompt is empty.")
         sys.exit(EXIT_ERROR)
 
     persona = args.persona or choose_persona()
@@ -134,14 +143,14 @@ def main(argv=None):
 
     toolbox = build_toolbox()  # None when no MCP server is configured
     if toolbox is None:
-        print("[mcp] no integrations configured; set JIRA_* / DISCORD_TOKEN in .env", file=sys.stderr)
+        ui.status("mcp", "no integrations configured; set JIRA_* / DISCORD_TOKEN in .env")
     else:
-        print(f"[mcp] server logs: {toolbox.log_dir}", file=sys.stderr)
+        ui.status("mcp", f"server logs: {toolbox.log_dir}")
 
     files = build_file_tools(args.protect)
     if files is not None:
-        print(f"[files] root: {files.root}", file=sys.stderr)
-        print(f"[files] protected: {files.protected_summary()}", file=sys.stderr)
+        ui.status("files", f"root: {files.root}")
+        ui.status("files", f"protected: {files.protected_summary()}")
 
     def gate(provider):
         return GatedTools(
@@ -168,13 +177,12 @@ def main(argv=None):
 def choose_persona():
     """Ask which persona to run, by number or name. Returns None on Ctrl-D."""
     names = list(PERSONAS)
-    for i, name in enumerate(names, 1):
-        print(f"  {i}. {name:<4} {PERSONAS[name]}", file=sys.stderr)
+    ui.menu("Choose a persona:", PERSONAS.items())
     while True:
         try:
             answer = input(f"Persona [1-{len(names)}]: ").strip().lower()
         except (EOFError, KeyboardInterrupt):
-            print(file=sys.stderr)
+            ui.blank()
             return None
         if answer in PERSONAS:
             return answer
@@ -195,15 +203,17 @@ def converse(agent, make_agent):
             if persona in PERSONAS:
                 agent = make_agent(persona)  # fresh history and tools: personas never share one
             else:
-                print(f"[error] usage: /use {'|'.join(PERSONAS)}", file=sys.stderr)
+                ui.status("error", f"usage: /use {'|'.join(PERSONAS)}")
             continue
         if prompt:
             try:
                 stop = agent.run(prompt, on_text=lambda t: print(t, end="", flush=True))
                 if stop != "end_turn":
-                    print(f"\n[stopped: {stop}]", file=sys.stderr)
+                    ui.blank()
+                    ui.status(f"stopped: {stop}")
             except anthropic.APIError as exc:  # bad key, rate limit, network...
-                print(f"\n[error] {type(exc).__name__}: {exc}", file=sys.stderr)
+                ui.blank()
+                ui.status("error", f"{type(exc).__name__}: {exc}")
             print()
 
 
@@ -215,7 +225,7 @@ def run_once(agent, prompt, as_json):
     try:
         stop = agent.run(prompt, on_text=on_text)
     except anthropic.APIError as exc:
-        print(f"[error] {type(exc).__name__}: {exc}", file=sys.stderr)
+        ui.status("error", f"{type(exc).__name__}: {exc}")
         return EXIT_ERROR
     if as_json:
         print(
@@ -231,7 +241,7 @@ def run_once(agent, prompt, as_json):
     else:
         print()
     if stop != "end_turn":
-        print(f"[stopped: {stop}]", file=sys.stderr)
+        ui.status(f"stopped: {stop}")
         return EXIT_INCOMPLETE
     return EXIT_OK
 

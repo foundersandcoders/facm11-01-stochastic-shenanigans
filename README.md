@@ -37,6 +37,19 @@ Nobody is there to approve writes in one-shot mode, so they are refused unless `
 
 Exit codes: `0` done, `1` error (config or API), `2` bad usage, `3` the agent stopped before finishing (`max_tokens`, `max_steps`, ...).
 
+### Terminal styling
+
+Status lines, the persona menu, tool approvals and `--help` are styled with [Rich](https://github.com/Textualize/rich) and [rich-argparse](https://github.com/hamdanal/rich-argparse). Styling switches itself off when stderr is not a terminal (pipes, CI, log files). To switch it off anywhere else:
+
+```bash
+qa_harness qa --plain        # no colours or boxes for this run
+NO_COLOR=1 qa_harness qa     # same, and also covers --help
+```
+
+The text is the same either way (`[tag] message`), and the agent's answer on stdout is never styled, so `--json` and pipes are unaffected.
+
+To change colours or add new status lines, see [docs/cli-styling.md](docs/cli-styling.md).
+
 ### Server logs
 
 MCP servers' stderr (startup banners, tracebacks) goes to `~/.local/state/qa_harness/logs/mcp-<server>.log` rather than the terminal. Set `QA_HARNESS_LOG_DIR` to change the location. The CLI prints the path on startup.
