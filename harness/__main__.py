@@ -1,7 +1,8 @@
 """Command line: `qa_harness [qa|dev]`.
 
 The system prompt is harness/personas/<name>/system_prompt.md followed by
-harness/personas/shared.md (rules for every persona). Interactive by default:
+harness/personas/shared.md (rules for every persona), then the persona's skills
+from harness/skills/ (see harness/skills/__init__.py). Interactive by default:
 without the argument it asks for a persona (1, 2 or its name);
 /exit or Ctrl-D quits; /use <persona> switches to a fresh conversation as the
 other one. With -p it runs one prompt and exits, for scripts and CI; that
@@ -25,6 +26,9 @@ from dotenv import load_dotenv
 from harness.agent import Agent
 from harness.approval import GatedTools, ask_in_terminal
 from harness.mcp import build_toolbox
+from harness.skills import SKILLS_DIR, SkillTools, render_index
+from harness.skills import load as load_skills
+from harness.tools import CombinedTools
 
 EXIT_OK, EXIT_ERROR, EXIT_INCOMPLETE = 0, 1, 3
 PERSONAS = {"qa": "QA Refinement Agent", "dev": "Developer Agent"}
@@ -38,9 +42,26 @@ def system_prompt(persona):
     return f"{own.rstrip()}\n\n{shared}"
 
 
-def new_agent(persona, tools):
+def build_system(persona, skills):
+    """System blocks: the persona prompt, then the skills index (names and
+    descriptions). The cache breakpoint goes on the last block, so the whole
+    prompt is one cached prefix."""
+    blocks = [{"type": "text", "text": system_prompt(persona)}] + (render_index(skills) or [])
+    blocks[-1]["cache_control"] = {"type": "ephemeral"}
+    return blocks
+
+
+def new_agent(persona, toolbox=None, gate=GatedTools):
+    """A fresh agent for the persona. Skills are re-read from disk every time, so a
+    /use switch (or a restart) picks up the persona's current skills. The agent's
+    tools are load_skill / load_template (if the persona has skills) followed by
+    the MCP tools, all behind the approval gate."""
     print(f"[persona] {PERSONAS[persona]} ({persona})", file=sys.stderr)
-    return Agent(tools=tools, system=system_prompt(persona))
+    skills = load_skills(persona, SKILLS_DIR)
+    print(f"[skills] available: {[s.name for s in skills] or 'none'}", file=sys.stderr)
+    provider = CombinedTools(SkillTools(skills), toolbox)
+    tools = gate(provider) if provider.definitions() else None
+    return Agent(tools=tools, system=build_system(persona, skills))
 
 
 def parse_args(argv):
@@ -100,23 +121,28 @@ def main(argv=None):
         return
 
     toolbox = build_toolbox()  # None when no MCP server is configured
-    tools = None
     if toolbox is None:
         print("[mcp] no integrations configured; set JIRA_* / DISCORD_TOKEN in .env", file=sys.stderr)
     else:
-        tools = GatedTools(
-            toolbox,
+        print(f"[mcp] server logs: {toolbox.log_dir}", file=sys.stderr)
+
+    def gate(provider):
+        return GatedTools(
+            provider,
             ask=None if one_shot else ask_in_terminal,
             allow=args.allow,
             deny=args.deny,
             yolo=args.yolo,
         )
-        print(f"[mcp] server logs: {toolbox.log_dir}", file=sys.stderr)
+
+    def make_agent(persona):
+        return new_agent(persona, toolbox, gate)
+
     try:
-        agent = new_agent(persona, tools)
+        agent = make_agent(persona)
         if one_shot:
-            sys.exit(run_once(agent, tools, prompt, as_json=args.json))
-        converse(agent, tools)
+            sys.exit(run_once(agent, prompt, as_json=args.json))
+        converse(agent, make_agent)
     finally:
         if toolbox:
             toolbox.close()
@@ -139,7 +165,7 @@ def choose_persona():
             return names[int(answer) - 1]
 
 
-def converse(agent, tools):
+def converse(agent, make_agent):
     while True:
         try:
             prompt = input("\n> ").strip()
@@ -150,7 +176,7 @@ def converse(agent, tools):
         if prompt.startswith("/use"):
             persona = prompt.removeprefix("/use").strip()
             if persona in PERSONAS:
-                agent = new_agent(persona, tools)  # fresh history: personas never share one
+                agent = make_agent(persona)  # fresh history and tools: personas never share one
             else:
                 print(f"[error] usage: /use {'|'.join(PERSONAS)}", file=sys.stderr)
             continue
@@ -164,8 +190,9 @@ def converse(agent, tools):
             print()
 
 
-def run_once(agent, tools, prompt, as_json):
+def run_once(agent, prompt, as_json):
     """Run one prompt; return the exit code."""
+    tools = agent.tools
     chunks = []
     on_text = chunks.append if as_json else (lambda t: print(t, end="", flush=True))
     try:

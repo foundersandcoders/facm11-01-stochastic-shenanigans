@@ -17,7 +17,7 @@ class Agent:
         self.client = anthropic.Anthropic()
         self.messages = []
         self.tools = tools
-        self.system = system  # persona prompt; fixed for the agent's lifetime
+        self.system = system  # persona prompt (+ skills); fixed for the agent's lifetime
 
     def run(self, prompt, on_text):
         """Run one user turn and return why it stopped: the API's stop_reason
@@ -39,7 +39,13 @@ class Agent:
 
         for _ in range(MAX_STEPS):
             with self.client.messages.stream(
-                model=MODEL, max_tokens=64000, messages=self.messages, **extra
+                model=MODEL,
+                max_tokens=64000,
+                messages=self.messages,
+                # Automatic caching of the growing conversation; system blocks carry
+                # their own breakpoint. See docs/context-engineering.md.
+                cache_control={"type": "ephemeral"},
+                **extra,
             ) as stream:
                 for text in stream.text_stream:
                     on_text(text)

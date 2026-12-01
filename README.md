@@ -56,6 +56,43 @@ The harness is an MCP client. Each integration is one module in `harness/mcp/` t
 | `jira.py` | `uvx mcp-atlassian` | OAuth (`ATLASSIAN_OAUTH_*`) or API token (`JIRA_URL`, `JIRA_USERNAME`, `JIRA_API_TOKEN`); see the module docstring | `JIRA_MCP_COMMAND` |
 | `discord.py` | `npx -y mcp-discord` | `DISCORD_TOKEN` | `DISCORD_MCP_COMMAND` |
 
+## Skills
+
+Skills are task instructions the agent loads on demand. The system prompt lists each skill available to the persona (name and description only). The agent decides when a skill fits and calls the **`load_skill`** tool for its instructions, and **`load_template`** for a template the skill names. Both tools are read-only, so they run without approval. Each skill is a folder in `harness/skills/`, found automatically:
+
+```
+harness/skills/my-skill/
+  my-skill.md          # required, same name as the folder
+  tools/               # optional Python scripts (checked, not run yet)
+```
+
+`<name>.md` starts with a header:
+
+```
+---
+description: One line on what the skill does
+assigned_roles: qa, dev          # optional; missing or empty = every persona
+assigned_tools: check_markers    # optional; tools/check_markers.py, in this order
+template: tickets                # optional; ONE folder under docs/templates/
+---
+<instructions>
+```
+
+- **Names**: lowercase words joined by single hyphens, at most 50 characters (`jira-task`, `prepare-test-strategy`). Role names follow the same rule.
+- **Lists**: items separated by a comma and one space (`qa, dev`).
+- **Roles**: a skill is available when one of its roles exactly matches the chosen persona. Skills are re-read from disk whenever an agent is created (at start-up and on every `/use`).
+- **Template**: names one folder under `docs/templates/`. Each `template.md` in it, directly or one sub-folder down, can be loaded by name, e.g. `tickets/story`. A missing folder triggers a warning; the skill still loads without it.
+- **Tools**: script names without `.py`. A tool that is missing or does not compile triggers a warning when the skill loads; the skill still loads without it.
+- **Size**: at most 1,000 words per skill body, or `SKILLS_MAX_WORDS_SIZE` in `.env`.
+
+Check skills before committing (CI runs the same check in `uv run pytest`):
+
+```bash
+uv run python -m harness.skills.validate
+```
+
+The start-up line `[skills] available: [...]` shows which skills the persona can load. `--deny 'load_*'` turns skill loading off. Included: `jira-create-ticket`, which asks for a name, a description, a type and a project, drafts the ticket from the matching template, and creates it after you confirm. Design: [docs/specs/skill-and-template-tools.md](docs/specs/skill-and-template-tools.md) and [docs/context-engineering.md](docs/context-engineering.md).
+
 ## Demo target codebase
 
 `demo/stochastic-store/` is a dummy storefront (Vite + Express, with unit, API, e2e and accessibility tests) for demoing the harness against. See its README.

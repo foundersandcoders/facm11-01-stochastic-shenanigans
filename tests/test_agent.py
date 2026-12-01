@@ -169,6 +169,9 @@ def test_failed_turn_leaves_history_unchanged(client):
     assert agent.messages == before
 
 
+SYSTEM = [{"type": "text", "text": "persona + skills", "cache_control": {"type": "ephemeral"}}]
+
+
 def test_sends_the_system_prompt_when_given(client):
     client.reply("ok")
     client.reply("ok")
@@ -178,3 +181,23 @@ def test_sends_the_system_prompt_when_given(client):
 
     assert client.calls[0]["system"] == "You are QA."
     assert "system" not in client.calls[1]
+
+
+def test_sends_system_blocks_unchanged(client):
+    client.reply("ok")
+
+    Agent(system=SYSTEM).run("hi", on_text=lambda t: None)
+
+    assert client.calls[0]["system"] == SYSTEM
+
+
+def test_every_request_uses_automatic_caching(client):
+    use = SimpleNamespace(type="tool_use", id="u1", name="t", input={})
+    client.replies.append(FakeStream([], "tool_use"))
+    client.replies[0]._final.content = [use]
+    client.reply("done")
+
+    Agent(tools=FakeTools()).run("go", on_text=lambda t: None)
+
+    assert len(client.calls) == 2
+    assert all(c["cache_control"] == {"type": "ephemeral"} for c in client.calls)
