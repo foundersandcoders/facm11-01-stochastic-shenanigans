@@ -15,6 +15,8 @@ qa_harness qa                       # opens a conversation as the QA agent (/exi
 
 The first argument picks the agent from the [spec](docs/specs/agent-harness-qa-refinement.md): `qa` (QA Refinement Agent) or `dev` (Developer Agent). Its system prompt is `harness/personas/<persona>/system_prompt.md`, followed by `harness/personas/shared.md`, which holds the rules every persona follows. Leave it out and a menu asks (type `1`, `2` or the name). In a conversation, `/use qa` or `/use dev` switches persona and starts a fresh conversation. One-shot mode (`-p`) needs the argument.
 
+In a colour terminal the conversation opens with a header showing the persona's pixel art, its name and the model. The art lives in `harness/personas/<persona>/avatar.txt`: a legend of `X = #rrggbb` colours, then a grid of those letters (`.` is see-through). When stderr is piped or `NO_COLOR` is set you get a plain `[persona]` line instead.
+
 ### Approving tool calls
 
 Read-only tools (searching, getting issues) run straight away. A tool that can change data (create, comment, transition, delete...) shows its arguments and asks `Run this tool? [y/N]` first. A tool counts as read-only if its server marks it with `readOnlyHint` (mcp-atlassian does). Unmarked tools are classified by name, and anything unclear is treated as a write.

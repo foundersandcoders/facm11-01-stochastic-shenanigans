@@ -22,8 +22,9 @@ import anthropic
 
 from dotenv import load_dotenv
 
-from harness.agent import Agent
+from harness.agent import MODEL, Agent
 from harness.approval import GatedTools, ask_in_terminal
+from harness.banner import header
 from harness.mcp import build_toolbox
 
 EXIT_OK, EXIT_ERROR, EXIT_INCOMPLETE = 0, 1, 3
@@ -38,8 +39,19 @@ def system_prompt(persona):
     return f"{own.rstrip()}\n\n{shared}"
 
 
+def show_persona(persona):
+    """The boxed header with the persona's pixel art in a colour terminal;
+    a plain line when stderr is piped or NO_COLOR is set."""
+    label = f"{PERSONAS[persona]} ({persona})"
+    if sys.stderr.isatty() and not os.environ.get("NO_COLOR"):
+        art = PERSONAS_DIR / persona / "avatar.txt"
+        print(header(art, "qa_harness", label, MODEL, os.getcwd()), file=sys.stderr)
+    else:
+        print(f"[persona] {label}", file=sys.stderr)
+
+
 def new_agent(persona, tools):
-    print(f"[persona] {PERSONAS[persona]} ({persona})", file=sys.stderr)
+    show_persona(persona)
     return Agent(tools=tools, system=system_prompt(persona))
 
 

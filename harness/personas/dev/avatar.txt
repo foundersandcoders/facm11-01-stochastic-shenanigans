@@ -1,0 +1,19 @@
+# Pixel art shown in the header. Each letter is a colour from the legend below;
+# "." is see-through. Two pixel rows print as one line of text, so keep the
+# height even. "accent" colours the persona's name next to the art.
+accent = #4ade80
+G = #6b7280
+B = #111827
+C = #4ade80
+K = #9ca3af
+
+GGGGGGGGGGGGG
+GBBBBBBBBBBBG
+GBCBBBBBBBBBG
+GBBCBBBBBBBBG
+GBCBBBCCCBBBG
+GBBBBBBBBBBBG
+GGGGGGGGGGGGG
+..KKKKKKKKK..
+.KKKKKKKKKKK.
+.............
