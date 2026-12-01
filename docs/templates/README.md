@@ -6,13 +6,14 @@ Templates defining the structure of issue-tracker tickets (Jira, Linear, ...). T
 
 ```
 docs/templates/
-  bug/template.md
-  story/template.md
-  task/template.md
-  chore/template.md
+  tickets/              # issue-tracker tickets
+    bug/template.md
+    story/template.md
+    task/template.md
+    chore/template.md
 ```
 
-One folder per ticket type. Add a new type by adding a folder with a `template.md`. Tracker-specific mappings (e.g. Jira issue type or custom field names) belong in the same folder if needed, never in the template body.
+Ticket templates live under `tickets/` so it is clear they refer to the issue tracker. One folder per ticket type. Add a new type by adding a folder under `tickets/` with a `template.md`. Tracker-specific mappings (e.g. Jira issue type or custom field names) belong in the same folder if needed, never in the template body.
 
 ## Ownership model
 
