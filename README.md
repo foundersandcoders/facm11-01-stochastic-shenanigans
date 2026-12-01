@@ -52,6 +52,41 @@ The harness is an MCP client. Each integration is one module in `harness/mcp/` t
 | `jira.py` | `uvx mcp-atlassian` | OAuth (`ATLASSIAN_OAUTH_*`) or API token (`JIRA_URL`, `JIRA_USERNAME`, `JIRA_API_TOKEN`); see the module docstring | `JIRA_MCP_COMMAND` |
 | `discord.py` | `npx -y mcp-discord` | `DISCORD_TOKEN` | `DISCORD_MCP_COMMAND` |
 
+## Skills
+
+Skills are task instructions loaded into the agent's system prompt for the chosen persona. Each one is a folder in `harness/skills/`, found automatically:
+
+```
+harness/skills/jira-ticket/
+  jira-ticket.md       # required, same name as the folder
+  tools/               # optional Python scripts (checked, not run yet)
+```
+
+`<name>.md` starts with a header:
+
+```
+---
+description: One line on what the skill does
+assigned_roles: qa, dev          # optional; missing or empty = every persona
+assigned_tools: check_markers    # optional; tools/check_markers.py, in this order
+---
+<instructions>
+```
+
+- **Names**: lowercase words joined by single hyphens, at most 50 characters (`jira-task`, `prepare-test-strategy`). Role names follow the same rule.
+- **Lists**: items separated by a comma and one space (`qa, dev`).
+- **Roles**: a skill loads when one of its roles exactly matches the chosen persona. Skills are re-read from disk on every persona change; choosing the same persona again does nothing.
+- **Tools**: script names without `.py`. A tool that is missing or does not compile triggers a warning when the skill loads; the skill still loads without it.
+- **Size**: at most 1,000 words per skill body, or `SKILLS_MAX_WORDS_SIZE` in `.env`.
+
+Check skills before committing (CI runs the same check in `uv run pytest`):
+
+```bash
+uv run python -m harness.skills.validate
+```
+
+Persona selection is not wired in yet (`TODO(STOS-5)` in `harness/__main__.py`), so for now only skills without `assigned_roles` are loaded. Why skills sit where they do in the prompt: [docs/context-engineering.md](docs/context-engineering.md).
+
 ## Demo target codebase
 
 `demo/stochastic-store/` is a dummy storefront (Vite + Express, with unit, API, e2e and accessibility tests) for demoing the harness against. See its README.
