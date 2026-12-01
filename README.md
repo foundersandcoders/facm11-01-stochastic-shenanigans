@@ -8,25 +8,29 @@ A minimal agent loop on the Claude API (`claude-opus-5-5`). Prompt in, streamed 
 ```bash
 uv tool install --editable .       # installs the `qa_harness` command globally
 cp .env.example .env               # then put your key in .env
-qa_harness                          # opens a conversation (/exit or Ctrl-D quits)
+qa_harness qa                       # opens a conversation as the QA agent (/exit or Ctrl-D quits)
 ```
+
+### Personas
+
+The first argument picks the agent from the [spec](docs/specs/agent-harness-qa-refinement.md): `qa` (QA Refinement Agent) or `dev` (Developer Agent). Its system prompt is `harness/personas/<persona>/system_prompt.md`, followed by `harness/personas/shared.md`, which holds the rules every persona follows. Leave it out and a menu asks (type `1`, `2` or the name). In a conversation, `/use qa` or `/use dev` switches persona and starts a fresh conversation. One-shot mode (`-p`) needs the argument.
 
 ### Approving tool calls
 
 Read-only tools (searching, getting issues) run straight away. A tool that can change data (create, comment, transition, delete...) shows its arguments and asks `Run this tool? [y/N]` first. A tool counts as read-only if its server marks it with `readOnlyHint` (mcp-atlassian does). Unmarked tools are classified by name, and anything unclear is treated as a write.
 
 ```bash
-qa_harness --allow 'jira__jira_add_comment'   # run this tool without asking (fnmatch glob, repeatable)
-qa_harness --deny 'jira__jira_delete_issue'   # hide it from the model entirely (beats --allow/--yolo)
-qa_harness --yolo                             # run everything without asking
+qa_harness qa --allow 'jira__jira_add_comment'   # run this tool without asking (fnmatch glob, repeatable)
+qa_harness qa --deny 'jira__jira_delete_issue'   # hide it from the model entirely (beats --allow/--yolo)
+qa_harness qa --yolo                             # run everything without asking
 ```
 
 ### One-shot mode (scripts and CI)
 
 ```bash
-qa_harness -p "summarise SCRUM-2"                 # print the answer and exit
-echo "summarise SCRUM-2" | qa_harness -p -        # prompt from stdin
-qa_harness -p "summarise SCRUM-2" --json          # {"result", "stop_reason", "tool_calls"} on stdout
+qa_harness qa -p "summarise SCRUM-2"              # print the answer and exit
+echo "summarise SCRUM-2" | qa_harness qa -p -     # prompt from stdin
+qa_harness qa -p "summarise SCRUM-2" --json       # {"result", "stop_reason", "tool_calls"} on stdout
 ```
 
 Nobody is there to approve writes in one-shot mode, so they are refused unless `--allow` or `--yolo` permits them. The model is told which flag would allow them.

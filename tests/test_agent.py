@@ -167,3 +167,14 @@ def test_failed_turn_leaves_history_unchanged(client):
         agent.run("two", on_text=boom)
 
     assert agent.messages == before
+
+
+def test_sends_the_system_prompt_when_given(client):
+    client.reply("ok")
+    client.reply("ok")
+
+    Agent(system="You are QA.").run("hi", on_text=lambda t: None)
+    Agent().run("hi", on_text=lambda t: None)
+
+    assert client.calls[0]["system"] == "You are QA."
+    assert "system" not in client.calls[1]

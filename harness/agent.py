@@ -13,10 +13,11 @@ MAX_STEPS = 25  # model calls per user prompt; guards against runaway tool loops
 
 
 class Agent:
-    def __init__(self, tools=None):
+    def __init__(self, tools=None, system=None):
         self.client = anthropic.Anthropic()
         self.messages = []
         self.tools = tools
+        self.system = system  # persona prompt; fixed for the agent's lifetime
 
     def run(self, prompt, on_text):
         """Run one user turn and return why it stopped: the API's stop_reason
@@ -33,6 +34,8 @@ class Agent:
         self.messages.append({"role": "user", "content": prompt})
         definitions = self.tools.definitions() if self.tools else []
         extra = {"tools": definitions} if definitions else {}
+        if self.system:
+            extra["system"] = self.system
 
         for _ in range(MAX_STEPS):
             with self.client.messages.stream(

@@ -1,7 +1,11 @@
-"""Command line: `qa_harness`.
+"""Command line: `qa_harness [qa|dev]`.
 
-Interactive by default (/exit or Ctrl-D quits). With -p it runs one prompt and
-exits, for scripts and CI.
+The system prompt is harness/personas/<name>/system_prompt.md followed by
+harness/personas/shared.md (rules for every persona). Interactive by default:
+without the argument it asks for a persona (1, 2 or its name);
+/exit or Ctrl-D quits; /use <persona> switches to a fresh conversation as the
+other one. With -p it runs one prompt and exits, for scripts and CI; that
+needs the persona argument.
 
 Exit codes: 0 done, 1 error (config, API), 2 bad usage, 3 the agent stopped
 before finishing (max_tokens, max_steps, refusal...).
@@ -12,6 +16,7 @@ import json
 import logging
 import os
 import sys
+from pathlib import Path
 
 import anthropic
 
@@ -22,6 +27,20 @@ from harness.approval import GatedTools, ask_in_terminal
 from harness.mcp import build_toolbox
 
 EXIT_OK, EXIT_ERROR, EXIT_INCOMPLETE = 0, 1, 3
+PERSONAS = {"qa": "QA Refinement Agent", "dev": "Developer Agent"}
+PERSONAS_DIR = Path(__file__).parent / "personas"
+
+
+def system_prompt(persona):
+    """The persona's own prompt, then the rules every persona shares."""
+    own = (PERSONAS_DIR / persona / "system_prompt.md").read_text(encoding="utf-8")
+    shared = (PERSONAS_DIR / "shared.md").read_text(encoding="utf-8")
+    return f"{own.rstrip()}\n\n{shared}"
+
+
+def new_agent(persona, tools):
+    print(f"[persona] {PERSONAS[persona]} ({persona})", file=sys.stderr)
+    return Agent(tools=tools, system=system_prompt(persona))
 
 
 def parse_args(argv):
@@ -29,6 +48,10 @@ def parse_args(argv):
         prog="qa_harness",
         description="Claude agent with MCP tools (Jira, Discord). "
         "Read-only tools run freely; tools that change data ask first.",
+    )
+    parser.add_argument(
+        "persona", nargs="?", choices=list(PERSONAS),
+        help="which agent to run; if omitted, a menu asks (-p needs it)",
     )
     parser.add_argument(
         "-p", "--prompt",
@@ -53,6 +76,8 @@ def parse_args(argv):
     args = parser.parse_args(argv)
     if args.json and args.prompt is None:
         parser.error("--json needs -p/--prompt")
+    if args.prompt is not None and args.persona is None:
+        parser.error(f"-p needs a persona: {' or '.join(PERSONAS)}")
     return args
 
 
@@ -70,6 +95,10 @@ def main(argv=None):
         print("[error] the prompt is empty.", file=sys.stderr)
         sys.exit(EXIT_ERROR)
 
+    persona = args.persona or choose_persona()
+    if persona is None:  # Ctrl-D at the menu
+        return
+
     toolbox = build_toolbox()  # None when no MCP server is configured
     tools = None
     if toolbox is None:
@@ -85,16 +114,33 @@ def main(argv=None):
         print(f"[mcp] tools: {sorted(d['name'] for d in tools.definitions())}", file=sys.stderr)
         print(f"[mcp] server logs: {toolbox.log_dir}", file=sys.stderr)
     try:
-        agent = Agent(tools=tools)
+        agent = new_agent(persona, tools)
         if one_shot:
             sys.exit(run_once(agent, tools, prompt, as_json=args.json))
-        converse(agent)
+        converse(agent, tools)
     finally:
         if toolbox:
             toolbox.close()
 
 
-def converse(agent):
+def choose_persona():
+    """Ask which persona to run, by number or name. Returns None on Ctrl-D."""
+    names = list(PERSONAS)
+    for i, name in enumerate(names, 1):
+        print(f"  {i}. {name:<4} {PERSONAS[name]}", file=sys.stderr)
+    while True:
+        try:
+            answer = input(f"Persona [1-{len(names)}]: ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print(file=sys.stderr)
+            return None
+        if answer in PERSONAS:
+            return answer
+        if answer.isdigit() and 1 <= int(answer) <= len(names):
+            return names[int(answer) - 1]
+
+
+def converse(agent, tools):
     while True:
         try:
             prompt = input("\n> ").strip()
@@ -102,6 +148,13 @@ def converse(agent):
             return
         if prompt == "/exit":
             return
+        if prompt.startswith("/use"):
+            persona = prompt.removeprefix("/use").strip()
+            if persona in PERSONAS:
+                agent = new_agent(persona, tools)  # fresh history: personas never share one
+            else:
+                print(f"[error] usage: /use {'|'.join(PERSONAS)}", file=sys.stderr)
+            continue
         if prompt:
             try:
                 stop = agent.run(prompt, on_text=lambda t: print(t, end="", flush=True))
