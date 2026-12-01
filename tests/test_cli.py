@@ -588,4 +588,4 @@ def test_start_up_lists_the_protected_paths(file_root, agent, monkeypatch, capsy
 
     banner = capsys.readouterr().err
     assert "[files] protected: .env* (no read)" in banner
-    assert ".git/, pyproject.toml, uv.lock, docs/**" in banner
+    assert ".* (dotted)" in banner and "pyproject.toml, uv.lock, docs/**" in banner

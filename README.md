@@ -59,11 +59,11 @@ Some files are refused outright, before the approval prompt, so answering `y` by
 |---|---|---|
 | `.env`, `.env.*` at any depth (not `.env.example`) | **no**, and hidden from `list_files` / `search_files` | no |
 | The harness itself (`harness/`: code, personas, skills and their scripts), wherever `qa_harness` is started from | yes | no |
-| Anything inside `.git` | yes | no |
+| Any dotted file or folder and everything in it (`.gitignore`, `.git/`, `.github/`, `.claude/`, `.env.example`, ...) | yes | no |
 | `pyproject.toml`, `uv.lock` at any depth | yes | no |
 | Your own globs: `--protect 'docs/**'` (repeatable) | yes | no |
 
-Checks use the real path, so `..` and symlinks don't get around them. The start-up line `[files] protected: ...` lists what's in force. This guards the file tools only. For a hard guarantee, run the harness as a user or in a container that can't write those paths or read `.env`.
+Checks use the real path, so `..` and symlinks don't get around them. The dotted rule only looks at the path inside the folder `qa_harness` was started in, so starting it inside a dotted folder (e.g. a worktree under `.claude/`) still works. The start-up line `[files] protected: ...` lists what's in force. This guards the file tools only. For a hard guarantee, run the harness as a user or in a container that can't write those paths or read `.env`.
 
 ## MCP integrations
 

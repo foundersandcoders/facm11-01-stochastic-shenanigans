@@ -11,10 +11,12 @@ not get around them:
 
 - Secrets (`.env`, `.env.*`, except `.env.example`): never read, written,
   listed or searched, so their contents never reach the model.
-- Write-protected (readable, never written or edited): the harness's own folder
-  (code, personas, skills and their scripts) wherever qa_harness is started
-  from, anything inside `.git`, `pyproject.toml`, `uv.lock`, and any extra
-  glob the user passes with `--protect`.
+- Write-protected (readable, never written or edited): every dotted file or
+  folder and everything inside one (`.gitignore`, `.git/`, `.github/`,
+  `.claude/`, `.env.example`...), judged on the path inside the project root;
+  the harness's own folder (code, personas, skills and their scripts)
+  wherever qa_harness is started from; `pyproject.toml`, `uv.lock`; and any
+  extra glob the user passes with `--protect`.
 """
 
 import fnmatch
@@ -34,7 +36,6 @@ SKIPPED_DIRS = {".git", ".venv", "node_modules", "__pycache__"}  # not listed or
 HARNESS_DIR = Path(__file__).resolve().parent  # write-protected wherever the root is
 SECRET_ALLOWED = {".env.example"}  # the documented template, holds no secrets
 WRITE_PROTECTED_NAMES = {"pyproject.toml", "uv.lock"}
-WRITE_PROTECTED_DIRS = {".git"}  # any path with one of these as a folder
 READ_LIMIT = 2000  # lines per read_file call
 LINE_LIMIT = 2000  # characters per line shown
 LIST_LIMIT = 500
@@ -134,7 +135,7 @@ class FileTools:
 
     def protected_summary(self):
         """One line for the start-up banner."""
-        built_in = [".env* (no read)", f"{_display(HARNESS_DIR, self.root)}/", ".git/", "pyproject.toml", "uv.lock"]
+        built_in = [".env* (no read)", ".* (dotted)", f"{_display(HARNESS_DIR, self.root)}/", "pyproject.toml", "uv.lock"]
         return ", ".join(built_in + list(self.protect))
 
     def definitions(self):
@@ -180,8 +181,10 @@ class FileTools:
         if _is_within(resolved, HARNESS_DIR):
             return "the harness's own code, personas, skills and scripts"
         relative = resolved.relative_to(self.root)
-        if any(part.lower() in WRITE_PROTECTED_DIRS for part in relative.parts):
-            return "git internals"
+        # Only the part inside the root counts, so a root that is itself in a dotted
+        # folder (e.g. a worktree under .claude/) is still writable.
+        if any(part.startswith(".") for part in relative.parts):
+            return "dotted file or folder"
         if resolved.name.lower() in WRITE_PROTECTED_NAMES:
             return "dependency file"
         rel = relative.as_posix()

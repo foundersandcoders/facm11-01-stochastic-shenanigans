@@ -291,11 +291,12 @@ def test_secrets_are_hidden_from_list_and_search(guarded, root):
     assert ".env.example:1:" in found  # the template is still searchable
 
 
-def test_env_example_can_be_read_and_edited(guarded, root):
+def test_env_example_can_be_read_but_not_edited(guarded, root):
     assert "sk-ant-..." in ok(guarded.call("read_file", {"path": ".env.example"}))
-    ok(guarded.call("edit_file", {"path": ".env.example", "old_string": "...", "new_string": "<key>"}))
+    arguments = {"path": ".env.example", "old_string": "...", "new_string": "<key>"}
 
-    assert (root / ".env.example").read_text() == "ANTHROPIC_API_KEY=sk-ant-<key>\n"
+    assert "(dotted file or folder)" in err(guarded.call("edit_file", arguments))
+    assert (root / ".env.example").read_text() == "ANTHROPIC_API_KEY=sk-ant-...\n"
 
 
 @pytest.mark.parametrize(
@@ -305,9 +306,17 @@ def test_env_example_can_be_read_and_edited(guarded, root):
         ("harness/skills/s/SKILL.md", "the harness's own code, personas, skills and scripts"),
         ("harness/skills/s/scripts/run.py", "the harness's own code, personas, skills and scripts"),
         ("pkg/../harness/agent.py", "the harness's own code, personas, skills and scripts"),
-        (".git/config", "git internals"),
-        (".git/hooks/pre-commit", "git internals"),
-        ("vendor/.git/config", "git internals"),
+        (".git/config", "dotted file or folder"),
+        (".git/hooks/pre-commit", "dotted file or folder"),
+        ("vendor/.git/config", "dotted file or folder"),
+        (".gitignore", "dotted file or folder"),
+        (".github/workflows/ci.yml", "dotted file or folder"),
+        (".claude/settings.json", "dotted file or folder"),
+        (".mcp.json", "dotted file or folder"),
+        (".pre-commit-config.yaml", "dotted file or folder"),
+        (".vscode/tasks.json", "dotted file or folder"),
+        ("pkg/.hidden/notes.md", "dotted file or folder"),
+        ("pkg/.npmrc", "dotted file or folder"),
         ("pyproject.toml", "dependency file"),
         ("uv.lock", "dependency file"),
         ("demo/pyproject.toml", "dependency file"),
@@ -322,6 +331,7 @@ def test_write_protected_paths_cannot_be_written(guarded, root, path, reason):
     assert not (root / "harness" / "skills" / "s" / "scripts").exists()  # nothing created
     assert not (root / "docs").exists() and not (root / "demo").exists()
     assert not (root / "vendor").exists()
+    assert not any((root / d).exists() for d in (".github", ".claude", ".vscode", "pkg/.hidden"))
 
 
 def test_write_protected_paths_cannot_be_edited(guarded, root):
@@ -339,10 +349,29 @@ def test_a_symlink_into_the_harness_cannot_be_written(guarded, root):
 
 
 @pytest.mark.parametrize(
-    "path", ["harness/agent.py", "harness/skills/s/SKILL.md", "pyproject.toml", ".git/config"]
+    "path", ["harness/agent.py", "harness/skills/s/SKILL.md", "pyproject.toml", ".git/config", ".gitignore"]
 )
-def test_write_protected_paths_can_still_be_read(guarded, path):
+def test_write_protected_paths_can_still_be_read(guarded, root, path):
+    (root / ".gitignore").write_text(".env\n")
+
     ok(guarded.call("read_file", {"path": path}))
+
+
+def test_a_symlink_to_a_dotted_file_cannot_be_written(guarded, root):
+    (root / ".gitignore").write_text(".env\n")
+    (root / "ignore.txt").symlink_to(root / ".gitignore")
+
+    assert "(dotted file or folder)" in err(guarded.call("write_file", {"path": "ignore.txt", "content": ""}))
+    assert (root / ".gitignore").read_text() == ".env\n"
+
+
+def test_a_root_inside_a_dotted_folder_is_still_writable(tmp_path):
+    project = tmp_path / ".claude" / "worktrees" / "feature"  # e.g. a git worktree
+    project.mkdir(parents=True)
+    tools = FileTools(project)
+
+    ok(tools.call("write_file", {"path": "app.py", "content": "X = 1\n"}))
+    assert "(dotted file or folder)" in err(tools.call("write_file", {"path": ".gitignore", "content": ""}))
 
 
 def test_unprotected_writes_still_work(guarded, root):
@@ -361,5 +390,5 @@ def test_the_real_harness_folder_is_protected():
 
 def test_protected_summary_lists_built_ins_and_extras(guarded):
     assert guarded.protected_summary() == (
-        ".env* (no read), harness/, .git/, pyproject.toml, uv.lock, docs/**, *.cfg"
+        ".env* (no read), .* (dotted), harness/, pyproject.toml, uv.lock, docs/**, *.cfg"
     )
