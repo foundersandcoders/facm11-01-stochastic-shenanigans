@@ -167,3 +167,59 @@ def test_failed_turn_leaves_history_unchanged(client):
         agent.run("two", on_text=boom)
 
     assert agent.messages == before
+
+
+SYSTEM = [{"type": "text", "text": "skills", "cache_control": {"type": "ephemeral"}}]
+
+
+def test_omits_system_param_without_a_system_prompt(client):
+    client.reply("ok")
+
+    Agent().run("hi", on_text=lambda t: None)
+
+    assert "system" not in client.calls[0]
+
+
+def test_sends_the_system_prompt_when_given(client):
+    client.reply("ok")
+
+    Agent(system=SYSTEM).run("hi", on_text=lambda t: None)
+
+    assert client.calls[0]["system"] == SYSTEM
+
+
+def test_set_system_changes_only_later_requests_and_keeps_history(client):
+    client.reply("one")
+    client.reply("two")
+    agent = Agent()
+    agent.run("first", on_text=lambda t: None)
+
+    agent.set_system(SYSTEM)
+    agent.run("second", on_text=lambda t: None)
+
+    assert "system" not in client.calls[0]
+    assert client.calls[1]["system"] == SYSTEM
+    user_turns = [m["content"] for m in client.calls[1]["messages"] if m["role"] == "user"]
+    assert user_turns == ["first", "second"]
+
+
+def test_set_system_none_removes_the_system_prompt(client):
+    client.reply("ok")
+    agent = Agent(system=SYSTEM)
+
+    agent.set_system(None)
+    agent.run("hi", on_text=lambda t: None)
+
+    assert "system" not in client.calls[0]
+
+
+def test_every_request_uses_automatic_caching(client):
+    use = SimpleNamespace(type="tool_use", id="u1", name="t", input={})
+    client.replies.append(FakeStream([], "tool_use"))
+    client.replies[0]._final.content = [use]
+    client.reply("done")
+
+    Agent(tools=FakeTools()).run("go", on_text=lambda t: None)
+
+    assert len(client.calls) == 2
+    assert all(c["cache_control"] == {"type": "ephemeral"} for c in client.calls)
