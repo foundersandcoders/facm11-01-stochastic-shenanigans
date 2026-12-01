@@ -1,13 +1,13 @@
 """Skills: task instructions loaded into the agent's system prompt for a persona.
 
-Each sub-folder of this package is one skill (see validate.py for the convention).
+Each sub-folder of this package is one skill (see convention.py for the rules).
 Nothing needs registering: drop a folder in, run `python -m harness.skills.validate`.
 
-    session = SkillSession(agent)
-    session.choose("qa")   # loads qa skills into the agent's system prompt
-    session.choose("qa")   # same persona: no-op
-    session.choose("dev")  # different persona: re-reads disk, replaces the skills
+    skills = load("qa")            # re-reads disk; qa skills + skills open to everyone
+    blocks = render_system(skills)  # system prompt blocks (None if no skills)
 
+The CLI builds a fresh agent for each persona (STOS-6 `/use`), loading skills at
+that point, so a persona change always gets that persona's current skills.
 How skills are placed in the prompt (and why) is in docs/context-engineering.md.
 """
 
@@ -20,7 +20,7 @@ from harness.skills.convention import SKILLS_DIR, inspect_skill, max_words, skil
 
 log = logging.getLogger(__name__)
 
-__all__ = ["SKILLS_DIR", "Skill", "SkillSession", "load", "render_system"]
+__all__ = ["SKILLS_DIR", "Skill", "load", "render_system"]
 
 INTRO = (
     "The following skills are loaded for this session. When a task matches a "
@@ -42,12 +42,17 @@ class Skill:
         return not self.assigned_roles or persona in self.assigned_roles
 
 
-def load(persona, root=SKILLS_DIR):
+def _warn_user(message):
+    print(message, file=sys.stderr)
+
+
+def load(persona, root=SKILLS_DIR, warn=_warn_user):
     """Read skills from disk; return the valid ones for persona, sorted by name.
 
     persona=None (no persona chosen) gets only skills open to every persona.
-    Invalid skills are skipped with a logged warning; a skill whose tools are
-    unavailable still loads, with them listed in `missing_tools`.
+    Invalid skills are skipped with a logged warning. A loaded skill whose tools
+    are unavailable still loads, with them in `missing_tools`, and the user is
+    warned through `warn`.
     """
     limit = max_words()
     skills = []
@@ -65,8 +70,14 @@ def load(persona, root=SKILLS_DIR):
             body=found.body,
             path=folder,
         )
-        if skill.is_for(persona):
-            skills.append(skill)
+        if not skill.is_for(persona):
+            continue
+        for name, reason in skill.missing_tools:
+            warn(
+                f"[skills] {skill.name}: tool '{name}' is not available ({reason}); "
+                "the skill will run without it"
+            )
+        skills.append(skill)
     return skills
 
 
@@ -85,37 +96,3 @@ def render_system(skills):
         blocks.append({"type": "text", "text": text})
     blocks[-1]["cache_control"] = {"type": "ephemeral"}
     return blocks
-
-
-def _warn_user(message):
-    print(message, file=sys.stderr)
-
-
-_NOT_CHOSEN = object()
-
-
-class SkillSession:
-    """Keeps an agent's skills in step with the chosen persona (the refresh mechanism)."""
-
-    def __init__(self, agent, root=SKILLS_DIR, warn=_warn_user):
-        self.agent = agent
-        self.root = root
-        self.warn = warn
-        self.persona = _NOT_CHOSEN
-        self.skills = []
-
-    def choose(self, persona):
-        """Load the persona's skills into the agent. Re-choosing the same persona is
-        a no-op, so the cached prompt is not disturbed. Returns the loaded skills."""
-        if persona == self.persona:
-            return self.skills
-        skills = load(persona, self.root)
-        for skill in skills:
-            for name, reason in skill.missing_tools:
-                self.warn(
-                    f"[skills] {skill.name}: tool '{name}' is not available ({reason}); "
-                    "the skill will run without it"
-                )
-        self.agent.set_system(render_system(skills))
-        self.persona, self.skills = persona, skills
-        return skills

@@ -17,12 +17,7 @@ class Agent:
         self.client = anthropic.Anthropic()
         self.messages = []
         self.tools = tools
-        self.system = system
-
-    def set_system(self, system):
-        """Replace the system prompt (e.g. skills after a persona change). History is
-        kept; the next call re-reads it at full price once, then caching resumes."""
-        self.system = system
+        self.system = system  # persona prompt (+ skills); fixed for the agent's lifetime
 
     def run(self, prompt, on_text):
         """Run one user turn and return why it stopped: the API's stop_reason

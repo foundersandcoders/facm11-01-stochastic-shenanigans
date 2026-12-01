@@ -77,6 +77,35 @@ def test_unavailable_tools_do_not_skip_the_skill(tmp_path):
     assert skill.missing_tools == (("gone", "tools/gone.py not found"),)
 
 
+def test_warns_the_user_about_unavailable_tools(tmp_path):
+    make_skill(tmp_path, "jira-ticket", assigned_roles="qa", assigned_tools="check_markers")
+    warnings = []
+
+    load("qa", tmp_path, warn=warnings.append)
+
+    assert warnings == [
+        "[skills] jira-ticket: tool 'check_markers' is not available "
+        "(tools/check_markers.py not found); the skill will run without it"
+    ]
+
+
+def test_no_warning_for_skills_the_persona_does_not_use(tmp_path):
+    make_skill(tmp_path, "dev-only", assigned_roles="dev", assigned_tools="gone")
+    warnings = []
+
+    load("qa", tmp_path, warn=warnings.append)
+
+    assert warnings == []
+
+
+def test_default_warning_goes_to_stderr(tmp_path, capsys):
+    make_skill(tmp_path, "s", assigned_tools="gone")
+
+    load(None, tmp_path)
+
+    assert "tool 'gone' is not available" in capsys.readouterr().err
+
+
 def test_over_the_word_limit_is_skipped(tmp_path, monkeypatch):
     monkeypatch.setenv("SKILLS_MAX_WORDS_SIZE", "2")
     make_skill(tmp_path, "short", body="two words")
