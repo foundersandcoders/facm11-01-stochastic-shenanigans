@@ -1,0 +1,66 @@
+# The default theme. It is always loaded first; any other theme is merged on top
+# of it, so a custom theme only needs the keys it changes.
+# How to make your own: docs/cli-styling.md
+name: deep-blue
+
+# Whole-window colours for interactive sessions (restored on exit).
+# Set `terminal: null` in your theme to leave the terminal's own colours alone.
+terminal:
+  background: "#0a1f44"
+  foreground: "#a9d6ff"
+
+# Named colours. Use these names in the styles below, e.g. "bold accent".
+palette:
+  text:    "#a9d6ff"
+  accent:  "#5fd7ff"
+  muted:   "#6f8fb8"
+  strong:  "#ffffff"
+  success: "#7ee2a8"
+  warning: "#ffcc66"
+  error:   "#ff7a7a"
+
+# Rich style strings: colours, palette names, bold, dim, italic, underline,
+# blink, "on <colour>" for a background. https://rich.readthedocs.io/en/stable/style.html
+styles:
+  text:              "text"          # default text colour once the window is painted
+
+  # Status lines: [tag] message. status.<tag> overrides status.tag for one tag.
+  status.tag:        "bold accent"
+  status.message:    "text"
+  status.error:      "bold error"
+  status.stopped:    "bold warning"
+  status.theme:      "bold warning"
+  status.approve:    "bold accent"
+
+  # Persona menu
+  picker.title:      "bold strong"
+  picker.key:        "bold accent"
+  picker.option:     "text"
+
+  # Tool approval box
+  approval.border:   "accent"
+  approval.title:    "bold accent"
+
+  # --help (rich-argparse)
+  argparse.args:     "accent"
+  argparse.groups:   "bold strong"
+  argparse.metavar:  "warning"
+  argparse.prog:     "bold accent"
+  argparse.help:     "text"
+  argparse.text:     "text"
+  argparse.default:  "italic muted"
+
+# Pygments theme for code and JSON. ansi_dark uses the terminal's own palette.
+code_theme: ansi_dark
+
+# Used by upcoming steps of STOS-11 (picker, prompt, spinner); safe to set now.
+spinner: dots
+symbols:
+  pointer: "❯"
+  bullet:  "•"
+  prompt:  "You ❯"
+text:
+  picker_title: "Who would you like to work with?"
+  picker_hint:  "↑/↓ to move · Enter to choose"
+  prompt_hint:  "Type your request and press Enter · /use qa|dev to switch · /exit to quit"
+  thinking:     "Thinking…"

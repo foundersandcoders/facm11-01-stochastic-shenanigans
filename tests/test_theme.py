@@ -1,0 +1,103 @@
+import pytest
+
+from harness import theme as themes
+
+
+@pytest.fixture
+def env(tmp_path):
+    """An environment with no theme variable and an empty config dir."""
+    return {"XDG_CONFIG_HOME": str(tmp_path / "config")}
+
+
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
+def test_default_theme_loads_and_expands_palette_names(env):
+    theme = themes.load(env=env)
+    assert theme.name == "deep-blue"
+    assert theme.styles["status.tag"] == "bold #5fd7ff"
+    assert theme.styles["text"] == "#a9d6ff"
+    assert theme.terminal == {"background": "#0a1f44", "foreground": "#a9d6ff"}
+
+
+def test_every_bundled_theme_is_valid():
+    for name in themes.available():
+        assert themes.load(name, env={}, warn=pytest.fail).name
+
+
+def test_a_custom_theme_only_needs_the_keys_it_changes(tmp_path, env):
+    path = write(tmp_path / "pink.yaml", "palette:\n  accent: '#ff79c6'\n")
+    theme = themes.load(str(path), env=env)
+    assert theme.styles["status.tag"] == "bold #ff79c6"  # changed via the palette
+    assert theme.styles["status.error"] == "bold #ff7a7a"  # inherited
+    assert theme.source == str(path)
+
+
+def test_env_variable_picks_the_theme(tmp_path, env):
+    path = write(tmp_path / "t.yaml", "styles:\n  status.tag: green\n")
+    theme = themes.load(env={**env, themes.ENV_VAR: str(path)})
+    assert theme.styles["status.tag"] == "green"
+
+
+def test_flag_beats_env_variable(tmp_path, env):
+    flag = write(tmp_path / "flag.yaml", "styles:\n  status.tag: green\n")
+    other = write(tmp_path / "env.yaml", "styles:\n  status.tag: red\n")
+    theme = themes.load(str(flag), env={**env, themes.ENV_VAR: str(other)})
+    assert theme.styles["status.tag"] == "green"
+
+
+def test_user_theme_file_is_used_when_nothing_is_chosen(tmp_path, env):
+    write(tmp_path / "config" / "qa_harness" / "theme.yaml", "styles:\n  status.tag: green\n")
+    assert themes.load(env=env).styles["status.tag"] == "green"
+
+
+def test_user_theme_lives_in_appdata_on_windows(monkeypatch, tmp_path):
+    monkeypatch.setattr("sys.platform", "win32")
+    path = themes.user_theme_path({"APPDATA": str(tmp_path)})
+    assert path == tmp_path / "qa_harness" / "theme.yaml"
+
+
+def test_terminal_null_leaves_the_window_alone(tmp_path, env):
+    path = write(tmp_path / "t.yaml", "terminal: null\n")
+    assert themes.load(str(path), env=env).terminal == {}
+
+
+def test_terminal_colours_can_use_palette_names(tmp_path, env):
+    path = write(tmp_path / "t.yaml", "terminal:\n  background: accent\n")
+    assert themes.load(str(path), env=env).terminal["background"] == "#5fd7ff"
+
+
+@pytest.mark.parametrize(
+    "content, problem",
+    [
+        ("palette:\n  accent: not-a-colour\n", "palette.accent"),
+        ("styles:\n  status.tag: bold nonsense\n", "styles.status.tag"),
+        ("colours:\n  a: red\n", "unknown key"),
+        ("terminal:\n  cursor: red\n", "terminal.cursor"),
+        ("palette: red\n", "palette must be a mapping"),
+        ("- a list\n", "must be a mapping"),
+        ("palette: {accent: [\n", ""),  # invalid YAML
+    ],
+)
+def test_a_broken_theme_warns_and_falls_back_to_the_default(tmp_path, env, content, problem):
+    path = write(tmp_path / "bad.yaml", content)
+    warnings = []
+    theme = themes.load(str(path), env=env, warn=warnings.append)
+    assert theme.name == "deep-blue" and theme.styles["status.tag"] == "bold #5fd7ff"
+    assert len(warnings) == 1 and problem in warnings[0]
+    assert "using the default theme" in warnings[0]
+
+
+def test_unknown_bundled_name_lists_the_available_themes(env):
+    warnings = []
+    themes.load("nope", env=env, warn=warnings.append)
+    assert "no theme called 'nope'" in warnings[0] and "deep-blue" in warnings[0]
+
+
+def test_missing_theme_file_warns(tmp_path, env):
+    warnings = []
+    themes.load(str(tmp_path / "missing.yaml"), env=env, warn=warnings.append)
+    assert len(warnings) == 1

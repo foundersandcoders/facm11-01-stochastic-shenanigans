@@ -39,16 +39,15 @@ Exit codes: `0` done, `1` error (config or API), `2` bad usage, `3` the agent st
 
 ### Terminal styling
 
-Status lines, the persona menu, tool approvals and `--help` are styled with [Rich](https://github.com/Textualize/rich) and [rich-argparse](https://github.com/hamdanal/rich-argparse). Styling switches itself off when stderr is not a terminal (pipes, CI, log files). To switch it off anywhere else:
+The CLI uses a colour theme. The default, `deep-blue`, gives interactive sessions a deep-blue window with light-blue text, and restores your terminal's colours on exit. Styling switches itself off when output isn't a terminal (pipes, CI, log files).
 
 ```bash
-qa_harness qa --plain        # no colours or boxes for this run
-NO_COLOR=1 qa_harness qa     # same, and also covers --help
+qa_harness qa --theme my-theme.yaml   # another theme (or QA_HARNESS_THEME=...)
+qa_harness qa --plain                 # no styling at all
+NO_COLOR=1 qa_harness qa              # no colours, also covers --help
 ```
 
-The text is the same either way (`[tag] message`), and the agent's answer on stdout is never styled, so `--json` and pipes are unaffected.
-
-To change colours or add new status lines, see [docs/cli-styling.md](docs/cli-styling.md).
+The agent's answer on stdout is never styled, so `--json` and pipes are unaffected. To make your own theme, which can be as small as one line, see [docs/cli-styling.md](docs/cli-styling.md).
 
 ### Server logs
 

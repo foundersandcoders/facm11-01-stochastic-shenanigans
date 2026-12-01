@@ -24,6 +24,7 @@ import anthropic
 from dotenv import load_dotenv
 from rich_argparse import RichHelpFormatter
 
+from harness import theme as themes
 from harness import ui
 from harness.agent import Agent
 from harness.approval import GatedTools, ask_in_terminal
@@ -74,6 +75,8 @@ def new_agent(persona, toolbox=None, gate=GatedTools, files=None):
 
 
 def parse_args(argv):
+    # --help is printed before --theme is read, so it uses QA_HARNESS_THEME or the user's theme file.
+    RichHelpFormatter.styles.update(themes.load().styles_with_prefix("argparse."))
     parser = argparse.ArgumentParser(
         prog="qa_harness",
         formatter_class=RichHelpFormatter,
@@ -113,6 +116,11 @@ def parse_args(argv):
         "--plain", action="store_true",
         help="no colours or boxes in the terminal output (NO_COLOR=1 does the same)",
     )
+    parser.add_argument(
+        "--theme", metavar="NAME_OR_FILE",
+        help=f"colour theme: a bundled name ({', '.join(themes.available())}) or a .yaml file; "
+        f"default ${themes.ENV_VAR}, then your theme file, then {themes.DEFAULT}",
+    )
     args = parser.parse_args(argv)
     if args.json and args.prompt is None:
         parser.error("--json needs -p/--prompt")
@@ -125,7 +133,8 @@ def main(argv=None):
     args = parse_args(argv)
     if args.plain:
         ui.set_plain()
-    load_dotenv()  # reads ANTHROPIC_API_KEY and MCP credentials from the repo's .env
+    load_dotenv()  # reads ANTHROPIC_API_KEY, MCP credentials and QA_HARNESS_THEME from the repo's .env
+    ui.use_theme(themes.load(args.theme, warn=lambda message: ui.status("theme", message)))
     logging.basicConfig(level=logging.WARNING, format="[%(name)s] %(message)s")
     if not os.environ.get("ANTHROPIC_API_KEY"):
         ui.status("error", "ANTHROPIC_API_KEY is not set. Add it to .env (see .env.example).")
@@ -137,6 +146,15 @@ def main(argv=None):
         ui.status("error", "the prompt is empty.")
         sys.exit(EXIT_ERROR)
 
+    if not one_shot:
+        ui.paint_terminal()  # interactive only; restored below and at exit
+    try:
+        session(args, one_shot, prompt)
+    finally:
+        ui.restore_terminal()
+
+
+def session(args, one_shot, prompt):
     persona = args.persona or choose_persona()
     if persona is None:  # Ctrl-D at the menu
         return

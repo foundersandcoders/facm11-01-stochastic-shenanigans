@@ -327,11 +327,11 @@ Each step can be its own PR, so they can be reviewed one at a time:
 2. **Approvals:** `describe.py`, `approvals.yaml` and the Yes/No/Details box. This is the biggest improvement for users.
 3. **`Reply`:** Markdown answers and the spinner.
 4. **Picker, prompt hint and welcome panel.**
-5. **Terminal background colours.** This has the most terminal-specific behaviour, so it comes last and is easy to drop.
+5. ~~Terminal background colours~~: moved into step 1. Once `deep-blue` became the always-loaded default, its light-blue text needs the dark background to stay readable on light terminals.
 
 ## Decisions
 
 1. **Default theme:** `deep-blue` always loads; other themes are merged on top of it. `--plain` and `NO_COLOR` still switch styling off.
-2. **Model-written approval text (approach C):** still open. See section 6 for what it means.
+2. **Approval text:** built only from the real tool-call data (approaches A + B). No model-written text: short, simple, and always matches what will run.
 3. **Dangerous actions:** need `yes` typed in full.
 4. **Windows:** fully supported, including the arrow-key picker (`msvcrt`). Windows Terminal is the reference terminal.

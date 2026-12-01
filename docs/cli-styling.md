@@ -1,87 +1,111 @@
-# CLI styling
+# CLI styling and themes
 
-The harness styles its terminal output with [Rich](https://rich.readthedocs.io/) and [rich-argparse](https://github.com/hamdanal/rich-argparse).
-All of it lives in one file, `harness/ui.py`, so that's the only place you need to change.
+The harness's terminal output is styled with [Rich](https://rich.readthedocs.io/) and [rich-argparse](https://github.com/hamdanal/rich-argparse).
+Every colour comes from a **theme**, which is a YAML file.
+The default theme, `deep-blue` (`harness/themes/deep-blue.yaml`), is always loaded. Your own theme only needs the keys it changes.
+For the design and what's coming next, see [specs/stos-11-cli-theme.md](specs/stos-11-cli-theme.md).
 
-## What gets styled
+## Quick start: your own colours
 
-| Output | Where it comes from | Stream |
-|---|---|---|
-| Status lines such as `[mcp] …`, `[files] …`, `[error] …` | `ui.status(tag, message)` | stderr |
-| The persona menu | `ui.menu(title, options)` | stderr |
-| Tool approval, a panel with highlighted JSON arguments | `ui.tool_call(name, arguments)` | stderr |
-| `qa_harness --help` | `RichHelpFormatter` in `harness/__main__.py` | stdout |
-| The agent's answer, and `--json` output | plain `print` | stdout, **never styled** |
+Create your personal theme file:
+
+| OS | Path |
+|---|---|
+| Windows | `%APPDATA%\qa_harness\theme.yaml` |
+| macOS / Linux | `~/.config/qa_harness/theme.yaml` (or `$XDG_CONFIG_HOME/qa_harness/theme.yaml`) |
+
+Put only what you want to change in it. For example, a pink accent:
+
+```yaml
+palette:
+  accent: "#ff79c6"
+```
+
+Start `qa_harness` as usual and the change applies straight away.
+If something in the file is wrong, the harness prints a single `[theme] … using the default theme` line explaining the problem and carries on.
+
+## Choosing a theme
+
+The default theme loads first, then the first of these is merged on top:
+
+1. `qa_harness --theme <name or file.yaml>`
+2. `QA_HARNESS_THEME=<name or file.yaml>`, in your shell or in `.env`
+3. Your personal theme file (the table above)
+
+A *name* means a bundled theme in `harness/themes/`. To share a theme with the team, add a file there and use `--theme <name>`.
 
 ## Turning styling off
 
-You don't need to change any code:
-
 | How | Effect |
 |---|---|
-| Pipe or redirect stderr (`2> log.txt`, CI) | Off automatically: Rich only styles real terminals |
-| `qa_harness qa --plain` | Off for this run: no colours, and approvals print as plain JSON instead of a panel |
-| `NO_COLOR=1 qa_harness qa` | No colours, including `--help` (the [no-color.org](https://no-color.org) standard) |
-| `FORCE_COLOR=1` | Forces colours, e.g. in a CI log viewer that supports ANSI |
+| Pipe or redirect the output (`2> log.txt`, CI) | Off automatically: Rich only styles real terminals |
+| `qa_harness qa --plain` | No styling at all, and the window colours are left alone |
+| `NO_COLOR=1 qa_harness qa` | No colours (bold may remain), including in `--help` ([no-color.org](https://no-color.org)) |
+| `terminal: null` in your theme | Keep the theme's colours but leave the window's background alone |
+| `FORCE_COLOR=1` | Force styling on, e.g. in a CI log viewer that supports ANSI |
 
-The text is identical in every mode (`[tag] message`), so grepping logs and the tests work whether styling is on or off.
+The text is the same in every mode (`[tag] message`). The agent's answer on stdout is never styled, so `--json` and pipes are unaffected.
 
-## Changing colours
+## What's in a theme
 
-Tag colours are a dictionary at the top of `harness/ui.py`:
+See `harness/themes/deep-blue.yaml` for the full, commented default.
 
-```python
-TAG_STYLES = {
-    "error": "bold red",
-    "stopped": "bold yellow",
-    "approve": "bold magenta",
-    "persona": "bold cyan",
-    "skills": "cyan",
-    "mcp": "blue",
-    "files": "blue",
-}
+### `terminal`: the whole window
+
+```yaml
+terminal:
+  background: "#0a1f44"   # deep blue
+  foreground: "#a9d6ff"   # light-blue text
 ```
 
-Values are [Rich style strings](https://rich.readthedocs.io/en/stable/style.html): a colour name (`green`), a hex colour (`#ff8800`), modifiers (`bold`, `dim`, `italic`, `underline`), or a combination (`bold white on red`).
-Any tag missing from the dictionary is shown `dim`.
-For tags with a colon, such as `stopped: max_steps`, the colour is looked up by the part before the colon.
+In an interactive session, the harness asks the terminal to switch to these colours and switches back when it exits.
+One-shot runs (`-p`), `--plain` and non-terminal output never change the window.
 
-## Adding a new status line
+- **Supported:** Windows Terminal, VS Code, iTerm2, Terminal.app, GNOME Terminal, kitty, WezTerm and Alacritty. Terminals that don't support it ignore it.
+- **tmux:** needs `set -g allow-passthrough on`.
+- **If the colours stay changed after a crash:** for example after `kill -9`, run `reset` or open a new tab.
 
-```python
-from harness import ui
+### `palette`: named colours
 
-ui.status("jira", "connected to SCRUM")      # [jira] connected to SCRUM
-ui.status("jira", "rate limited", style="bold yellow")  # one-off colour
+```yaml
+palette:
+  text:   "#a9d6ff"
+  accent: "#5fd7ff"
+  muted:  "#6f8fb8"
+  strong: "#ffffff"
+  success: "#7ee2a8"
+  warning: "#ffcc66"
+  error:  "#ff7a7a"
 ```
 
-Then add `"jira": "…"` to `TAG_STYLES` if every `[jira]` line should get that colour.
-Messages are printed as plain text and never parsed as Rich markup, so brackets such as `['a', 'b']` are safe.
-Long lines aren't wrapped, so paths stay on one line.
+Values can be hex colours (`#ff8800`), names (`red`, `bright_cyan`), `color(208)` or `rgb(255,136,0)`.
+You can add your own palette names and use them in `styles`.
 
-Please use `ui.status` rather than `print(..., file=sys.stderr)`. That way the new line follows `--plain`.
+### `styles`: what each element looks like
 
-## Approval panel
+Values are [Rich style strings](https://rich.readthedocs.io/en/stable/style.html). They can use palette names: `"bold accent"`, `"italic muted"`, `"error on strong"`.
 
-`ui.tool_call` sets the look of the panel:
+| Style | Used for |
+|---|---|
+| `text` | Default text colour while the window is painted |
+| `status.tag`, `status.message` | `[tag]` and the rest of a status line |
+| `status.<tag>` | One tag only, e.g. `status.error`, `status.stopped`, `status.mcp` |
+| `picker.title`, `picker.key`, `picker.option` | The persona menu |
+| `approval.border`, `approval.title` | The tool-approval box |
+| `argparse.args`, `.groups`, `.metavar`, `.prog`, `.help`, `.text`, `.default` | `--help` |
 
-- `border_style="magenta"` is the colour of the box.
-- `theme="ansi_dark"` is the JSON highlighting theme. It uses the terminal's own palette, so it suits both light and dark terminals. Other options are Pygments themes such as `monokai` or `github-dark`.
-- `expand=False` makes the box only as wide as its content.
+Rich's own styles, such as `markdown.h1`, `markdown.code` and `repr.number`, can be set here too.
 
-## `--help` colours
+### Other keys
 
-rich-argparse has class-level styles. To change them, set them next to `parse_args` in `harness/__main__.py`:
+| Key | Meaning |
+|---|---|
+| `code_theme` | Pygments theme for JSON and code. `ansi_dark` follows the terminal's colours; others include `monokai` and `github-dark` |
+| `spinner`, `symbols`, `text` | Spinner type, symbols such as `❯`, and wording for the upcoming picker, prompt and spinner (STOS-11 next steps) |
 
-```python
-RichHelpFormatter.styles["argparse.args"] = "green"      # -p, --json, ...
-RichHelpFormatter.styles["argparse.groups"] = "bold"     # "Options:"
-RichHelpFormatter.styles["argparse.metavar"] = "yellow"  # PATTERN, GLOB
-```
+## For developers
 
-See the [rich-argparse README](https://github.com/hamdanal/rich-argparse#customize-the-colors) for the full list.
-
-## Testing
-
-`tests/test_ui.py` shows how to test styled output: build a `Console(force_terminal=True, color_system="standard")` and put it in `ui.console`, then check `capsys.readouterr().err`.
-Without that, tests see unstyled text, because pytest's captured stderr isn't a terminal.
+- **Code:** `harness/theme.py` loads, merges and checks themes. `harness/ui.py` owns the consoles and every styled output.
+- **New status lines:** print them with `ui.status("tag", "message")`, not `print(..., file=sys.stderr)`, so they follow the theme and `--plain`. Messages are never parsed as Rich markup, and long lines aren't wrapped.
+- **New theme keys:** add them to `deep-blue.yaml` with a comment. Unknown top-level keys are rejected, so a typo like `pallete:` is reported instead of being silently ignored.
+- **Tests:** `tests/test_theme.py` covers loading. `tests/test_ui.py` covers styled output: it uses `ui.make_console(force_terminal=True)` and checks `capsys.readouterr().err`.
