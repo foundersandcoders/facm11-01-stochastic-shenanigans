@@ -1,0 +1,109 @@
+"""The agent's skill tools: load_skill and load_template.
+
+A tool provider (definitions() / call() / is_read_only()) built from the skills
+loaded for one agent, so both tools only offer that persona's skills and their
+templates. Both are read-only, so the approval gate runs them without asking.
+See docs/specs/skill-and-template-tools.md.
+"""
+
+LOAD_SKILL = "load_skill"
+LOAD_TEMPLATE = "load_template"
+
+SKILL_DESCRIPTION = (
+    "Load the full instructions of one of the skills listed in the system prompt. "
+    "Call it before starting a task that matches a skill's description, then follow "
+    "the instructions it returns. Skip it when no skill fits the task."
+)
+TEMPLATE_DESCRIPTION = (
+    "Load a document template named by a skill you have loaded. Returns the template "
+    "as markdown; follow its structure and markers."
+)
+
+
+def _definition(name, description, choices, hint):
+    return {
+        "name": name,
+        "description": description,
+        "input_schema": {
+            "type": "object",
+            "properties": {"name": {"type": "string", "enum": choices, "description": hint}},
+            "required": ["name"],
+            "additionalProperties": False,
+        },
+        "strict": True,
+    }
+
+
+class SkillTools:
+    """load_skill / load_template over one agent's skills.
+
+    Remembers which skills it has returned in full, so a repeat load_skill gets
+    the description and a short note instead of the body. One instance per agent
+    (= per conversation). Note: if a turn fails and the agent rolls its history
+    back, a skill loaded in that turn still counts as loaded.
+    """
+
+    def __init__(self, skills):
+        self._skills = {s.name: s for s in skills}
+        self._templates = {}  # template name -> path, across the persona's skills
+        for skill in skills:
+            self._templates.update(dict(skill.templates))
+        self._loaded = set()
+
+    def definitions(self):
+        if not self._skills:
+            return []
+        definitions = [
+            _definition(
+                LOAD_SKILL, SKILL_DESCRIPTION, sorted(self._skills), "Skill name from the skills list"
+            )
+        ]
+        if self._templates:
+            definitions.append(
+                _definition(
+                    LOAD_TEMPLATE,
+                    TEMPLATE_DESCRIPTION,
+                    sorted(self._templates),
+                    "Template name, e.g. tickets/story",
+                )
+            )
+        return definitions
+
+    def is_read_only(self, name):
+        return name in (LOAD_SKILL, LOAD_TEMPLATE)
+
+    def call(self, name, arguments):
+        """Returns (text, is_error). Never raises for bad input."""
+        requested = arguments.get("name") if isinstance(arguments, dict) else None
+        if name == LOAD_SKILL:
+            return self._load_skill(requested)
+        if name == LOAD_TEMPLATE:
+            return self._load_template(requested)
+        return f"unknown tool {name!r}", True
+
+    def _load_skill(self, name):
+        skill = self._skills.get(name)
+        if skill is None:
+            return f"unknown skill {name!r}; available: {', '.join(sorted(self._skills))}", True
+        if name in self._loaded:
+            return (
+                f"Skill '{name}' is already loaded earlier in this conversation; "
+                f"follow those instructions.\nDescription: {skill.description}",
+                False,
+            )
+        self._loaded.add(name)
+        text = f'<skill name="{name}">\n{skill.body}\n</skill>'
+        if skill.templates:
+            names = ", ".join(template for template, _ in skill.templates)
+            text += f"\nTemplate: {skill.template}. Load one with load_template: {names}."
+        return text, False
+
+    def _load_template(self, name):
+        path = self._templates.get(name)
+        if path is None:
+            available = ", ".join(sorted(self._templates)) or "none"
+            return f"unknown template {name!r}; available: {available}", True
+        try:
+            return path.read_text(encoding="utf-8"), False
+        except (OSError, UnicodeDecodeError):
+            return f"template {name!r} is no longer available", True

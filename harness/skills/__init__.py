@@ -1,14 +1,16 @@
-"""Skills: task instructions loaded into the agent's system prompt for a persona.
+"""Skills: task instructions the agent loads on demand, per persona.
 
 Each sub-folder of this package is one skill (see convention.py for the rules).
 Nothing needs registering: drop a folder in, run `python -m harness.skills.validate`.
 
-    skills = load("qa")            # re-reads disk; qa skills + skills open to everyone
-    blocks = render_system(skills)  # system prompt blocks (None if no skills)
+    skills = load("qa")          # re-reads disk; qa skills + skills open to everyone
+    index = render_index(skills)  # system prompt block: names and descriptions only
+    tools = SkillTools(skills)    # load_skill / load_template for the agent
 
-The CLI builds a fresh agent for each persona (STOS-6 `/use`), loading skills at
-that point, so a persona change always gets that persona's current skills.
-How skills are placed in the prompt (and why) is in docs/context-engineering.md.
+The system prompt carries only the index; the agent calls load_skill for a
+skill's instructions and load_template for a template it names. The CLI builds a
+fresh agent for each persona (STOS-6 `/use`), loading skills at that point.
+Design: docs/specs/skill-and-template-tools.md and docs/context-engineering.md.
 """
 
 import logging
@@ -16,15 +18,24 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-from harness.skills.convention import SKILLS_DIR, inspect_skill, max_words, skill_dirs
+from harness.skills.convention import (
+    SKILLS_DIR,
+    TEMPLATES_DIR,
+    inspect_skill,
+    max_words,
+    skill_dirs,
+)
+from harness.skills.tools import SkillTools
 
 log = logging.getLogger(__name__)
 
-__all__ = ["SKILLS_DIR", "Skill", "load", "render_system"]
+__all__ = ["SKILLS_DIR", "TEMPLATES_DIR", "Skill", "SkillTools", "load", "render_index"]
 
-INTRO = (
-    "The following skills are loaded for this session. When a task matches a "
-    "skill's description, follow that skill's instructions."
+INDEX_INTRO = (
+    "## Skills\n\n"
+    "Skills are instructions for specific tasks. Before starting a task that matches "
+    "a skill below, call load_skill with its name and follow what it returns. If no "
+    "skill fits, carry on without one."
 )
 
 
@@ -37,6 +48,8 @@ class Skill:
     missing_tools: tuple  # (name, reason) of assigned tools that are unavailable
     body: str
     path: Path
+    template: str = ""  # template folder under docs/templates ("" = none or unavailable)
+    templates: tuple = ()  # (name, path) of loadable templates, e.g. ("tickets/bug", ...)
 
     def is_for(self, persona):
         return not self.assigned_roles or persona in self.assigned_roles
@@ -46,18 +59,17 @@ def _warn_user(message):
     print(message, file=sys.stderr)
 
 
-def load(persona, root=SKILLS_DIR, warn=_warn_user):
+def load(persona, root=SKILLS_DIR, warn=_warn_user, templates_dir=TEMPLATES_DIR):
     """Read skills from disk; return the valid ones for persona, sorted by name.
 
-    persona=None (no persona chosen) gets only skills open to every persona.
-    Invalid skills are skipped with a logged warning. A loaded skill whose tools
-    are unavailable still loads, with them in `missing_tools`, and the user is
-    warned through `warn`.
+    persona=None gets only skills open to every persona. Invalid skills are
+    skipped with a logged warning. A skill whose tools or template are
+    unavailable still loads without them, and the user is warned through `warn`.
     """
     limit = max_words()
     skills = []
     for folder in skill_dirs(root):
-        found = inspect_skill(folder, limit)
+        found = inspect_skill(folder, limit, templates_dir)
         if found.errors:
             log.warning("skipping skill %s: %s", found.name, "; ".join(found.errors))
             continue
@@ -69,6 +81,8 @@ def load(persona, root=SKILLS_DIR, warn=_warn_user):
             missing_tools=found.missing_tools,
             body=found.body,
             path=folder,
+            template="" if found.missing_template else found.template,
+            templates=found.templates,
         )
         if not skill.is_for(persona):
             continue
@@ -77,22 +91,22 @@ def load(persona, root=SKILLS_DIR, warn=_warn_user):
                 f"[skills] {skill.name}: tool '{name}' is not available ({reason}); "
                 "the skill will run without it"
             )
+        if found.missing_template:
+            warn(
+                f"[skills] {skill.name}: template '{found.template}' is not available "
+                f"({found.missing_template}); the skill will run without it"
+            )
         skills.append(skill)
     return skills
 
 
-def render_system(skills):
-    """System prompt blocks for these skills, or None if there are none.
+def render_index(skills):
+    """The skills index for the system prompt (one block), or None if no skills.
 
-    One block per skill, in the given (sorted) order, with the cache breakpoint on
-    the last one. Output depends only on the skills, so it is byte-identical
-    across calls and the prefix stays cached.
+    Names and descriptions only, in the given (sorted) order. Output depends only
+    on the skills, so it is byte-identical across calls and stays cached.
     """
     if not skills:
         return None
-    blocks = [{"type": "text", "text": INTRO}]
-    for skill in skills:
-        text = f'<skill name="{skill.name}">\n{skill.description}\n\n{skill.body}\n</skill>'
-        blocks.append({"type": "text", "text": text})
-    blocks[-1]["cache_control"] = {"type": "ephemeral"}
-    return blocks
+    lines = [f"- {s.name}: {s.description}" for s in skills]
+    return [{"type": "text", "text": INDEX_INTRO + "\n\n" + "\n".join(lines)}]

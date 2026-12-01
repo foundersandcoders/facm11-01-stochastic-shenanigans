@@ -2,7 +2,7 @@ import logging
 
 import pytest
 
-from harness.skills import load, render_system
+from harness.skills import load, render_index
 from skill_helpers import make_skill
 
 
@@ -127,27 +127,57 @@ def test_loads_from_disk_every_time(tmp_path):
     assert load(None, tmp_path)[0].body == "new"
 
 
-# --- rendering -------------------------------------------------------------
+# --- templates -------------------------------------------------------------
 
-def test_no_skills_renders_no_system_prompt():
-    assert render_system([]) is None
-
-
-def test_renders_one_block_per_skill_after_an_intro(root):
-    blocks = render_system(load("dev", root))
-
-    assert len(blocks) == 4
-    assert "skills are loaded" in blocks[0]["text"]
-    assert blocks[1]["text"].startswith('<skill name="empty-roles">\nWhat empty-roles does\n\n')
-    assert blocks[3]["text"].endswith("Do the thing.\n</skill>")
+@pytest.fixture
+def templates(tmp_path):
+    root = tmp_path / "templates"
+    for variant in ("bug", "story"):
+        (root / "tickets" / variant).mkdir(parents=True)
+        (root / "tickets" / variant / "template.md").write_text(f"# [{variant}]\n")
+    return root
 
 
-def test_cache_breakpoint_only_on_the_last_block(root):
-    blocks = render_system(load("qa", root))
+def test_skill_gets_its_template_variants(tmp_path, templates):
+    make_skill(tmp_path / "skills", "s", template="tickets")
 
-    assert blocks[-1]["cache_control"] == {"type": "ephemeral"}
-    assert all("cache_control" not in b for b in blocks[:-1])
+    [skill] = load(None, tmp_path / "skills", templates_dir=templates)
+
+    assert skill.template == "tickets"
+    assert [name for name, _ in skill.templates] == ["tickets/bug", "tickets/story"]
 
 
-def test_rendering_is_byte_identical_across_loads(root):
-    assert render_system(load("qa", root)) == render_system(load("qa", root))
+def test_missing_template_warns_and_loads_without_it(tmp_path, templates):
+    make_skill(tmp_path / "skills", "s", template="docs")
+    warnings = []
+
+    [skill] = load(None, tmp_path / "skills", warn=warnings.append, templates_dir=templates)
+
+    assert skill.template == "" and skill.templates == ()
+    assert warnings == [
+        "[skills] s: template 'docs' is not available (docs/templates/docs/ not found); "
+        "the skill will run without it"
+    ]
+
+
+# --- index -----------------------------------------------------------------
+
+def test_no_skills_renders_no_index():
+    assert render_index([]) is None
+
+
+def test_index_lists_names_and_descriptions_only(root):
+    [block] = render_index(load("dev", root))
+
+    assert block["text"].startswith("## Skills\n\n")
+    assert "call load_skill" in block["text"]
+    assert block["text"].endswith(
+        "- empty-roles: What empty-roles does\n"
+        "- qa-and-dev: What qa-and-dev does\n"
+        "- shared: What shared does"
+    )
+    assert "Do the thing." not in block["text"]  # bodies come from load_skill
+
+
+def test_index_is_byte_identical_across_loads(root):
+    assert render_index(load("qa", root)) == render_index(load("qa", root))

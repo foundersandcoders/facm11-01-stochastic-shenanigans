@@ -1,12 +1,21 @@
 import pytest
 
 import harness.__main__ as cli
+from harness.skills import SKILLS_DIR as REPO_SKILLS_DIR
 from skill_helpers import make_skill
 
 
 class FakeAgent:
     def __init__(self):
         self.prompts = []
+        self.tools = None
+        self.created = []  # (tools, system) for every Agent the CLI builds
+
+    def build(self, tools=None, system=None):
+        """Stands in for the Agent constructor: records its arguments, returns self."""
+        self.tools = tools
+        self.created.append((tools, system))
+        return self
 
     def run(self, prompt, on_text):
         self.prompts.append(prompt)
@@ -17,11 +26,17 @@ class FakeAgent:
 @pytest.fixture
 def agent(monkeypatch):
     fake = FakeAgent()
-    monkeypatch.setattr(cli, "Agent", lambda tools=None, system=None: fake)
+    monkeypatch.setattr(cli, "Agent", fake.build)
     monkeypatch.setattr(cli, "build_toolbox", lambda: None)
     monkeypatch.setattr(cli, "load_dotenv", lambda: None)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
     return fake
+
+
+@pytest.fixture(autouse=True)
+def no_skills(tmp_path, monkeypatch):
+    """By default the CLI sees no skills; the skills tests below add their own."""
+    monkeypatch.setattr(cli, "SKILLS_DIR", tmp_path / "no-skills")
 
 
 def feed(monkeypatch, *lines):
@@ -209,7 +224,12 @@ def toolbox(agent, monkeypatch):
     box = FakeToolbox()
     seen = {}
     monkeypatch.setattr(cli, "build_toolbox", lambda: box)
-    monkeypatch.setattr(cli, "Agent", lambda tools=None, system=None: seen.setdefault("tools", tools) and agent)
+
+    def build(tools=None, system=None):
+        seen.setdefault("tools", tools)
+        return agent.build(tools, system)
+
+    monkeypatch.setattr(cli, "Agent", build)
     box.seen = seen
     return box
 
@@ -257,7 +277,12 @@ def test_json_lists_the_tool_calls(toolbox, agent, capsys):
 def systems(agent, monkeypatch):
     """The system prompt of every Agent the CLI creates."""
     seen = []
-    monkeypatch.setattr(cli, "Agent", lambda tools=None, system=None: seen.append(system) or agent)
+
+    def build(tools=None, system=None):
+        seen.append(system)
+        return agent.build(tools, system)
+
+    monkeypatch.setattr(cli, "Agent", build)
     return seen
 
 
@@ -324,26 +349,39 @@ def test_one_shot_needs_a_persona(agent):
 
 @pytest.fixture
 def skills_dir(tmp_path, monkeypatch):
-    make_skill(tmp_path, "shared")
-    make_skill(tmp_path, "qa-only", assigned_roles="qa")
-    make_skill(tmp_path, "dev-only", assigned_roles="dev")
-    monkeypatch.setattr(cli, "SKILLS_DIR", tmp_path)
-    return tmp_path
+    root = tmp_path / "skills"
+    make_skill(root, "shared")
+    make_skill(root, "qa-only", assigned_roles="qa", template="tickets")
+    make_skill(root, "dev-only", assigned_roles="dev")
+    monkeypatch.setattr(cli, "SKILLS_DIR", root)
+    return root
 
 
-def skill_names(system):
-    return [b["text"].split('"')[1] for b in system if b["text"].startswith("<skill ")]
+def index_of(system):
+    """The skills index block's text, or None."""
+    texts = [b["text"] for b in system if b["text"].startswith("## Skills")]
+    return texts[0] if texts else None
 
 
-def test_the_personas_skills_follow_the_persona_prompt(skills_dir, systems, monkeypatch, capsys):
+def tool_names(tools):
+    return [d["name"] for d in tools.definitions()] if tools else []
+
+
+def enum(tools, name):
+    [d] = [d for d in tools.definitions() if d["name"] == name]
+    return d["input_schema"]["properties"]["name"]["enum"]
+
+
+def test_skills_index_follows_the_persona_prompt(skills_dir, systems, monkeypatch, capsys):
     feed(monkeypatch, "/exit")
 
     cli.main(["qa"])
 
     [system] = systems
     assert system[0]["text"] == prompt_for("qa")
-    assert skill_names(system) == ["qa-only", "shared"]
-    assert "[skills] loaded: ['qa-only', 'shared']" in capsys.readouterr().err
+    assert index_of(system).endswith("- qa-only: What qa-only does\n- shared: What shared does")
+    assert "Do the thing." not in index_of(system)  # bodies come from load_skill
+    assert "[skills] available: ['qa-only', 'shared']" in capsys.readouterr().err
 
 
 def test_one_cache_breakpoint_on_the_last_system_block(skills_dir, systems, monkeypatch):
@@ -356,14 +394,77 @@ def test_one_cache_breakpoint_on_the_last_system_block(skills_dir, systems, monk
     assert all("cache_control" not in b for b in system[:-1])
 
 
-def test_use_reloads_skills_for_the_new_persona_from_disk(skills_dir, systems, monkeypatch):
+def test_skill_tools_come_first_and_are_gated(skills_dir, agent, monkeypatch):
+    feed(monkeypatch, "/exit")
+
+    cli.main(["qa"])
+
+    tools = agent.tools
+    assert isinstance(tools, cli.GatedTools)
+    assert tool_names(tools) == ["load_skill", "load_template"]
+    assert enum(tools, "load_skill") == ["qa-only", "shared"]
+    assert enum(tools, "load_template") == [
+        "tickets/bug",
+        "tickets/chore",
+        "tickets/story",
+        "tickets/task",
+    ]
+
+
+def test_skill_tools_run_without_approval_in_one_shot_mode(skills_dir, agent, capsys):
+    def run(prompt, on_text):
+        text, is_error = agent.tools.call("load_skill", {"name": "shared"})
+        on_text(text)
+        return "end_turn"
+
+    agent.run = run
+
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["qa", "-p", "go", "--json"])
+
+    assert exc.value.code == 0
+    out = json.loads(capsys.readouterr().out)
+    assert out["result"] == '<skill name="shared">\nDo the thing.\n</skill>'
+    assert out["tool_calls"] == [
+        {"name": "load_skill", "arguments": {"name": "shared"}, "ran": True, "is_error": False}
+    ]
+
+
+def test_skill_tools_sit_before_mcp_tools(skills_dir, toolbox, agent, monkeypatch):
+    feed(monkeypatch, "/exit")
+
+    cli.main(["qa"])
+
+    assert tool_names(toolbox.seen["tools"]) == ["load_skill", "load_template", "jira__get", "jira__create"]
+
+
+def test_deny_hides_the_skill_tools(skills_dir, agent):
+    with pytest.raises(SystemExit):
+        cli.main(["qa", "-p", "hi", "--deny", "load_*"])
+
+    assert agent.tools is not None and tool_names(agent.tools) == []
+
+
+def test_use_rebuilds_index_and_tools_for_the_new_persona(skills_dir, agent, systems, monkeypatch):
+    feed(monkeypatch, "/use dev", "/exit")
+
+    cli.main(["qa"])
+
+    (qa_tools, qa_system), (dev_tools, dev_system) = agent.created
+    assert enum(qa_tools, "load_skill") == ["qa-only", "shared"]
+    assert enum(dev_tools, "load_skill") == ["dev-only", "shared"]
+    assert tool_names(dev_tools) == ["load_skill"]  # dev's skills name no template
+    assert "dev-only" in index_of(dev_system) and "qa-only" not in index_of(dev_system)
+
+
+def test_use_reloads_skills_from_disk(skills_dir, agent, monkeypatch):
     feed(monkeypatch, "/use dev", "/exit")
     real_load = cli.load_skills
 
     def load_then_edit(persona, root):
         skills = real_load(persona, root)
         (skills_dir / "dev-only" / "dev-only.md").write_text(
-            "---\ndescription: d\nassigned_roles: dev\n---\nEdited after qa loaded\n"
+            "---\ndescription: Edited\nassigned_roles: dev\n---\nEdited body\n"
         )
         return skills
 
@@ -371,14 +472,14 @@ def test_use_reloads_skills_for_the_new_persona_from_disk(skills_dir, systems, m
 
     cli.main(["qa"])
 
-    qa, dev = systems
-    assert skill_names(qa) == ["qa-only", "shared"]
-    assert skill_names(dev) == ["dev-only", "shared"]
-    assert "Edited after qa loaded" in "".join(b["text"] for b in dev)
+    _, (dev_tools, dev_system) = agent.created
+    assert "- dev-only: Edited" in index_of(dev_system)
+    assert dev_tools.call("load_skill", {"name": "dev-only"})[0] == (
+        '<skill name="dev-only">\nEdited body\n</skill>'
+    )
 
 
-def test_persona_without_skills_gets_only_its_prompt(tmp_path, systems, monkeypatch, capsys):
-    monkeypatch.setattr(cli, "SKILLS_DIR", tmp_path)
+def test_persona_without_skills_gets_only_its_prompt_and_no_tools(agent, systems, monkeypatch, capsys):
     feed(monkeypatch, "/exit")
 
     cli.main(["dev"])
@@ -386,4 +487,18 @@ def test_persona_without_skills_gets_only_its_prompt(tmp_path, systems, monkeypa
     assert systems == [
         [{"type": "text", "text": prompt_for("dev"), "cache_control": {"type": "ephemeral"}}]
     ]
-    assert "[skills] loaded: none" in capsys.readouterr().err
+    assert agent.tools is None
+    assert "[skills] available: none" in capsys.readouterr().err
+
+
+def test_the_repos_jira_create_ticket_skill(agent, monkeypatch):
+    monkeypatch.setattr(cli, "SKILLS_DIR", REPO_SKILLS_DIR)
+    feed(monkeypatch, "/use dev", "/exit")
+
+    cli.main(["qa"])
+
+    for tools, system in agent.created:  # open to every persona
+        assert "- jira-create-ticket:" in index_of(system)
+        text, is_error = tools.call("load_skill", {"name": "jira-create-ticket"})
+        assert not is_error and "load_template" in text
+        assert tools.call("load_template", {"name": "tickets/story"})[0].startswith("# [Story]")
