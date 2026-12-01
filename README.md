@@ -41,6 +41,16 @@ Exit codes: `0` done, `1` error (config or API), `2` bad usage, `3` the agent st
 
 MCP servers' stderr (startup banners, tracebacks) goes to `~/.local/state/qa_harness/logs/mcp-<server>.log` rather than the terminal. Set `QA_HARNESS_LOG_DIR` to change the location. The CLI prints the path on startup.
 
+### Tracing
+
+Every session writes a JSON Lines trace (prompts, model responses, tool calls, errors with tracebacks) to `~/.local/state/qa_harness/traces/`, or `QA_HARNESS_TRACE_DIR`. The CLI prints the file's path on startup, and again if it crashes. `--no-trace` turns it off. Event types are listed in `harness/trace.py`.
+
+```bash
+jq -r 'select(.event == "error") | .traceback' <file>.jsonl   # why did it crash?
+```
+
+Like Claude Code's `cleanupPeriodDays`, traces older than `QA_HARNESS_TRACE_RETENTION_DAYS` (default 30) are deleted at startup. Traces hold prompts, tool results and Jira content; they stay on your machine.
+
 Run the unit tests (no API key or network needed):
 
 ```bash
