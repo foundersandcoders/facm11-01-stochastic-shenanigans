@@ -139,9 +139,9 @@ def new_agent(persona, tools):              # harness/__main__.py
 - `Agent(tools=None, system=None)` (`system` arrived with STOS-6); `system` may be a string or a list of blocks, and is fixed for the agent's lifetime.
 - Top-level automatic caching (`cache_control={"type": "ephemeral"}`) on every request for the conversation tail (decision 4).
 
-### 7. First skill: `jira-ticket` (`assigned_roles: qa`)
+### 7. First skill: `jira-ticket` (removed)
 
-Tells the agent to follow the ticket templates when it creates or refines tickets: pick the template by issue type, keep author sections untouched, write only between `qa-agent` markers. No `assigned_tools` in the first version. How it gets the template text is the remaining open question.
+A `jira-ticket` skill (`assigned_roles: qa`) summarising the ticket template rules was added and then **removed on 2026-12-01**: it restated the harness's own design rather than giving the agent task instructions. The repo ships with no skills for now; they will be added by hand when needed.
 
 ### 8. Not in this iteration
 

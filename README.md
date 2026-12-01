@@ -61,8 +61,8 @@ The harness is an MCP client. Each integration is one module in `harness/mcp/` t
 Skills are task instructions loaded into the agent's system prompt for the chosen persona. Each one is a folder in `harness/skills/`, found automatically:
 
 ```
-harness/skills/jira-ticket/
-  jira-ticket.md       # required, same name as the folder
+harness/skills/my-skill/
+  my-skill.md          # required, same name as the folder
   tools/               # optional Python scripts (checked, not run yet)
 ```
 

@@ -179,7 +179,7 @@ The skill tools are **read-only and local**, so they bypass the approval gate (`
 | Full skill bodies in the system prompt | Index only (name and description); bodies via `load_skill` |
 | `SkillSession` refresh keeps history on persona change | Already removed when merging STOS-6: `/use` builds a fresh agent |
 | Skill header: `description`, `assigned_roles`, `assigned_tools` | Adds `template` (optional, single folder) |
-| `jira-ticket` summarises the template rules (option c) | Keeps the rules, drops the summary table, uses `template: tickets` and `load_template` for the exact structure |
+| No skills in the repo (`jira-ticket` was removed) | Unchanged; `jira-ticket` appears in this doc only as an example |
 | Word limit covers the skill body | Unchanged. Templates are not counted: they are loaded only when needed. |
 
 `assigned_tools` scripts are still checked but not run. Running them stays a later iteration.

@@ -387,13 +387,3 @@ def test_persona_without_skills_gets_only_its_prompt(tmp_path, systems, monkeypa
         [{"type": "text", "text": prompt_for("dev"), "cache_control": {"type": "ephemeral"}}]
     ]
     assert "[skills] loaded: none" in capsys.readouterr().err
-
-
-def test_the_repos_jira_ticket_skill_loads_for_qa_only(systems, monkeypatch):
-    feed(monkeypatch, "/use dev", "/exit")
-
-    cli.main(["qa"])
-
-    qa, dev = systems
-    assert "jira-ticket" in skill_names(qa)
-    assert "jira-ticket" not in skill_names(dev)
