@@ -51,6 +51,20 @@ uv run pytest
 
 `harness/files.py` gives every persona `read_file`, `list_files`, `search_files`, `write_file` and `edit_file` over the folder `qa_harness` was started in. Writes need approval; paths outside that folder are refused. To keep an agent read-only: `--deny write_file --deny edit_file`.
 
+### Protected files
+
+Some files are refused outright, before the approval prompt, so answering `y` by mistake can't change them:
+
+| Protected | Read | Write / edit |
+|---|---|---|
+| `.env`, `.env.*` at any depth (not `.env.example`) | **no**, and hidden from `list_files` / `search_files` | no |
+| The harness itself (`harness/`: code, personas, skills and their scripts), wherever `qa_harness` is started from | yes | no |
+| Anything inside `.git` | yes | no |
+| `pyproject.toml`, `uv.lock` at any depth | yes | no |
+| Your own globs: `--protect 'docs/**'` (repeatable) | yes | no |
+
+Checks use the real path, so `..` and symlinks don't get around them. The start-up line `[files] protected: ...` lists what's in force. This guards the file tools only. For a hard guarantee, run the harness as a user or in a container that can't write those paths or read `.env`.
+
 ## MCP integrations
 
 The harness is an MCP client. Each integration is one module in `harness/mcp/` that defines `server()` and returns an `MCPServer` (or `None` when unconfigured). Modules are discovered automatically, so adding one means adding one file. Tools reach the model namespaced as `<server>__<tool>`.
