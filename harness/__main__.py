@@ -111,7 +111,6 @@ def main(argv=None):
             deny=args.deny,
             yolo=args.yolo,
         )
-        print(f"[mcp] tools: {sorted(d['name'] for d in tools.definitions())}", file=sys.stderr)
         print(f"[mcp] server logs: {toolbox.log_dir}", file=sys.stderr)
     try:
         agent = new_agent(persona, tools)
