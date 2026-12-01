@@ -4,7 +4,7 @@
 |---|---|
 | **Ticket** | STOS-5 (same PR, #13) |
 | **Builds on** | STOS-5 skills layer ([plan](stos-5-skills-plan.md)), STOS-6 personas, [context engineering](../context-engineering.md) section 5 |
-| **Status** | Design decisions agreed 2026-12-01 (see Decisions); not implemented yet |
+| **Status** | Implemented 2026-12-01 in PR #13 (one change from the draft: see "How the tools reach the agent") |
 
 ## Goal
 
@@ -168,7 +168,7 @@ The agent takes one tool provider (`definitions()` and `call()`). This adds:
 - `SkillTools(skills, templates_dir)` in `harness/skills/tools.py`: definitions for `load_skill` and `load_template`, and a `call()` that answers from what was loaded when the agent was created.
 - `CombinedTools(*providers)` in `harness/tools.py`: definitions from each provider in order (skill tools first, then MCP), and `call()` routes by tool name.
 
-The skill tools are **read-only and local**, so they bypass the approval gate (`GatedTools` stays around MCP only). `--deny` patterns still apply to them, so `--deny load_*` turns on-demand loading off. Tool definitions are fixed for the agent's lifetime, which keeps the cached prefix stable.
+The skill tools are **read-only and local**. As built, they go *through* the approval gate rather than around it: `SkillTools.is_read_only()` says yes for both, so `GatedTools` runs them without asking, and `--deny`, `--allow` and the `--json` tool-call history apply to them exactly as to MCP tools. (The draft said "bypass the gate"; going through it reuses all of that for free.) The gate is therefore built per agent, in `new_agent()`, around `CombinedTools(SkillTools(skills), toolbox)`. `--deny 'load_*'` turns on-demand loading off. Tool definitions are fixed for the agent's lifetime, which keeps the cached prefix stable.
 
 **What is read when:** skill bodies are read from disk when the agent is created; that is when the validator checks run and missing tools or templates produce warnings. Template files are read on each `load_template` call. Editing a skill takes effect at the next `/use` or restart.
 
