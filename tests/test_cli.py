@@ -283,14 +283,23 @@ def test_use_switches_to_a_fresh_agent(systems, monkeypatch, capsys):
     assert "usage: /use qa|dev" in capsys.readouterr().err
 
 
-def test_without_a_persona_the_repl_asks_for_one_first(systems, agent, monkeypatch, capsys):
-    feed(monkeypatch, "hello", "/use dev", "hi", "/exit")
+@pytest.mark.parametrize("answer", ["2", "dev"])
+def test_without_a_persona_a_menu_asks_by_number_or_name(answer, systems, agent, monkeypatch, capsys):
+    feed(monkeypatch, "nope", answer, "hi", "/exit")
 
     cli.main([])
 
     assert systems == [prompt_for("dev")]
-    assert agent.prompts == ["hi"]  # "hello" was held back, not sent
-    assert "pick a persona: /use qa or /use dev" in capsys.readouterr().err
+    assert agent.prompts == ["hi"]
+    assert "2. dev  Developer Agent" in capsys.readouterr().err
+
+
+def test_ctrl_d_at_the_menu_quits(systems, monkeypatch):
+    feed(monkeypatch)
+
+    cli.main([])
+
+    assert systems == []
 
 
 def test_one_shot_needs_a_persona(agent):

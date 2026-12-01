@@ -1,9 +1,10 @@
 """Command line: `qa_harness [qa|dev]`.
 
 The persona's harness/prompts/<name>.md becomes the system prompt. Interactive
-by default (/exit or Ctrl-D quits; /use <persona> picks a persona, or switches
-to a fresh conversation as the other one). With -p it runs one prompt and
-exits, for scripts and CI; that needs the persona argument.
+by default: without the argument it asks for a persona (1, 2 or its name);
+/exit or Ctrl-D quits; /use <persona> switches to a fresh conversation as the
+other one. With -p it runs one prompt and exits, for scripts and CI; that
+needs the persona argument.
 
 Exit codes: 0 done, 1 error (config, API), 2 bad usage, 3 the agent stopped
 before finishing (max_tokens, max_steps, refusal...).
@@ -43,7 +44,7 @@ def parse_args(argv):
     )
     parser.add_argument(
         "persona", nargs="?", choices=list(PERSONAS),
-        help="which agent to run; if omitted, pick one in the conversation with /use (-p needs it)",
+        help="which agent to run; if omitted, a menu asks (-p needs it)",
     )
     parser.add_argument(
         "-p", "--prompt",
@@ -87,6 +88,10 @@ def main(argv=None):
         print("[error] the prompt is empty.", file=sys.stderr)
         sys.exit(EXIT_ERROR)
 
+    persona = args.persona or choose_persona()
+    if persona is None:  # Ctrl-D at the menu
+        return
+
     toolbox = build_toolbox()  # None when no MCP server is configured
     tools = None
     if toolbox is None:
@@ -102,7 +107,7 @@ def main(argv=None):
         print(f"[mcp] tools: {sorted(d['name'] for d in tools.definitions())}", file=sys.stderr)
         print(f"[mcp] server logs: {toolbox.log_dir}", file=sys.stderr)
     try:
-        agent = new_agent(args.persona, tools) if args.persona else None
+        agent = new_agent(persona, tools)
         if one_shot:
             sys.exit(run_once(agent, tools, prompt, as_json=args.json))
         converse(agent, tools)
@@ -111,10 +116,24 @@ def main(argv=None):
             toolbox.close()
 
 
+def choose_persona():
+    """Ask which persona to run, by number or name. Returns None on Ctrl-D."""
+    names = list(PERSONAS)
+    for i, name in enumerate(names, 1):
+        print(f"  {i}. {name:<4} {PERSONAS[name]}", file=sys.stderr)
+    while True:
+        try:
+            answer = input(f"Persona [1-{len(names)}]: ").strip().lower()
+        except (EOFError, KeyboardInterrupt):
+            print(file=sys.stderr)
+            return None
+        if answer in PERSONAS:
+            return answer
+        if answer.isdigit() and 1 <= int(answer) <= len(names):
+            return names[int(answer) - 1]
+
+
 def converse(agent, tools):
-    pick = f"pick a persona: /use {' or /use '.join(PERSONAS)}"
-    if agent is None:
-        print(f"[persona] {pick}", file=sys.stderr)
     while True:
         try:
             prompt = input("\n> ").strip()
@@ -129,9 +148,7 @@ def converse(agent, tools):
             else:
                 print(f"[error] usage: /use {'|'.join(PERSONAS)}", file=sys.stderr)
             continue
-        if prompt and agent is None:
-            print(f"[error] {pick}", file=sys.stderr)
-        elif prompt:
+        if prompt:
             try:
                 stop = agent.run(prompt, on_text=lambda t: print(t, end="", flush=True))
                 if stop != "end_turn":
