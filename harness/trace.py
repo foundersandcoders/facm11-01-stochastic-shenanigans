@@ -16,6 +16,9 @@ The files go in $QA_HARNESS_TRACE_DIR, else the XDG state dir
 (~/.local/state/qa_harness/traces). Tracing is on by default, so a trace already
 exists when something crashes; `--no-trace` turns it off. Read one with e.g.
 `jq . <file>`, or `tail -f` it while the agent runs.
+
+Like Claude Code's cleanupPeriodDays, traces not modified for longer than
+$QA_HARNESS_TRACE_RETENTION_DAYS (default 30, minimum 1) are deleted at startup.
 """
 
 import json
@@ -31,6 +34,39 @@ def default_trace_dir():
         return Path(os.environ["QA_HARNESS_TRACE_DIR"]).expanduser()
     state = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
     return Path(state) / "qa_harness" / "traces"
+
+
+DEFAULT_RETENTION_DAYS = 30
+
+
+def retention_days():
+    """$QA_HARNESS_TRACE_RETENTION_DAYS as a whole number of days >= 1.
+    Raises ValueError if it is set to anything else."""
+    raw = os.environ.get("QA_HARNESS_TRACE_RETENTION_DAYS", "").strip()
+    if not raw:
+        return DEFAULT_RETENTION_DAYS
+    days = int(raw)  # ValueError if not a number
+    if days < 1:
+        raise ValueError(f"must be at least 1, got {days}")
+    return days
+
+
+def cleanup(directory=None, days=None, now=None):
+    """Delete *.jsonl traces in `directory` not modified for more than `days`
+    days. Returns how many were deleted. Files that vanish or can't be
+    deleted (another session, permissions) are skipped."""
+    directory = Path(directory) if directory else default_trace_dir()
+    days = retention_days() if days is None else days
+    cutoff = (time.time() if now is None else now) - days * 86400
+    removed = 0
+    for path in directory.glob("*.jsonl"):
+        try:
+            if path.stat().st_mtime < cutoff:
+                path.unlink()
+                removed += 1
+        except OSError:
+            continue
+    return removed
 
 
 class Tracer:

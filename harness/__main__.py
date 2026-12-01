@@ -30,7 +30,9 @@ from harness.mcp import build_toolbox
 from harness.skills import SKILLS_DIR, SkillTools, render_index
 from harness.skills import load as load_skills
 from harness.tools import CombinedTools
-from harness.trace import NullTracer, Tracer
+from harness.trace import DEFAULT_RETENTION_DAYS, NullTracer, Tracer
+from harness.trace import cleanup as clean_traces
+from harness.trace import retention_days as trace_retention_days
 
 EXIT_OK, EXIT_ERROR, EXIT_INCOMPLETE = 0, 1, 3
 PERSONAS = {"qa": "QA Refinement Agent", "dev": "Developer Agent"}
@@ -165,6 +167,7 @@ def main(argv=None):
 def start_tracer(args, persona):
     """A Tracer for this session, or a NullTracer with --no-trace or if the
     trace file can't be opened (tracing must never stop the harness)."""
+    clean_old_traces()
     if not args.trace:
         return NullTracer()
     try:
@@ -175,6 +178,22 @@ def start_tracer(args, persona):
     print(f"[trace] {tracer.path}", file=sys.stderr)
     tracer.event("session_start", persona=persona, model=MODEL, argv=sys.argv[1:])
     return tracer
+
+
+def clean_old_traces():
+    """Delete traces older than the retention period, like Claude Code's
+    cleanupPeriodDays, but say so rather than deleting silently."""
+    try:
+        days = trace_retention_days()
+    except ValueError as exc:
+        days = DEFAULT_RETENTION_DAYS
+        print(
+            f"[trace] ignoring QA_HARNESS_TRACE_RETENTION_DAYS ({exc}); using {days} days",
+            file=sys.stderr,
+        )
+    removed = clean_traces(days=days)
+    if removed:
+        print(f"[trace] removed {removed} trace(s) older than {days} days", file=sys.stderr)
 
 
 def session(args, persona, one_shot, prompt, tracer):

@@ -54,6 +54,8 @@ jq -c 'select(.event == "tool_call") | {name, is_error, duration_ms}' <file>.jso
 qa_harness dev --no-trace                                            # don't write a trace
 ```
 
+Old traces are deleted at startup, like Claude Code's `cleanupPeriodDays`: any trace not modified for more than `QA_HARNESS_TRACE_RETENTION_DAYS` days (default 30, minimum 1) is removed, and the CLI prints how many. This happens even with `--no-trace`.
+
 Traces hold whole prompts, tool results and Jira content, so treat them like the conversation itself: they stay on your machine and are never committed.
 
 Run the unit tests (no API key or network needed):
