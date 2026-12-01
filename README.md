@@ -41,6 +41,21 @@ Exit codes: `0` done, `1` error (config or API), `2` bad usage, `3` the agent st
 
 MCP servers' stderr (startup banners, tracebacks) goes to `~/.local/state/qa_harness/logs/mcp-<server>.log` rather than the terminal. Set `QA_HARNESS_LOG_DIR` to change the location. The CLI prints the path on startup.
 
+### Tracing
+
+Every session writes a trace, so when an agent crashes or does something odd you can see what happened. The file is `~/.local/state/qa_harness/traces/<time>-<pid>-<persona>.jsonl` (set `QA_HARNESS_TRACE_DIR` to change the location), and the CLI prints its path on startup as `[trace] ...`. If the harness crashes it prints the path again, and the last `error` event in the file holds the full traceback.
+
+It is JSON Lines, one event per line: `session_start`, `agent_start` (persona, skills, tool names), `turn_start` (your prompt), `model_response` (stop reason, token usage, duration, content), `tool_call` (name, arguments, result, error flag, duration), `turn_end`, `error` (where, type, message, traceback) and `session_end`. Each event is written straight away, so the file is complete up to the moment of a crash.
+
+```bash
+tail -f ~/.local/state/qa_harness/traces/<file>.jsonl | jq .        # watch a session live
+jq 'select(.event == "error") | .traceback' -r <file>.jsonl          # why did it crash?
+jq -c 'select(.event == "tool_call") | {name, is_error, duration_ms}' <file>.jsonl
+qa_harness dev --no-trace                                            # don't write a trace
+```
+
+Traces hold whole prompts, tool results and Jira content, so treat them like the conversation itself: they stay on your machine and are never committed.
+
 Run the unit tests (no API key or network needed):
 
 ```bash

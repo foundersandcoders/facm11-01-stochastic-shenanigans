@@ -23,13 +23,14 @@ import anthropic
 
 from dotenv import load_dotenv
 
-from harness.agent import Agent
+from harness.agent import MODEL, Agent
 from harness.approval import GatedTools, ask_in_terminal
 from harness.files import FileTools
 from harness.mcp import build_toolbox
 from harness.skills import SKILLS_DIR, SkillTools, render_index
 from harness.skills import load as load_skills
 from harness.tools import CombinedTools
+from harness.trace import NullTracer, Tracer
 
 EXIT_OK, EXIT_ERROR, EXIT_INCOMPLETE = 0, 1, 3
 PERSONAS = {"qa": "QA Refinement Agent", "dev": "Developer Agent"}
@@ -58,17 +59,24 @@ def build_file_tools(protect=()):
     return FileTools(Path.cwd(), protect=protect)
 
 
-def new_agent(persona, toolbox=None, gate=GatedTools, files=None):
+def new_agent(persona, toolbox=None, gate=GatedTools, files=None, tracer=None):
     """A fresh agent for the persona. Skills are re-read from disk every time, so a
     /use switch (or a restart) picks up the persona's current skills. The agent's
     tools are load_skill / load_template (if the persona has skills), then the
     file tools, then the MCP tools, all behind the approval gate."""
+    tracer = tracer or NullTracer()
     print(f"[persona] {PERSONAS[persona]} ({persona})", file=sys.stderr)
     skills = load_skills(persona, SKILLS_DIR)
     print(f"[skills] available: {[s.name for s in skills] or 'none'}", file=sys.stderr)
     provider = CombinedTools(SkillTools(skills), files, toolbox)
     tools = gate(provider) if provider.definitions() else None
-    return Agent(tools=tools, system=build_system(persona, skills))
+    tracer.event(
+        "agent_start",
+        persona=persona,
+        skills=[s.name for s in skills],
+        tools=[d["name"] for d in tools.definitions()] if tools else [],
+    )
+    return Agent(tools=tools, system=build_system(persona, skills), tracer=tracer)
 
 
 def parse_args(argv):
@@ -106,6 +114,11 @@ def parse_args(argv):
         help="never let the agent write or edit matching files, e.g. 'docs/**' (repeatable); "
         ".env files, the harness itself, .git, pyproject.toml and uv.lock are always protected",
     )
+    parser.add_argument(
+        "--no-trace", dest="trace", action="store_false",
+        help="don't write a trace file (by default every session is traced to "
+        "$QA_HARNESS_TRACE_DIR or ~/.local/state/qa_harness/traces)",
+    )
     args = parser.parse_args(argv)
     if args.json and args.prompt is None:
         parser.error("--json needs -p/--prompt")
@@ -132,6 +145,39 @@ def main(argv=None):
     if persona is None:  # Ctrl-D at the menu
         return
 
+    tracer = start_tracer(args, persona)
+    try:
+        session(args, persona, one_shot, prompt, tracer)
+    except SystemExit as exc:
+        tracer.event("session_end", exit_code=exc.code)
+        raise
+    except BaseException as exc:  # the crash this trace exists for
+        tracer.error("main", exc)
+        if tracer.path:
+            print(f"[trace] crashed; see {tracer.path}", file=sys.stderr)
+        raise
+    else:
+        tracer.event("session_end", exit_code=EXIT_OK)
+    finally:
+        tracer.close()
+
+
+def start_tracer(args, persona):
+    """A Tracer for this session, or a NullTracer with --no-trace or if the
+    trace file can't be opened (tracing must never stop the harness)."""
+    if not args.trace:
+        return NullTracer()
+    try:
+        tracer = Tracer.for_session(persona)
+    except OSError as exc:
+        print(f"[trace] disabled, can't open trace file: {exc}", file=sys.stderr)
+        return NullTracer()
+    print(f"[trace] {tracer.path}", file=sys.stderr)
+    tracer.event("session_start", persona=persona, model=MODEL, argv=sys.argv[1:])
+    return tracer
+
+
+def session(args, persona, one_shot, prompt, tracer):
     toolbox = build_toolbox()  # None when no MCP server is configured
     if toolbox is None:
         print("[mcp] no integrations configured; set JIRA_* / DISCORD_TOKEN in .env", file=sys.stderr)
@@ -153,7 +199,7 @@ def main(argv=None):
         )
 
     def make_agent(persona):
-        return new_agent(persona, toolbox, gate, files)
+        return new_agent(persona, toolbox, gate, files, tracer)
 
     try:
         agent = make_agent(persona)

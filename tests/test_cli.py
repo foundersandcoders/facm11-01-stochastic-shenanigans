@@ -11,14 +11,17 @@ class FakeAgent:
         self.tools = None
         self.created = []  # (tools, system) for every Agent the CLI builds
 
-    def build(self, tools=None, system=None):
+    def build(self, tools=None, system=None, tracer=None):
         """Stands in for the Agent constructor: records its arguments, returns self."""
         self.tools = tools
+        self.tracer = tracer
         self.created.append((tools, system))
         return self
 
     def run(self, prompt, on_text):
         self.prompts.append(prompt)
+        if prompt == "crash":
+            raise RuntimeError("boom")
         on_text(f"echo:{prompt}")
         return "end_turn"
 
@@ -31,6 +34,14 @@ def agent(monkeypatch):
     monkeypatch.setattr(cli, "load_dotenv", lambda: None)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "test")
     return fake
+
+
+@pytest.fixture(autouse=True)
+def trace_dir(tmp_path, monkeypatch):
+    """Traces go to a temp dir, never the real ~/.local/state."""
+    directory = tmp_path / "traces"
+    monkeypatch.setenv("QA_HARNESS_TRACE_DIR", str(directory))
+    return directory
 
 
 @pytest.fixture(autouse=True)
@@ -231,9 +242,9 @@ def toolbox(agent, monkeypatch):
     seen = {}
     monkeypatch.setattr(cli, "build_toolbox", lambda: box)
 
-    def build(tools=None, system=None):
+    def build(tools=None, system=None, tracer=None):
         seen.setdefault("tools", tools)
-        return agent.build(tools, system)
+        return agent.build(tools, system, tracer)
 
     monkeypatch.setattr(cli, "Agent", build)
     box.seen = seen
@@ -284,9 +295,9 @@ def systems(agent, monkeypatch):
     """The system prompt of every Agent the CLI creates."""
     seen = []
 
-    def build(tools=None, system=None):
+    def build(tools=None, system=None, tracer=None):
         seen.append(system)
-        return agent.build(tools, system)
+        return agent.build(tools, system, tracer)
 
     monkeypatch.setattr(cli, "Agent", build)
     return seen
@@ -589,3 +600,54 @@ def test_start_up_lists_the_protected_paths(file_root, agent, monkeypatch, capsy
     banner = capsys.readouterr().err
     assert "[files] protected: .env* (no read)" in banner
     assert ".* (dotted)" in banner and "pyproject.toml, uv.lock, docs/**" in banner
+
+
+# --- tracing --------------------------------------------------------------------
+
+
+def trace_events(directory):
+    [path] = directory.glob("*.jsonl")
+    return [json.loads(line) for line in path.read_text().splitlines()]
+
+
+def test_sessions_are_traced_by_default(agent, trace_dir, capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["dev", "-p", "hi"])
+
+    events = trace_events(trace_dir)
+    assert events[0]["event"] == "session_start" and events[0]["persona"] == "dev"
+    assert events[1]["event"] == "agent_start"
+    assert events[-1]["event"] == "session_end" and events[-1]["exit_code"] == 0
+    assert agent.tracer is not None
+    assert f"[trace] {trace_dir}" in capsys.readouterr().err
+
+
+def test_no_trace_writes_nothing(agent, trace_dir):
+    with pytest.raises(SystemExit):
+        cli.main(["dev", "-p", "hi", "--no-trace"])
+
+    assert not trace_dir.exists()
+
+
+def test_a_crash_is_traced_with_its_traceback(agent, trace_dir, monkeypatch, capsys):
+    feed(monkeypatch, "crash")
+
+    with pytest.raises(RuntimeError):
+        cli.main(["dev"])
+
+    error = [e for e in trace_events(trace_dir) if e["event"] == "error"][-1]
+    assert error["where"] == "main" and error["type"] == "RuntimeError"
+    assert "boom" in error["traceback"]
+    assert "[trace] crashed; see" in capsys.readouterr().err
+
+
+def test_an_unwritable_trace_dir_does_not_stop_the_harness(agent, tmp_path, monkeypatch, capsys):
+    blocker = tmp_path / "a-file"
+    blocker.write_text("")
+    monkeypatch.setenv("QA_HARNESS_TRACE_DIR", str(blocker / "traces"))
+
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["dev", "-p", "hi"])
+
+    assert exc.value.code == 0
+    assert "[trace] disabled" in capsys.readouterr().err
