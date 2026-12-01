@@ -22,6 +22,7 @@ from pathlib import Path
 import yaml
 from rich.color import Color, ColorParseError
 from rich.errors import StyleSyntaxError
+from rich.spinner import SPINNERS
 from rich.style import Style
 from rich.theme import Theme as RichTheme
 
@@ -122,6 +123,10 @@ def build(raw, source=""):
             raise ThemeError(f"{source}: unknown terminal.{key}; allowed: {sorted(TERMINAL_KEYS)}")
         terminal[key] = _colour(palette.get(str(value), value), f"terminal.{key}", source)
 
+    spinner = str(raw.get("spinner") or "dots")
+    if spinner not in SPINNERS:
+        raise ThemeError(f"{source}: spinner {spinner!r} doesn't exist; see `python -m rich.spinner`")
+
     return Theme(
         name=str(raw.get("name") or Path(source).stem),
         source=source,
@@ -130,7 +135,7 @@ def build(raw, source=""):
         terminal=terminal,
         symbols=dict(_mapping(raw, "symbols", source)),
         text=dict(_mapping(raw, "text", source)),
-        spinner=str(raw.get("spinner") or "dots"),
+        spinner=spinner,
         code_theme=str(raw.get("code_theme") or "ansi_dark"),
     )
 

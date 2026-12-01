@@ -28,6 +28,7 @@ from harness import theme as themes
 from harness import ui
 from harness.agent import Agent
 from harness.approval import GatedTools, ask_in_terminal
+from harness.describe import describe
 from harness.files import FileTools
 from harness.mcp import build_toolbox
 from harness.skills import SKILLS_DIR, SkillTools, render_index
@@ -66,11 +67,13 @@ def new_agent(persona, toolbox=None, gate=GatedTools, files=None):
     /use switch (or a restart) picks up the persona's current skills. The agent's
     tools are load_skill / load_template (if the persona has skills), then the
     file tools, then the MCP tools, all behind the approval gate."""
-    ui.status("persona", f"{PERSONAS[persona]} ({persona})")
+    ui.info("persona", f"{PERSONAS[persona]} ({persona})", "Working with", PERSONAS[persona])
     skills = load_skills(persona, SKILLS_DIR)
-    ui.status("skills", f"available: {[s.name for s in skills] or 'none'}")
+    names = [s.name for s in skills]
+    ui.info("skills", f"available: {names or 'none'}", "Skills", ", ".join(names) or "none")
     provider = CombinedTools(SkillTools(skills), files, toolbox)
-    tools = gate(provider) if provider.definitions() else None
+    # ShowProgress sits inside the gate: the spinner names a tool only once it's approved.
+    tools = gate(ui.ShowProgress(provider)) if provider.definitions() else None
     return Agent(tools=tools, system=build_system(persona, skills))
 
 
@@ -117,6 +120,10 @@ def parse_args(argv):
         help="no colours or boxes in the terminal output (NO_COLOR=1 does the same)",
     )
     parser.add_argument(
+        "--verbose", action="store_true",
+        help="also show technical details at startup (MCP log folder, protected files)",
+    )
+    parser.add_argument(
         "--theme", metavar="NAME_OR_FILE",
         help=f"colour theme: a bundled name ({', '.join(themes.available())}) or a .yaml file; "
         f"default ${themes.ENV_VAR}, then your theme file, then {themes.DEFAULT}",
@@ -133,6 +140,7 @@ def main(argv=None):
     args = parse_args(argv)
     if args.plain:
         ui.set_plain()
+    ui.set_verbose(args.verbose)
     load_dotenv()  # reads ANTHROPIC_API_KEY, MCP credentials and QA_HARNESS_THEME from the repo's .env
     ui.use_theme(themes.load(args.theme, warn=lambda message: ui.status("theme", message)))
     logging.basicConfig(level=logging.WARNING, format="[%(name)s] %(message)s")
@@ -161,14 +169,18 @@ def session(args, one_shot, prompt):
 
     toolbox = build_toolbox()  # None when no MCP server is configured
     if toolbox is None:
-        ui.status("mcp", "no integrations configured; set JIRA_* / DISCORD_TOKEN in .env")
+        ui.info(
+            "mcp", "no integrations configured; set JIRA_* / DISCORD_TOKEN in .env",
+            "Connected to", "nothing yet (add Jira or Discord keys to .env)",
+        )
     else:
-        ui.status("mcp", f"server logs: {toolbox.log_dir}")
+        ui.info("mcp", None, "Connected to", connected_systems(toolbox))
+        ui.info("mcp", f"server logs: {toolbox.log_dir}", "Server logs", toolbox.log_dir, technical=True)
 
     files = build_file_tools(args.protect)
     if files is not None:
-        ui.status("files", f"root: {files.root}")
-        ui.status("files", f"protected: {files.protected_summary()}")
+        ui.info("files", f"root: {files.root}", "Project folder", files.root)
+        ui.info("files", f"protected: {files.protected_summary()}", "Protected", files.protected_summary(), technical=True)
 
     def gate(provider):
         return GatedTools(
@@ -177,6 +189,7 @@ def session(args, one_shot, prompt):
             allow=args.allow,
             deny=args.deny,
             yolo=args.yolo,
+            before_call=ui.end_block,  # text after a tool call starts a new paragraph
         )
 
     def make_agent(persona):
@@ -184,6 +197,7 @@ def session(args, one_shot, prompt):
 
     try:
         agent = make_agent(persona)
+        ui.show_info()
         if one_shot:
             sys.exit(run_once(agent, prompt, as_json=args.json))
         converse(agent, make_agent)
@@ -192,8 +206,18 @@ def session(args, one_shot, prompt):
             toolbox.close()
 
 
+def connected_systems(toolbox):
+    """'Jira, Discord': the MCP servers that offer tools, by their friendly names."""
+    prefixes = dict.fromkeys(d["name"].partition("__")[0] for d in toolbox.definitions() if "__" in d["name"])
+    names = [describe(f"{p}__x", {}).system for p in prefixes]
+    return ", ".join(names) or "no tools available"
+
+
 def choose_persona():
-    """Ask which persona to run, by number or name. Returns None on Ctrl-D."""
+    """Ask which persona to run: arrow keys in a box when the terminal allows,
+    otherwise by number or name. Returns None on Ctrl-D / Esc."""
+    if ui.can_pick():
+        return ui.pick(list((key, label) for key, label in PERSONAS.items()))
     names = list(PERSONAS)
     ui.menu("Choose a persona:", PERSONAS.items())
     while True:
@@ -211,7 +235,7 @@ def choose_persona():
 def converse(agent, make_agent):
     while True:
         try:
-            prompt = input("\n> ").strip()
+            prompt = ui.ask_prompt().strip()
         except (EOFError, KeyboardInterrupt):
             return
         if prompt == "/exit":
@@ -220,28 +244,31 @@ def converse(agent, make_agent):
             persona = prompt.removeprefix("/use").strip()
             if persona in PERSONAS:
                 agent = make_agent(persona)  # fresh history and tools: personas never share one
+                ui.show_info()
             else:
                 ui.status("error", f"usage: /use {'|'.join(PERSONAS)}")
             continue
         if prompt:
             try:
-                stop = agent.run(prompt, on_text=lambda t: print(t, end="", flush=True))
+                with ui.reply() as reply:
+                    stop = agent.run(prompt, on_text=reply.write)
                 if stop != "end_turn":
-                    ui.blank()
                     ui.status(f"stopped: {stop}")
             except anthropic.APIError as exc:  # bad key, rate limit, network...
                 ui.blank()
                 ui.status("error", f"{type(exc).__name__}: {exc}")
-            print()
 
 
 def run_once(agent, prompt, as_json):
     """Run one prompt; return the exit code."""
     tools = agent.tools
     chunks = []
-    on_text = chunks.append if as_json else (lambda t: print(t, end="", flush=True))
     try:
-        stop = agent.run(prompt, on_text=on_text)
+        if as_json:
+            stop = agent.run(prompt, on_text=chunks.append)
+        else:
+            with ui.reply() as reply:
+                stop = agent.run(prompt, on_text=reply.write)
     except anthropic.APIError as exc:
         ui.status("error", f"{type(exc).__name__}: {exc}")
         return EXIT_ERROR
@@ -256,8 +283,6 @@ def run_once(agent, prompt, as_json):
                 ensure_ascii=False,
             )
         )
-    else:
-        print()
     if stop != "end_turn":
         ui.status(f"stopped: {stop}")
         return EXIT_INCOMPLETE

@@ -5,6 +5,20 @@ Every colour comes from a **theme**, which is a YAML file.
 The default theme, `deep-blue` (`harness/themes/deep-blue.yaml`), is always loaded. Your own theme only needs the keys it changes.
 For the design and what's coming next, see [specs/stos-11-cli-theme.md](specs/stos-11-cli-theme.md).
 
+## What you see
+
+| Moment | Styled (a terminal) | Plain (`--plain`, pipes, CI) |
+|---|---|---|
+| Start | Deep-blue window and a **welcome panel**: who you're working with, skills, what's connected, project folder | `[persona]`, `[skills]`, `[mcp]`, `[files]` lines |
+| Choosing a persona | A **box with a blinking `❯`**: ↑/↓ (or `j`/`k`), Enter, or `1`/`2`. Esc cancels | Numbered list and `Persona [1-2]:` |
+| Waiting for you | A hint line, then `You ❯` | `> ` |
+| Agent working | **Spinner**: "Thinking…", or what's running ("Updating STOS-9 in Jira…") | Nothing |
+| Answer | Formatted **Markdown** (headings, lists, bold, code) | The raw text, streamed |
+| Approval | A **box in plain English**: `y` yes, `n` no, `d` shows the raw call. Delete-style actions get a red box and need `yes` typed in full | `[approve] Update STOS-9 in Jira` plus the JSON. Delete-style actions need `yes` |
+
+`--verbose` adds technical rows to the welcome panel: the MCP log folder and the protected files.
+The arrow-key picker works in Windows Terminal, PowerShell, cmd, VS Code, and macOS/Linux terminals. Git Bash (mintty) gets the numbered list.
+
 ## Quick start: your own colours
 
 Create your personal theme file:
@@ -91,7 +105,14 @@ Values are [Rich style strings](https://rich.readthedocs.io/en/stable/style.html
 | `status.tag`, `status.message` | `[tag]` and the rest of a status line |
 | `status.<tag>` | One tag only, e.g. `status.error`, `status.stopped`, `status.mcp` |
 | `picker.title`, `picker.key`, `picker.option` | The persona menu |
-| `approval.border`, `approval.title` | The tool-approval box |
+| `banner.*`, `welcome.label`, `welcome.value` | The welcome panel |
+| `picker.border`, `picker.pointer`, `picker.selected`, `picker.hint` | The persona picker box (`picker.pointer` blinks by default) |
+| `prompt.label`, `prompt.hint` | `You ❯` and the hint line above it |
+| `spinner`, `spinner.text` | The spinner and its message |
+| `approval.border`, `.title`, `.action`, `.label`, `.value`, `.hint`, `.prompt` | The approval box |
+| `approval.danger.border`, `approval.danger.title` | The box for delete-style actions |
+| `note` | Short notes such as "Cancelled. Nothing was changed." |
+| `markdown.h1` … `markdown.hr` | The agent's formatted answers |
 | `argparse.args`, `.groups`, `.metavar`, `.prog`, `.help`, `.text`, `.default` | `--help` |
 
 Rich's own styles, such as `markdown.h1`, `markdown.code` and `repr.number`, can be set here too.
@@ -100,12 +121,38 @@ Rich's own styles, such as `markdown.h1`, `markdown.code` and `repr.number`, can
 
 | Key | Meaning |
 |---|---|
-| `code_theme` | Pygments theme for JSON and code. `ansi_dark` follows the terminal's colours; others include `monokai` and `github-dark` |
-| `spinner`, `symbols`, `text` | Spinner type, symbols such as `❯`, and wording for the upcoming picker, prompt and spinner (STOS-11 next steps) |
+| `code_theme` | Pygments theme for code blocks in answers and for approval details. `ansi_dark` follows the terminal's colours; others include `monokai` and `github-dark` |
+| `spinner` | Spinner animation. Preview them all with `python -m rich.spinner` |
+| `symbols.pointer`, `symbols.prompt` | The picker's `❯` and the `You ❯` prompt |
+| `text.*` | All wording: `banner_title`, `picker_title`, `picker_hint`, `prompt_hint`, `thinking`, `approval_*` |
+
+## Approval wording (`harness/approvals.yaml`)
+
+Approvals and spinner messages are built from the **real arguments** of each tool call, never from text the model writes. `harness/approvals.yaml` holds the wording. It's separate from the theme: the theme decides how things look, this file decides what they say.
+
+```yaml
+tools:
+  jira_update_issue: "Update {issue_key}"    # {placeholders} are argument names
+labels:
+  issue_key: Issue                           # argument -> label in the box
+hidden: [return_fields, expand]              # plumbing (still shown under `d`)
+dangerous_words: [delete, remove, archive, close]
+```
+
+- **Tools not listed** still read reasonably: `jira__jira_link_issues` becomes "Link issues … in Jira", with readable labels.
+- **Unpacking:** JSON passed as a string is unpacked, and `{"name": "Bug"}` becomes `Bug`.
+- **Spinner wording:** the spinner uses the same sentence in "-ing" form: "Updating STOS-9 in Jira…".
+- **Dangerous actions:** a tool whose name contains one of the `dangerous_words`, or that is listed under `dangerous_tools`, gets the red box and needs `yes` typed in full.
 
 ## For developers
 
-- **Code:** `harness/theme.py` loads, merges and checks themes. `harness/ui.py` owns the consoles and every styled output.
+- **Code:**
+  - `harness/theme.py` loads, merges and checks themes.
+  - `harness/describe.py` turns tool calls into plain English.
+  - `harness/ui.py` owns the consoles, the picker, the prompt, `Reply` (answers and spinner), `ShowProgress` and the approval box.
 - **New status lines:** print them with `ui.status("tag", "message")`, not `print(..., file=sys.stderr)`, so they follow the theme and `--plain`. Messages are never parsed as Rich markup, and long lines aren't wrapped.
 - **New theme keys:** add them to `deep-blue.yaml` with a comment. Unknown top-level keys are rejected, so a typo like `pallete:` is reported instead of being silently ignored.
-- **Tests:** `tests/test_theme.py` covers loading. `tests/test_ui.py` covers styled output: it uses `ui.make_console(force_terminal=True)` and checks `capsys.readouterr().err`.
+- **Tests:**
+  - `tests/test_theme.py` covers loading.
+  - `tests/test_describe.py` covers the wording.
+  - `tests/test_ui.py` covers styled output. It uses `ui.make_console(force_terminal=True)` and checks `capsys.readouterr().err`, and drives the picker with a fake `read`.

@@ -1,8 +1,7 @@
 # STOS-11: A configurable CLI theme
 
-Status: **design, not implemented**. PR #20 already has the base: Rich, rich-argparse, `harness/ui.py`, and `--plain` / `NO_COLOR`.
-This document explains how we'd build the next step and how to make it configurable. Please review it before we build anything.
-
+Status: **implemented** on branch `STOS-11` (PR #20), steps 1–4 of the build order. The how-to is [docs/cli-styling.md](../cli-styling.md).
+This document explains how we'd build the next step and how to make it configurable. 
 ## Goals
 
 The harness should feel like a product for the person using it, not a debug console.
@@ -321,13 +320,16 @@ No new dependencies: just Rich, rich-argparse and pyyaml, which we already have.
 
 ## 10. Build order
 
-Each step can be its own PR, so they can be reviewed one at a time:
+All four steps are done on this branch:
 
-1. **Theme loader + `deep-blue.yaml`.** Recolour what exists today, and add `--theme`.
-2. **Approvals:** `describe.py`, `approvals.yaml` and the Yes/No/Details box. This is the biggest improvement for users.
-3. **`Reply`:** Markdown answers and the spinner.
-4. **Picker, prompt hint and welcome panel.**
-5. ~~Terminal background colours~~: moved into step 1. Once `deep-blue` became the always-loaded default, its light-blue text needs the dark background to stay readable on light terminals.
+1. ✅ **Theme loader + `deep-blue.yaml`**, `--theme`, and the deep-blue window (moved up from step 5).
+2. ✅ **Approvals:** `harness/describe.py`, `harness/approvals.yaml`, the Yes/No/Details box, and `yes` typed in full for dangerous actions. Declines are confirmed ("Cancelled. Nothing was changed.").
+3. ✅ **`Reply`:** Markdown answers, a spinner while thinking and while tools run (`ui.ShowProgress`), paused during approvals.
+4. ✅ **Arrow-key picker** (Windows `msvcrt`, macOS/Linux `termios`), **prompt hint**, and **welcome panel**, with technical rows behind `--verbose`.
+
+**Differences from the design above**
+- Hints ("↑/↓ to move…", "y yes · n no · d details") are inside the boxes, not on their borders, because a narrow box cut them off.
+- A plain-mode approval also starts with the plain-English sentence: `[approve] Update STOS-9 in Jira`.
 
 ## Decisions
 

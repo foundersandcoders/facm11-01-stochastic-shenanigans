@@ -13,23 +13,28 @@ tool counts as a write.
 from fnmatch import fnmatchcase
 
 from harness import ui
+from harness.describe import describe
 
 
 class GatedTools:
-    def __init__(self, tools, ask=None, allow=(), deny=(), yolo=False):
+    def __init__(self, tools, ask=None, allow=(), deny=(), yolo=False, before_call=None):
         """`ask(name, arguments) -> bool` prompts the user; None means nobody
-        is there to ask (non-interactive), so unapproved writes are refused."""
+        is there to ask (non-interactive), so unapproved writes are refused.
+        `before_call()`, if given, runs before every call (run or refused)."""
         self._tools = tools
         self._ask = ask
         self._allow = list(allow)
         self._deny = list(deny)
         self._yolo = yolo
+        self._before_call = before_call
         self.history = []  # one dict per call the model asked for
 
     def definitions(self):
         return [d for d in self._tools.definitions() if not self._denied(d["name"])]
 
     def call(self, name, arguments):
+        if self._before_call:
+            self._before_call()
         text, is_error, ran = self._call(name, arguments)
         self.history.append(
             {"name": name, "arguments": arguments, "ran": ran, "is_error": is_error}
@@ -67,11 +72,14 @@ def _matches(name, patterns):
 
 
 def ask_in_terminal(name, arguments):
-    """Show the call on stderr and ask y/N. Anything but yes declines."""
-    ui.tool_call(name, arguments)
-    try:
-        answer = input("Run this tool? [y/N] ")
-    except (EOFError, KeyboardInterrupt):
-        ui.blank()
-        return False
-    return answer.strip().lower() in {"y", "yes"}
+    """Describe the call in plain English (from its real arguments) and ask.
+    Anything but yes declines; dangerous actions need `yes` typed in full."""
+    with ui.paused():
+        try:
+            approved = ui.approve(describe(name, arguments), name, arguments)
+        except (EOFError, KeyboardInterrupt):
+            ui.blank()
+            approved = False
+        if not approved:
+            ui.note("approval_declined", "Cancelled. Nothing was changed.")
+        return approved
