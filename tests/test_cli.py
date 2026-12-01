@@ -261,7 +261,7 @@ def systems(agent, monkeypatch):
 
 
 def prompt_for(persona):
-    return (cli.PROMPTS_DIR / f"{persona}.md").read_text(encoding="utf-8")
+    return (cli.PERSONAS_DIR / persona / "system_prompt.md").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("persona", list(cli.PERSONAS))

@@ -1,6 +1,6 @@
 """Command line: `qa_harness [qa|dev]`.
 
-The persona's harness/prompts/<name>.md becomes the system prompt. Interactive
+The persona's harness/personas/<name>/system_prompt.md is the system prompt. Interactive
 by default: without the argument it asks for a persona (1, 2 or its name);
 /exit or Ctrl-D quits; /use <persona> switches to a fresh conversation as the
 other one. With -p it runs one prompt and exits, for scripts and CI; that
@@ -27,12 +27,12 @@ from harness.mcp import build_toolbox
 
 EXIT_OK, EXIT_ERROR, EXIT_INCOMPLETE = 0, 1, 3
 PERSONAS = {"qa": "QA Refinement Agent", "dev": "Developer Agent"}
-PROMPTS_DIR = Path(__file__).parent / "prompts"
+PERSONAS_DIR = Path(__file__).parent / "personas"
 
 
 def new_agent(persona, tools):
     print(f"[persona] {PERSONAS[persona]} ({persona})", file=sys.stderr)
-    system = (PROMPTS_DIR / f"{persona}.md").read_text(encoding="utf-8")
+    system = (PERSONAS_DIR / persona / "system_prompt.md").read_text(encoding="utf-8")
     return Agent(tools=tools, system=system)
 
 
