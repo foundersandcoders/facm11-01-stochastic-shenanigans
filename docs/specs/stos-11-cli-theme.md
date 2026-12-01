@@ -87,11 +87,11 @@ The first match wins:
 
 1. `--theme <name or path>` on the command line.
 2. The `QA_HARNESS_THEME` environment variable, which can go in `.env`.
-3. `~/.config/qa_harness/theme.yaml`, if it exists. This is a personal theme that isn't committed.
-4. The default bundled theme, `deep-blue`.
+3. `~/.config/qa_harness/theme.yaml` (`%APPDATA%\qa_harness\theme.yaml` on Windows), if it exists. This is a personal theme that isn't committed.
 
-A user theme only needs the keys it changes.
-The loader deep-merges it over the default theme, so changing one colour is a one-line file:
+**The default theme, `deep-blue`, is always loaded first** (decided: open question 1).
+Whatever the steps above find is merged on top of it, so a user theme only needs the keys it changes.
+Changing one colour is a one-line file:
 
 ```yaml
 palette:
@@ -125,6 +125,7 @@ To colour the whole window, we ask the terminal to change its own colours with s
 - **Support:**
   - Works in iTerm2, Terminal.app, GNOME Terminal and other VTE terminals, kitty, WezTerm, Alacritty, Windows Terminal and VS Code's terminal.
   - tmux needs `set -g allow-passthrough on`, or ignores the codes.
+  - **Windows:** Windows Terminal (the default on Windows 11) and VS Code support the codes. The old console (`conhost`, used by some Windows 10 setups) ignores them; there you get the themed text colours on a black background. Rich turns on Windows colour support itself.
   - Terminals that don't understand the codes simply ignore them. The harness then still uses the themed text colours on the user's normal background, which is acceptable.
 - **On start:** we clear the screen, so the new background fills it, then show a small **banner** panel with the title and a one-line description.
 
@@ -143,9 +144,12 @@ A boxed `rich.panel.Panel` is redrawn with `rich.live.Live` each time a key is p
 ╰──────────── ↑/↓ to move · Enter to choose ─╯
 ```
 
-- **Reading keys:** we put the terminal into `tty.setcbreak` mode and read single keys with `os.read`. The keys are ↑/↓ (escape sequences `\x1b[A` and `\x1b[B`), `j`/`k`, the digits `1`–`9` to jump, Enter to choose, and Esc, Ctrl-C or Ctrl-D to cancel. The terminal mode is always restored in a `finally` block. This needs no new dependency.
+- **Reading keys** works on Windows, macOS and Linux (decided: open question 4), using only the standard library. A small `read_key()` function hides the differences and returns `"up"`, `"down"`, `"enter"`, `"cancel"` or a digit:
+  - **Windows:** `msvcrt.getwch()`. Arrow keys arrive as two characters, a prefix `"\xe0"` or `"\x00"` followed by `"H"` (up) or `"P"` (down). Ctrl-C arrives as `"\x03"` and is handled as cancel. The console needs no mode switch.
+  - **macOS and Linux:** `tty.setcbreak` plus `os.read`. Arrow keys are `\x1b[A` and `\x1b[B`. The terminal mode is always restored in a `finally` block.
+  - **Keys:** ↑/↓ or `j`/`k` move, `1`–`9` jump, Enter chooses, and Esc, Ctrl-C or Ctrl-D cancel.
 - **Blink:** this is the Rich style `blink` (SGR 5). A few terminals don't blink: GNOME and VS Code do, while some users switch it off. In those, the pointer is shown solid, which is fine.
-- **Fallback:** if stdin isn't a terminal, styling is off, or `termios` isn't available (Windows), we use today's numbered list and `input()`. The current tests keep working because they replace `input()`.
+- **Fallback:** if stdin isn't a terminal, or styling is off, we use today's numbered list and `input()`. The same fallback applies when Python runs in an emulated terminal on Windows (Git Bash/mintty), where neither `msvcrt` nor `termios` can read single keys. The current tests keep working because they replace `input()`.
 - **Alternative considered:** questionary would give this for free (`questionary.select`), but it adds prompt_toolkit and a second styling system next to Rich. Our own picker is about 60 lines and uses the same theme. **Recommendation: write our own.**
 
 ---
@@ -267,7 +271,7 @@ max_lines: 6          # cut long values (file content, comments) to this many li
 
 - **Same sentence everywhere:** the spinner (section 5) uses the same text, so the user sees "Update STOS-9 in Jira" in the approval box and then "⠋ Updating STOS-9 in Jira…" while it runs.
 - **Wording vs. colours:** this file is separate from the theme. A theme controls how things look; this file controls what they say. A team could share one wording file and still use personal themes.
-- **Destructive actions:** sentences starting with Delete, Remove or Close could use `approval.danger`, a red border with **No** as the default. That's optional and could be a small follow-up.
+- **Destructive actions** (decided: open question 3): tools whose name contains `delete`, `remove`, `archive` or `close`, or that are listed under `dangerous:` in `approvals.yaml`, get a red `approval.danger` box. The user must type **`yes`** in full; `y` or anything else declines. All other approvals keep `[y] Yes  [n] No  [d] Details`.
 
 ---
 
@@ -309,10 +313,11 @@ No new dependencies: just Rich, rich-argparse and pyyaml, which we already have.
 
 - **`describe.py`:** pure functions, so table-driven tests: the STOS-9 example above, nested JSON, hidden keys, long content, and unknown tools.
 - **Theme loader:** merging, palette expansion, and fallback after a bad colour or unknown key.
-- **Picker:** feed key sequences through a fake `os.read`, and check the choice and that the terminal mode is restored.
+- **Picker:** feed key sequences through a fake `read_key()`, and test the Windows (`msvcrt`) and macOS/Linux (`os.read`) key decoding separately with faked raw keys. Check the choice, and that the terminal mode is restored.
+- **Approvals:** a dangerous action declines `y` and accepts only `yes`.
 - **`Reply`:** with a `Console(force_terminal=True, record=True)`, check that the final Markdown is printed once and the spinner is cleared. When not a terminal, check the output is byte-for-byte today's.
 - **Terminal colours:** check that the OSC codes appear only in the interactive themed case, and the restore codes are written on exit and on exceptions.
-- **By hand:** iTerm2 or Terminal.app, GNOME Terminal, VS Code, and tmux.
+- **By hand:** **Windows Terminal and VS Code on Windows** (the team's main setup), iTerm2 or Terminal.app, GNOME Terminal, and tmux.
 
 ## 10. Build order
 
@@ -324,9 +329,9 @@ Each step can be its own PR, so they can be reviewed one at a time:
 4. **Picker, prompt hint and welcome panel.**
 5. **Terminal background colours.** This has the most terminal-specific behaviour, so it comes last and is easy to drop.
 
-## Open questions
+## Decisions
 
-1. Should the deep-blue background be the **default**, or only applied when you choose it with `--theme deep-blue`? Changing the user's terminal colours without asking may surprise people.
-2. Are we happy that approvals **never** use model-written text (approach C)?
-3. Should a delete-style action need typing **`yes`** rather than `y`?
-4. Do we need Windows support for the arrow-key picker, or is the numbered fallback enough?
+1. **Default theme:** `deep-blue` always loads; other themes are merged on top of it. `--plain` and `NO_COLOR` still switch styling off.
+2. **Model-written approval text (approach C):** still open. See section 6 for what it means.
+3. **Dangerous actions:** need `yes` typed in full.
+4. **Windows:** fully supported, including the arrow-key picker (`msvcrt`). Windows Terminal is the reference terminal.
