@@ -36,7 +36,7 @@ def agent(monkeypatch):
 @pytest.fixture(autouse=True)
 def no_file_tools(monkeypatch):
     """By default the CLI offers no file tools; the file-tools tests below turn them on."""
-    monkeypatch.setattr(cli, "build_file_tools", lambda: None)
+    monkeypatch.setattr(cli, "build_file_tools", lambda protect=(): None)
 
 
 @pytest.fixture(autouse=True)
@@ -520,7 +520,9 @@ def file_root(tmp_path, monkeypatch):
     root = tmp_path / "project"
     root.mkdir()
     (root / "app.py").write_text("print('hi')\n")
-    monkeypatch.setattr(cli, "build_file_tools", lambda: cli.FileTools(root))
+    monkeypatch.setattr(
+        cli, "build_file_tools", lambda protect=(): cli.FileTools(root, protect=protect)
+    )
     return root
 
 
@@ -553,3 +555,37 @@ def test_one_shot_reads_freely_but_refuses_unapproved_writes(file_root, agent):
     assert write_error and "--allow 'write_file'" in write
     assert (file_root / "app.py").read_text() == "print('hi')\n"
 
+
+
+def test_protect_flag_blocks_writes_even_when_approved(file_root, agent):
+    (file_root / "docs").mkdir()
+    (file_root / "docs" / "spec.md").write_text("# Spec\n")
+    results = []
+
+    def run(prompt, on_text):
+        results.append(agent.tools.call("read_file", {"path": "docs/spec.md"}))
+        results.append(agent.tools.call("write_file", {"path": "docs/spec.md", "content": "x"}))
+        results.append(agent.tools.call("write_file", {"path": "app.py", "content": "x"}))
+        return "end_turn"
+
+    agent.run = run
+
+    with pytest.raises(SystemExit):
+        cli.main(["qa", "-p", "go", "--yolo", "--protect", "docs/**"])
+
+    (read_text, read_error), (blocked, blocked_error), (_, app_error) = results
+    assert not read_error and "# Spec" in read_text
+    assert blocked_error and "matches --protect 'docs/**'" in blocked
+    assert not app_error  # --yolo approves writes that are not protected
+    assert (file_root / "docs" / "spec.md").read_text() == "# Spec\n"
+    assert (file_root / "app.py").read_text() == "x"
+
+
+def test_start_up_lists_the_protected_paths(file_root, agent, monkeypatch, capsys):
+    feed(monkeypatch, "/exit")
+
+    cli.main(["qa", "--protect", "docs/**"])
+
+    banner = capsys.readouterr().err
+    assert "[files] protected: .env* (no read)" in banner
+    assert ".* (dotted)" in banner and "pyproject.toml, uv.lock, docs/**" in banner

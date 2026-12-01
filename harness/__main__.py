@@ -52,9 +52,10 @@ def build_system(persona, skills):
     return blocks
 
 
-def build_file_tools():
-    """File tools rooted at the directory qa_harness was started in."""
-    return FileTools(Path.cwd())
+def build_file_tools(protect=()):
+    """File tools rooted at the directory qa_harness was started in. `protect`
+    adds write-protected globs on top of the built-in ones (see harness/files.py)."""
+    return FileTools(Path.cwd(), protect=protect)
 
 
 def new_agent(persona, toolbox=None, gate=GatedTools, files=None):
@@ -100,6 +101,11 @@ def parse_args(argv):
     parser.add_argument(
         "--yolo", action="store_true", help="run every tool without asking (except --deny)",
     )
+    parser.add_argument(
+        "--protect", action="append", default=[], metavar="GLOB",
+        help="never let the agent write or edit matching files, e.g. 'docs/**' (repeatable); "
+        ".env files, the harness itself, .git, pyproject.toml and uv.lock are always protected",
+    )
     args = parser.parse_args(argv)
     if args.json and args.prompt is None:
         parser.error("--json needs -p/--prompt")
@@ -132,9 +138,10 @@ def main(argv=None):
     else:
         print(f"[mcp] server logs: {toolbox.log_dir}", file=sys.stderr)
 
-    files = build_file_tools()
+    files = build_file_tools(args.protect)
     if files is not None:
         print(f"[files] root: {files.root}", file=sys.stderr)
+        print(f"[files] protected: {files.protected_summary()}", file=sys.stderr)
 
     def gate(provider):
         return GatedTools(
