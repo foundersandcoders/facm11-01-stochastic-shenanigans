@@ -260,18 +260,21 @@ def systems(agent, monkeypatch):
     return seen
 
 
-def prompt_for(persona):
-    return (cli.PERSONAS_DIR / persona / "system_prompt.md").read_text(encoding="utf-8")
+prompt_for = cli.system_prompt
 
 
 @pytest.mark.parametrize("persona", list(cli.PERSONAS))
-def test_persona_prompt_becomes_the_system_prompt(persona, systems, monkeypatch):
+def test_persona_prompt_then_shared_rules_become_the_system_prompt(persona, systems, monkeypatch):
     feed(monkeypatch, "/exit")
 
     cli.main([persona])
 
+    own = (cli.PERSONAS_DIR / persona / "system_prompt.md").read_text(encoding="utf-8")
+    shared = (cli.PERSONAS_DIR / "shared.md").read_text(encoding="utf-8")
     assert systems == [prompt_for(persona)]
     assert systems[0].startswith(f"# You are the {cli.PERSONAS[persona]}")
+    assert systems[0] == f"{own.rstrip()}\n\n{shared}"
+    assert "## Missing tools" in systems[0]
 
 
 def test_use_switches_to_a_fresh_agent(systems, monkeypatch, capsys):

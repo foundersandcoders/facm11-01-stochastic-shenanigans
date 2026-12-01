@@ -1,7 +1,8 @@
 """Command line: `qa_harness [qa|dev]`.
 
-The persona's harness/personas/<name>/system_prompt.md is the system prompt. Interactive
-by default: without the argument it asks for a persona (1, 2 or its name);
+The system prompt is harness/personas/<name>/system_prompt.md followed by
+harness/personas/shared.md (rules for every persona). Interactive by default:
+without the argument it asks for a persona (1, 2 or its name);
 /exit or Ctrl-D quits; /use <persona> switches to a fresh conversation as the
 other one. With -p it runs one prompt and exits, for scripts and CI; that
 needs the persona argument.
@@ -30,10 +31,16 @@ PERSONAS = {"qa": "QA Refinement Agent", "dev": "Developer Agent"}
 PERSONAS_DIR = Path(__file__).parent / "personas"
 
 
+def system_prompt(persona):
+    """The persona's own prompt, then the rules every persona shares."""
+    own = (PERSONAS_DIR / persona / "system_prompt.md").read_text(encoding="utf-8")
+    shared = (PERSONAS_DIR / "shared.md").read_text(encoding="utf-8")
+    return f"{own.rstrip()}\n\n{shared}"
+
+
 def new_agent(persona, tools):
     print(f"[persona] {PERSONAS[persona]} ({persona})", file=sys.stderr)
-    system = (PERSONAS_DIR / persona / "system_prompt.md").read_text(encoding="utf-8")
-    return Agent(tools=tools, system=system)
+    return Agent(tools=tools, system=system_prompt(persona))
 
 
 def parse_args(argv):
