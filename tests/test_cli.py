@@ -34,6 +34,12 @@ def agent(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def no_file_tools(monkeypatch):
+    """By default the CLI offers no file tools; the file-tools tests below turn them on."""
+    monkeypatch.setattr(cli, "build_file_tools", lambda: None)
+
+
+@pytest.fixture(autouse=True)
 def no_skills(tmp_path, monkeypatch):
     """By default the CLI sees no skills; the skills tests below add their own."""
     monkeypatch.setattr(cli, "SKILLS_DIR", tmp_path / "no-skills")
@@ -502,3 +508,48 @@ def test_the_repos_jira_create_ticket_skill(agent, monkeypatch):
         text, is_error = tools.call("load_skill", {"name": "jira-create-ticket"})
         assert not is_error and "load_template" in text
         assert tools.call("load_template", {"name": "tickets/story"})[0].startswith("# [Story]")
+
+
+# --- file tools (STOS-10) ----------------------------------------------------
+
+FILE_TOOLS = ["read_file", "list_files", "search_files", "write_file", "edit_file"]
+
+
+@pytest.fixture
+def file_root(tmp_path, monkeypatch):
+    root = tmp_path / "project"
+    root.mkdir()
+    (root / "app.py").write_text("print('hi')\n")
+    monkeypatch.setattr(cli, "build_file_tools", lambda: cli.FileTools(root))
+    return root
+
+
+def test_file_tools_sit_between_skill_and_mcp_tools(skills_dir, file_root, toolbox, monkeypatch, capsys):
+    feed(monkeypatch, "/exit")
+
+    cli.main(["qa"])
+
+    assert tool_names(toolbox.seen["tools"]) == (
+        ["load_skill", "load_template"] + FILE_TOOLS + ["jira__get", "jira__create"]
+    )
+    assert f"[files] root: {file_root.resolve()}" in capsys.readouterr().err
+
+
+def test_one_shot_reads_freely_but_refuses_unapproved_writes(file_root, agent):
+    results = []
+
+    def run(prompt, on_text):
+        results.append(agent.tools.call("read_file", {"path": "app.py"}))
+        results.append(agent.tools.call("write_file", {"path": "app.py", "content": "x"}))
+        return "end_turn"
+
+    agent.run = run
+
+    with pytest.raises(SystemExit):
+        cli.main(["qa", "-p", "go"])
+
+    (read, read_error), (write, write_error) = results
+    assert (read, read_error) == ("1\tprint('hi')", False)
+    assert write_error and "--allow 'write_file'" in write
+    assert (file_root / "app.py").read_text() == "print('hi')\n"
+

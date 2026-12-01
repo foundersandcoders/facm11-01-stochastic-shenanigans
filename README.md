@@ -3,7 +3,7 @@ FACM11 Stochastic Shenanigans, project 1
 
 ## Agent harness
 
-A minimal agent loop on the Claude API (`claude-opus-5-5`). Prompt in, streamed output out, conversation history kept between turns. Tools come from optional [MCP integrations](#mcp-integrations).
+A minimal agent loop on the Claude API (`claude-opus-5-5`). Prompt in, streamed output out, conversation history kept between turns. Tools are the built-in [file tools](#file-tools), plus optional [MCP integrations](#mcp-integrations).
 
 ```bash
 uv tool install --editable .       # installs the `qa_harness` command globally
@@ -17,7 +17,7 @@ The first argument picks the agent from the [spec](docs/specs/agent-harness-qa-r
 
 ### Approving tool calls
 
-Read-only tools (searching, getting issues) run straight away. A tool that can change data (create, comment, transition, delete...) shows its arguments and asks `Run this tool? [y/N]` first. A tool counts as read-only if its server marks it with `readOnlyHint` (mcp-atlassian does). Unmarked tools are classified by name, and anything unclear is treated as a write.
+Read-only tools (reading files, searching, getting issues) run straight away. A tool that can change data (create, comment, transition, delete...) shows its arguments and asks `Run this tool? [y/N]` first. A tool counts as read-only if its server marks it with `readOnlyHint` (mcp-atlassian does). Unmarked tools are classified by name, and anything unclear is treated as a write.
 
 ```bash
 qa_harness qa --allow 'jira__jira_add_comment'   # run this tool without asking (fnmatch glob, repeatable)
@@ -46,6 +46,10 @@ Run the unit tests (no API key or network needed):
 ```bash
 uv run pytest
 ```
+
+## File tools
+
+`harness/files.py` gives every persona `read_file`, `list_files`, `search_files`, `write_file` and `edit_file` over the folder `qa_harness` was started in. Writes need approval; paths outside that folder are refused. To keep an agent read-only: `--deny write_file --deny edit_file`.
 
 ## MCP integrations
 
