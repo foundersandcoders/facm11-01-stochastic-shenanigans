@@ -614,10 +614,8 @@ def test_sessions_are_traced_by_default(agent, trace_dir, capsys):
     with pytest.raises(SystemExit):
         cli.main(["dev", "-p", "hi"])
 
-    events = trace_events(trace_dir)
-    assert events[0]["event"] == "session_start" and events[0]["persona"] == "dev"
-    assert events[1]["event"] == "agent_start"
-    assert events[-1]["event"] == "session_end" and events[-1]["exit_code"] == 0
+    [event] = trace_events(trace_dir)  # the fake agent writes nothing itself
+    assert event["event"] == "agent_start" and event["persona"] == "dev"
     assert agent.tracer is not None
     assert f"[trace] {trace_dir}" in capsys.readouterr().err
 
@@ -641,48 +639,26 @@ def test_a_crash_is_traced_with_its_traceback(agent, trace_dir, monkeypatch, cap
     assert "[trace] crashed; see" in capsys.readouterr().err
 
 
-def old_trace(trace_dir, days):
+def old_trace(trace_dir, name, days):
     import os
     import time
 
     trace_dir.mkdir(parents=True, exist_ok=True)
-    path = trace_dir / "old.jsonl"
+    path = trace_dir / f"{name}.jsonl"
     path.write_text("{}\n")
     then = time.time() - days * 86400
     os.utime(path, (then, then))
     return path
 
 
-def test_startup_removes_old_traces_and_says_so(agent, trace_dir, capsys):
-    old = old_trace(trace_dir, 31)
-
-    with pytest.raises(SystemExit):
-        cli.main(["dev", "-p", "hi"])
-
-    assert not old.exists()
-    assert "[trace] removed 1 trace(s) older than 30 days" in capsys.readouterr().err
-    assert len(list(trace_dir.glob("*.jsonl"))) == 1  # just this session's
-
-
-def test_old_traces_are_removed_even_with_no_trace(agent, trace_dir):
-    old = old_trace(trace_dir, 31)
+def test_startup_removes_old_traces_even_with_no_trace(agent, trace_dir, monkeypatch):
+    monkeypatch.setenv("QA_HARNESS_TRACE_RETENTION_DAYS", "7")
+    old, recent = old_trace(trace_dir, "old", 8), old_trace(trace_dir, "recent", 6)
 
     with pytest.raises(SystemExit):
         cli.main(["dev", "-p", "hi", "--no-trace"])
 
-    assert not old.exists()
-
-
-def test_a_bad_retention_value_warns_and_uses_the_default(agent, trace_dir, monkeypatch, capsys):
-    monkeypatch.setenv("QA_HARNESS_TRACE_RETENTION_DAYS", "0")
-    kept = old_trace(trace_dir, 10)
-
-    with pytest.raises(SystemExit) as exc:
-        cli.main(["dev", "-p", "hi"])
-
-    assert exc.value.code == 0
-    assert kept.exists()
-    assert "ignoring QA_HARNESS_TRACE_RETENTION_DAYS" in capsys.readouterr().err
+    assert not old.exists() and recent.exists()
 
 
 def test_an_unwritable_trace_dir_does_not_stop_the_harness(agent, tmp_path, monkeypatch, capsys):

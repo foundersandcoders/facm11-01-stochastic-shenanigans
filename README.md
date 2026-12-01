@@ -43,20 +43,13 @@ MCP servers' stderr (startup banners, tracebacks) goes to `~/.local/state/qa_har
 
 ### Tracing
 
-Every session writes a trace, so when an agent crashes or does something odd you can see what happened. The file is `~/.local/state/qa_harness/traces/<time>-<pid>-<persona>.jsonl` (set `QA_HARNESS_TRACE_DIR` to change the location), and the CLI prints its path on startup as `[trace] ...`. If the harness crashes it prints the path again, and the last `error` event in the file holds the full traceback.
-
-It is JSON Lines, one event per line: `session_start`, `agent_start` (persona, skills, tool names), `turn_start` (your prompt), `model_response` (stop reason, token usage, duration, content), `tool_call` (name, arguments, result, error flag, duration), `turn_end`, `error` (where, type, message, traceback) and `session_end`. Each event is written straight away, so the file is complete up to the moment of a crash.
+Every session writes a JSON Lines trace (prompts, model responses, tool calls, errors with tracebacks) to `~/.local/state/qa_harness/traces/`, or `QA_HARNESS_TRACE_DIR`. The CLI prints the file's path on startup, and again if it crashes. `--no-trace` turns it off. Event types are listed in `harness/trace.py`.
 
 ```bash
-tail -f ~/.local/state/qa_harness/traces/<file>.jsonl | jq .        # watch a session live
-jq 'select(.event == "error") | .traceback' -r <file>.jsonl          # why did it crash?
-jq -c 'select(.event == "tool_call") | {name, is_error, duration_ms}' <file>.jsonl
-qa_harness dev --no-trace                                            # don't write a trace
+jq -r 'select(.event == "error") | .traceback' <file>.jsonl   # why did it crash?
 ```
 
-Old traces are deleted at startup, like Claude Code's `cleanupPeriodDays`: any trace not modified for more than `QA_HARNESS_TRACE_RETENTION_DAYS` days (default 30, minimum 1) is removed, and the CLI prints how many. This happens even with `--no-trace`.
-
-Traces hold whole prompts, tool results and Jira content, so treat them like the conversation itself: they stay on your machine and are never committed.
+Like Claude Code's `cleanupPeriodDays`, traces older than `QA_HARNESS_TRACE_RETENTION_DAYS` (default 30) are deleted at startup. Traces hold prompts, tool results and Jira content; they stay on your machine.
 
 Run the unit tests (no API key or network needed):
 

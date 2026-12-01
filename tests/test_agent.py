@@ -229,18 +229,13 @@ def test_traces_the_turn_model_responses_and_tool_calls(client):
 
     Agent(tools=FakeTools(), tracer=tracer).run("go", on_text=lambda t: None)
 
-    assert tracer.kinds() == [
-        "turn_start", "model_response", "tool_call", "model_response", "turn_end"
-    ]
-    assert tracer.events[0][1] == {"prompt": "go"}
-    call = tracer.events[2][1]
-    assert call["name"] == "t" and call["arguments"] == {"a": 1}
-    assert call["result"] == "tool says hi" and call["is_error"] is False
-    assert call["step"] == 1 and tracer.events[3][1]["step"] == 2
-    assert tracer.events[-1][1] == {"stop_reason": "end_turn"}
+    assert tracer.kinds() == ["turn_start", "model_response", "tool_call", "model_response"]
+    assert tracer.events[2][1] == {
+        "name": "t", "arguments": {"a": 1}, "result": "tool says hi", "is_error": False
+    }
 
 
-def test_traces_a_crash_with_where_it_happened(client):
+def test_a_tool_crash_is_traced_once(client):
     class ExplodingTools(FakeTools):
         def call(self, name, arguments):
             raise ValueError("bad tool")
@@ -253,9 +248,5 @@ def test_traces_a_crash_with_where_it_happened(client):
     with pytest.raises(ValueError):
         Agent(tools=ExplodingTools(), tracer=tracer).run("go", on_text=lambda t: None)
 
-    errors = [fields for kind, fields in tracer.events if kind == "error"]
-    assert errors == [
-        {"where": "tool t", "type": "ValueError"},
-        {"where": "agent.run", "type": "ValueError"},
-    ]
-    assert "turn_end" not in tracer.kinds()
+    assert tracer.events[-1] == ("error", {"where": "agent.run", "type": "ValueError"})
+    assert tracer.kinds().count("error") == 1

@@ -17,6 +17,7 @@ import json
 import logging
 import os
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import anthropic
@@ -30,9 +31,7 @@ from harness.mcp import build_toolbox
 from harness.skills import SKILLS_DIR, SkillTools, render_index
 from harness.skills import load as load_skills
 from harness.tools import CombinedTools
-from harness.trace import DEFAULT_RETENTION_DAYS, NullTracer, Tracer
-from harness.trace import cleanup as clean_traces
-from harness.trace import retention_days as trace_retention_days
+from harness.trace import NullTracer, Tracer, cleanup, default_trace_dir
 
 EXIT_OK, EXIT_ERROR, EXIT_INCOMPLETE = 0, 1, 3
 PERSONAS = {"qa": "QA Refinement Agent", "dev": "Developer Agent"}
@@ -61,12 +60,11 @@ def build_file_tools(protect=()):
     return FileTools(Path.cwd(), protect=protect)
 
 
-def new_agent(persona, toolbox=None, gate=GatedTools, files=None, tracer=None):
+def new_agent(persona, toolbox=None, gate=GatedTools, files=None, tracer=NullTracer()):
     """A fresh agent for the persona. Skills are re-read from disk every time, so a
     /use switch (or a restart) picks up the persona's current skills. The agent's
     tools are load_skill / load_template (if the persona has skills), then the
     file tools, then the MCP tools, all behind the approval gate."""
-    tracer = tracer or NullTracer()
     print(f"[persona] {PERSONAS[persona]} ({persona})", file=sys.stderr)
     skills = load_skills(persona, SKILLS_DIR)
     print(f"[skills] available: {[s.name for s in skills] or 'none'}", file=sys.stderr)
@@ -75,6 +73,7 @@ def new_agent(persona, toolbox=None, gate=GatedTools, files=None, tracer=None):
     tracer.event(
         "agent_start",
         persona=persona,
+        model=MODEL,
         skills=[s.name for s in skills],
         tools=[d["name"] for d in tools.definitions()] if tools else [],
     )
@@ -150,50 +149,31 @@ def main(argv=None):
     tracer = start_tracer(args, persona)
     try:
         session(args, persona, one_shot, prompt, tracer)
-    except SystemExit as exc:
-        tracer.event("session_end", exit_code=exc.code)
-        raise
-    except BaseException as exc:  # the crash this trace exists for
+    except Exception as exc:  # the crash this trace exists for
         tracer.error("main", exc)
         if tracer.path:
             print(f"[trace] crashed; see {tracer.path}", file=sys.stderr)
         raise
-    else:
-        tracer.event("session_end", exit_code=EXIT_OK)
     finally:
         tracer.close()
 
 
 def start_tracer(args, persona):
-    """A Tracer for this session, or a NullTracer with --no-trace or if the
-    trace file can't be opened (tracing must never stop the harness)."""
-    clean_old_traces()
+    """Delete old traces (like Claude Code's cleanupPeriodDays), then return a
+    Tracer for this session, or a NullTracer with --no-trace or if the trace
+    file can't be opened."""
+    directory = default_trace_dir()
+    cleanup(directory, int(os.environ.get("QA_HARNESS_TRACE_RETENTION_DAYS", 30)))
     if not args.trace:
         return NullTracer()
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     try:
-        tracer = Tracer.for_session(persona)
+        tracer = Tracer(directory / f"{stamp}-{os.getpid()}-{persona}.jsonl")
     except OSError as exc:
         print(f"[trace] disabled, can't open trace file: {exc}", file=sys.stderr)
         return NullTracer()
     print(f"[trace] {tracer.path}", file=sys.stderr)
-    tracer.event("session_start", persona=persona, model=MODEL, argv=sys.argv[1:])
     return tracer
-
-
-def clean_old_traces():
-    """Delete traces older than the retention period, like Claude Code's
-    cleanupPeriodDays, but say so rather than deleting silently."""
-    try:
-        days = trace_retention_days()
-    except ValueError as exc:
-        days = DEFAULT_RETENTION_DAYS
-        print(
-            f"[trace] ignoring QA_HARNESS_TRACE_RETENTION_DAYS ({exc}); using {days} days",
-            file=sys.stderr,
-        )
-    removed = clean_traces(days=days)
-    if removed:
-        print(f"[trace] removed {removed} trace(s) older than {days} days", file=sys.stderr)
 
 
 def session(args, persona, one_shot, prompt, tracer):

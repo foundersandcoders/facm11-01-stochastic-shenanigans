@@ -1,24 +1,17 @@
 """Tracing: a JSON Lines record of what the harness did, for debugging crashes.
 
-Each qa_harness session writes one file, <timestamp>-<persona>.jsonl, with one
-JSON object per line. Every object has "ts" (UTC, ISO 8601), "elapsed_ms" since
-the session started, and "event", which is one of:
+Each qa_harness session writes one file, <timestamp>-<pid>-<persona>.jsonl, with
+one JSON object per line: "ts" (UTC), "event", then the event's fields:
 
-    session_start  persona, model, argv
+    agent_start    persona, model, skills, tools (again after /use)
     turn_start     prompt
-    model_response step, stop_reason, usage (tokens), duration_ms, content
-    tool_call      step, name, arguments, result, is_error, duration_ms
-    turn_end       stop_reason
+    model_response stop_reason, usage, content
+    tool_call      name, arguments, result, is_error
     error          where, type, message, traceback
-    session_end
 
-The files go in $QA_HARNESS_TRACE_DIR, else the XDG state dir
-(~/.local/state/qa_harness/traces). Tracing is on by default, so a trace already
-exists when something crashes; `--no-trace` turns it off. Read one with e.g.
-`jq . <file>`, or `tail -f` it while the agent runs.
-
-Like Claude Code's cleanupPeriodDays, traces not modified for longer than
-$QA_HARNESS_TRACE_RETENTION_DAYS (default 30, minimum 1) are deleted at startup.
+Files go in $QA_HARNESS_TRACE_DIR, else ~/.local/state/qa_harness/traces. Like
+Claude Code's cleanupPeriodDays, traces older than $QA_HARNESS_TRACE_RETENTION_DAYS
+(default 30) are deleted at startup.
 """
 
 import json
@@ -36,37 +29,15 @@ def default_trace_dir():
     return Path(state) / "qa_harness" / "traces"
 
 
-DEFAULT_RETENTION_DAYS = 30
-
-
-def retention_days():
-    """$QA_HARNESS_TRACE_RETENTION_DAYS as a whole number of days >= 1.
-    Raises ValueError if it is set to anything else."""
-    raw = os.environ.get("QA_HARNESS_TRACE_RETENTION_DAYS", "").strip()
-    if not raw:
-        return DEFAULT_RETENTION_DAYS
-    days = int(raw)  # ValueError if not a number
-    if days < 1:
-        raise ValueError(f"must be at least 1, got {days}")
-    return days
-
-
-def cleanup(directory=None, days=None, now=None):
-    """Delete *.jsonl traces in `directory` not modified for more than `days`
-    days. Returns how many were deleted. Files that vanish or can't be
-    deleted (another session, permissions) are skipped."""
-    directory = Path(directory) if directory else default_trace_dir()
-    days = retention_days() if days is None else days
-    cutoff = (time.time() if now is None else now) - days * 86400
-    removed = 0
-    for path in directory.glob("*.jsonl"):
+def cleanup(directory, days):
+    """Delete *.jsonl traces in `directory` not modified for more than `days` days."""
+    cutoff = time.time() - days * 86400
+    for path in Path(directory).glob("*.jsonl"):
         try:
             if path.stat().st_mtime < cutoff:
                 path.unlink()
-                removed += 1
-        except OSError:
+        except OSError:  # gone already, or not ours to delete
             continue
-    return removed
 
 
 class Tracer:
@@ -76,18 +47,10 @@ class Tracer:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._file = open(self.path, "a", encoding="utf-8")
-        self._start = time.monotonic()
-
-    @classmethod
-    def for_session(cls, persona, directory=None):
-        stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
-        directory = Path(directory) if directory else default_trace_dir()
-        return cls(directory / f"{stamp}-{os.getpid()}-{persona}.jsonl")
 
     def event(self, kind, **fields):
         record = {
             "ts": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
-            "elapsed_ms": round((time.monotonic() - self._start) * 1000),
             "event": kind,
             **fields,
         }
@@ -104,8 +67,7 @@ class Tracer:
         )
 
     def close(self):
-        if not self._file.closed:
-            self._file.close()
+        self._file.close()
 
 
 class NullTracer:

@@ -6,8 +6,6 @@ about where they live (MCP, local functions, ...):
     call(name, arguments) -> (text, is_error)
 """
 
-import time
-
 import anthropic
 
 from harness.trace import NullTracer
@@ -31,13 +29,11 @@ class Agent:
         checkpoint = len(self.messages)
         self.tracer.event("turn_start", prompt=prompt)
         try:
-            stop = self._run(prompt, on_text)
+            return self._run(prompt, on_text)
         except BaseException as exc:
             self.tracer.error("agent.run", exc)
             del self.messages[checkpoint:]
             raise
-        self.tracer.event("turn_end", stop_reason=stop)
-        return stop
 
     def _run(self, prompt, on_text):
         self.messages.append({"role": "user", "content": prompt})
@@ -46,8 +42,7 @@ class Agent:
         if self.system:
             extra["system"] = self.system
 
-        for step in range(1, MAX_STEPS + 1):
-            started = time.monotonic()
+        for _ in range(MAX_STEPS):
             with self.client.messages.stream(
                 model=MODEL,
                 max_tokens=64000,
@@ -62,10 +57,8 @@ class Agent:
                 response = stream.get_final_message()
             self.tracer.event(
                 "model_response",
-                step=step,
                 stop_reason=response.stop_reason,
                 usage=getattr(response, "usage", None),
-                duration_ms=_ms_since(started),
                 content=response.content,
             )
 
@@ -74,28 +67,21 @@ class Agent:
 
             if response.stop_reason != "tool_use":
                 return response.stop_reason
-            self.messages.append({"role": "user", "content": self._run_tools(response, step)})
+            self.messages.append({"role": "user", "content": self._run_tools(response)})
         return "max_steps"
 
-    def _run_tools(self, response, step):
+    def _run_tools(self, response):
         results = []
         for block in response.content:
             if block.type != "tool_use":
                 continue
-            started = time.monotonic()
-            try:
-                text, is_error = self.tools.call(block.name, block.input)
-            except BaseException as exc:
-                self.tracer.error(f"tool {block.name}", exc)
-                raise
+            text, is_error = self.tools.call(block.name, block.input)
             self.tracer.event(
                 "tool_call",
-                step=step,
                 name=block.name,
                 arguments=block.input,
                 result=text,
                 is_error=is_error,
-                duration_ms=_ms_since(started),
             )
             results.append(
                 {
@@ -106,7 +92,3 @@ class Agent:
                 }
             )
         return results
-
-
-def _ms_since(started):
-    return round((time.monotonic() - started) * 1000)
