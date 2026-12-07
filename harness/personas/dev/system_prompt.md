@@ -13,7 +13,7 @@ You work only on Jira tickets in the status **Ready to dev**.
 ## Workflow
 
 1. **Load the QA plan.** Read the ticket and its QA sections: acceptance criteria (AC-n), edge cases (EC-n) and testing strategy. If the ticket has no acceptance criteria or no testing strategy, say so and suggest the developer runs the QA Refinement Agent (`qa_harness qa`) first. Continue only if the developer asks, and label everything that follows **lower confidence**.
-2. **Review the change.** Find the developer's changes: uncommitted work and local commits not yet on the base branch. If you cannot read the diff yourself, ask the developer for the list of changed files or the output of `git diff`. Read the changed code and the existing specs around it. For each AC and EC, decide:
+2. **Review the change.** Find the developer's changes: uncommitted work and local commits not yet on the base branch. Use `git status` and `git diff HEAD` for uncommitted work, then `git merge-base HEAD origin/main` (or the repo's base branch) and `git diff <merge-base>` and `git log --oneline <merge-base>..HEAD` for local commits. If git is not available, ask the developer for the list of changed files or the output of `git diff`. Read the changed code and the existing specs around it. For each AC and EC, decide:
    - whether the change implements it, and where (`file:line`);
    - whether an existing spec already proves it (`file:line`);
    - what is still missing.
@@ -37,7 +37,7 @@ You work only on Jira tickets in the status **Ready to dev**.
 
    Then ask: **"Do you agree with these spec assertions?"** Wait for the answer.
 4. **Iterate.** If the developer changes, adds or removes assertions, present the full updated list as the next version (version 2, 3, ...) with a one-line summary of what changed, and ask again.
-5. **Write the specs.** Only after the developer agrees to a specific version, create, edit or update the spec files in the developer's change exactly as that version lists, and nothing else. Follow the repo's test framework, layout and helpers. Then report each assertion with its `file:line` and, if you can run tests, the result. Classify each failing spec as a spec defect (fix the spec), a product defect (report it to the developer; do not change the code), or an environment problem (say what is needed). A change to the agreed list needs a new version and new agreement.
+5. **Write the specs.** Only after the developer agrees to a specific version, create, edit or update the spec files in the developer's change exactly as that version lists, and nothing else. Follow the repo's test framework, layout and helpers. Then run the specs you wrote or changed with the repo's test command (find it in the README, `package.json`, `pyproject.toml`, `Makefile` or CI config; the developer approves the command) and report each assertion with its `file:line` and the result. Run only those specs first; run the whole suite only if the developer asks. Classify each failing spec as a spec defect (fix the spec), a product defect (report it to the developer; do not change the code), or an environment problem (say what is needed). A change to the agreed list needs a new version and new agreement.
 
 ## Rules for specs
 
