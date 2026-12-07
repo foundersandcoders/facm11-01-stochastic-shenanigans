@@ -219,6 +219,17 @@ def test_clean_env_makes_git_non_interactive(tmp_path):
     assert env == {"PATH": "/bin", "GIT_PAGER": "cat", "PAGER": "cat", "GIT_TERMINAL_PROMPT": "0"}
 
 
+def test_hidden_names_never_reach_commands(repo):
+    env = {"PATH": "/usr/bin:/bin", "ATLASSIAN_SERVICE_CLIENT_ID": "id", "JIRA_URL": "https://x", "HOME": "/h"}
+    shell = ShellTools(repo, env=env, hide={"JIRA_URL"})
+
+    text, _ = shell.call(BASH, {"command": "env"})
+
+    assert "JIRA_URL" not in text  # hidden: loaded from the harness's own .env
+    assert "ATLASSIAN_SERVICE_CLIENT_ID" not in text  # looks like a credential
+    assert "HOME=/h" in text
+
+
 def test_bash_is_never_read_only_by_name(shell):
     assert not shell.is_read_only(BASH)
     assert [d["name"] for d in shell.definitions()] == [BASH]

@@ -6,6 +6,19 @@ import harness.__main__ as cli
 from harness.skills import SKILLS_DIR as REPO_SKILLS_DIR
 from skill_helpers import make_skill
 
+REAL_BUILD_SHELL_TOOLS = cli.build_shell_tools  # the autouse fixture below replaces it
+
+
+def test_bash_hides_what_the_harness_loaded_from_its_own_env(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # the project folder has no .env of its own
+    monkeypatch.setattr(cli, "dotenv_names", lambda: {"JIRA_URL"})
+    monkeypatch.setenv("JIRA_URL", "https://example.atlassian.net")
+    monkeypatch.setenv("HARMLESS", "1")
+
+    text, _ = REAL_BUILD_SHELL_TOOLS().call("bash", {"command": "env"})
+
+    assert "JIRA_URL" not in text and "HARMLESS=1" in text
+
 
 class FakeAgent:
     def __init__(self):

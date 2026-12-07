@@ -58,7 +58,7 @@ GIT_OPTIONS_WITH_VALUE = {"-C", "-c", "--git-dir", "--work-tree", "--namespace",
 # so a command that uses them was meant for bash and goes to the gate instead.
 SHELL_SYNTAX = re.compile(r"[;&|<>`$()\n]")
 # Environment variables never passed to commands, besides everything in .env.
-SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|COOKIE|SESSION", re.I)
+SECRET_NAME = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|AUTH|COOKIE|SESSION|CLIENT_ID", re.I)
 WORD = re.compile(r"""[^\s'"`;&|<>()=:]+""")
 
 DEFINITION = {
@@ -89,11 +89,12 @@ DEFINITION = {
 
 
 class ShellTools:
-    def __init__(self, root, env=None):
+    def __init__(self, root, env=None, hide=()):
         """`env`: the environment for commands (default os.environ), with
-        secrets removed; see clean_env()."""
+        secrets removed; see clean_env(). `hide`: more variable names to drop,
+        e.g. everything the harness loaded from its own .env."""
         self.root = Path(root).resolve()
-        self._env = clean_env(os.environ if env is None else env, self.root)
+        self._env = clean_env(os.environ if env is None else env, self.root, hide)
 
     def definitions(self):
         return [DEFINITION]
@@ -204,14 +205,12 @@ def blocked_git(command):
     return None
 
 
-def clean_env(env, root):
-    """A copy of `env` without the variables set in root/.env and without
-    anything whose name looks like a secret. Git and pagers are made
-    non-interactive."""
-    from_dotenv = set(dotenv_values(root / ".env")) if (root / ".env").is_file() else set()
-    cleaned = {
-        k: v for k, v in env.items() if k not in from_dotenv and not SECRET_NAME.search(k)
-    }
+def clean_env(env, root, hide=()):
+    """A copy of `env` without the variables in `hide`, without those set in
+    root/.env, and without anything whose name looks like a secret. Git and
+    pagers are made non-interactive."""
+    hidden = set(hide) | (set(dotenv_values(root / ".env")) if (root / ".env").is_file() else set())
+    cleaned = {k: v for k, v in env.items() if k not in hidden and not SECRET_NAME.search(k)}
     cleaned.pop("GIT_EXTERNAL_DIFF", None)
     cleaned.update(GIT_PAGER="cat", PAGER="cat", GIT_TERMINAL_PROMPT="0")
     return cleaned

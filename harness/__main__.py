@@ -22,7 +22,7 @@ from pathlib import Path
 
 import anthropic
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, find_dotenv, load_dotenv
 
 from harness.agent import MODEL, Agent
 from harness.approval import GatedTools, ask_in_terminal
@@ -62,8 +62,17 @@ def build_file_tools(protect=()):
 
 
 def build_shell_tools():
-    """The bash tool, run in the directory qa_harness was started in (see harness/shell.py)."""
-    return ShellTools(Path.cwd())
+    """The bash tool, run in the directory qa_harness was started in (see
+    harness/shell.py). Commands never see what load_dotenv() loaded from the
+    harness's .env, which is not always the .env of the folder they run in."""
+    return ShellTools(Path.cwd(), hide=dotenv_names())
+
+
+def dotenv_names():
+    """Names of the variables in the .env that load_dotenv() reads. Must be
+    called from this module: find_dotenv() searches up from the caller's file."""
+    path = find_dotenv()
+    return set(dotenv_values(path)) if path else set()
 
 
 def new_agent(persona, toolbox=None, gate=GatedTools, files=None, tracer=NullTracer(), shell=None):
