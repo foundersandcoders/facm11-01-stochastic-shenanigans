@@ -201,3 +201,52 @@ def test_every_request_uses_automatic_caching(client):
 
     assert len(client.calls) == 2
     assert all(c["cache_control"] == {"type": "ephemeral"} for c in client.calls)
+
+
+# --- tracing ------------------------------------------------------------------
+
+
+class RecordingTracer:
+    def __init__(self):
+        self.events = []
+
+    def event(self, kind, **fields):
+        self.events.append((kind, fields))
+
+    def error(self, where, exc):
+        self.events.append(("error", {"where": where, "type": type(exc).__name__}))
+
+    def kinds(self):
+        return [kind for kind, _ in self.events]
+
+
+def test_traces_the_turn_model_responses_and_tool_calls(client):
+    use = SimpleNamespace(type="tool_use", id="u1", name="t", input={"a": 1})
+    client.replies.append(FakeStream([], "tool_use"))
+    client.replies[0]._final.content = [use]
+    client.reply("all done")
+    tracer = RecordingTracer()
+
+    Agent(tools=FakeTools(), tracer=tracer).run("go", on_text=lambda t: None)
+
+    assert tracer.kinds() == ["turn_start", "model_response", "tool_call", "model_response"]
+    assert tracer.events[2][1] == {
+        "name": "t", "arguments": {"a": 1}, "result": "tool says hi", "is_error": False
+    }
+
+
+def test_a_tool_crash_is_traced_once(client):
+    class ExplodingTools(FakeTools):
+        def call(self, name, arguments):
+            raise ValueError("bad tool")
+
+    use = SimpleNamespace(type="tool_use", id="u1", name="t", input={})
+    client.replies.append(FakeStream([], "tool_use"))
+    client.replies[0]._final.content = [use]
+    tracer = RecordingTracer()
+
+    with pytest.raises(ValueError):
+        Agent(tools=ExplodingTools(), tracer=tracer).run("go", on_text=lambda t: None)
+
+    assert tracer.events[-1] == ("error", {"where": "agent.run", "type": "ValueError"})
+    assert tracer.kinds().count("error") == 1
