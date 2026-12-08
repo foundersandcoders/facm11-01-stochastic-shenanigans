@@ -22,7 +22,7 @@ test.describe('browsing', () => {
     await page.goto('/#/collections/all');
     await page.getByTestId('sort').selectOption('price-asc');
     await expect(page).toHaveURL(/sort=price-asc/);
-    const prices = async () => (await page.locator('.card__price').allTextContents()).map((t) => Number(t.replace(/[$,]/g, '')));
+    const prices = async () => (await page.locator('.card__price').allTextContents()).map((t) => Number(t.replace(/[^0-9.]/g, '')));
     const asc = await prices();
     expect(asc).toEqual([...asc].sort((a, b) => a - b));
     await page.getByTestId('sort').selectOption('price-desc');

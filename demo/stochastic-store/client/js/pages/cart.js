@@ -17,8 +17,7 @@ export default function cartPage() {
     }
     body.append(
       h('div', { class: 'cartpage__lines' }, freeShippingMeter(cart), cartLines(cart)),
-      h('aside', { class: 'summary' }, h('h2', null, 'Summary'), discountBox(cart), totalsTable(cart, { showTaxNote: false }),
-        h('p', { class: 'muted small' }, 'Tax is calculated at checkout.'),
+      h('aside', { class: 'summary' }, h('h2', null, 'Summary'), discountBox(cart), totalsTable(cart),
         h('a', { class: 'btn btn--big', href: '#/checkout', 'data-testid': 'proceed-checkout' }, 'Proceed to checkout')),
     );
   }

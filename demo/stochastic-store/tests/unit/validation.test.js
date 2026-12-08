@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { luhnValid, expiryValid, validateCheckout } from '../../src/lib/validation.js';
+import { luhnValid, expiryValid, validateCheckout, normalisePostcode } from '../../src/lib/validation.js';
 import { validCheckoutBody as validBody, FIXED_NOW as NOW } from '../helpers.js';
 
 describe('luhnValid', () => {
@@ -41,8 +41,7 @@ describe('validateCheckout', () => {
       'shipping.address1',
       'shipping.city',
       'shipping.name',
-      'shipping.state',
-      'shipping.zip',
+      'shipping.postcode',
     ].sort());
   });
 
@@ -53,8 +52,8 @@ describe('validateCheckout', () => {
   it.each([
     ['contact.email', (b) => (b.contact.email = 'not-an-email')],
     ['shipping.name', (b) => (b.shipping.name = '   ')],
-    ['shipping.state', (b) => (b.shipping.state = 'New York')],
-    ['shipping.zip', (b) => (b.shipping.zip = '1234')],
+    ['shipping.postcode', (b) => (b.shipping.postcode = '10001')],
+    ['shipping.postcode', (b) => (b.shipping.postcode = 'SW1A 1A')],
     ['payment.cardNumber', (b) => (b.payment.cardNumber = '4242 4242 4242 4243')],
     ['payment.expiry', (b) => (b.payment.expiry = '01/20')],
     ['payment.cvc', (b) => (b.payment.cvc = '12')],
@@ -64,9 +63,19 @@ describe('validateCheckout', () => {
     expect(Object.keys(validateCheckout(body, NOW))).toEqual([field]);
   });
 
-  it('accepts ZIP+4, dashes in card numbers and 4-digit CVC', () => {
+  it.each(['SW1A 1AA', 'sw1a1aa', 'M1 1AE', 'B33 8TH', 'CR2 6XH', 'DN55 1PT', 'EC1A 1BB'])('accepts the postcode %s', (postcode) => {
     const body = validBody();
-    body.shipping.zip = '10001-1234';
+    body.shipping.postcode = postcode;
+    expect(validateCheckout(body, NOW)).toEqual({});
+  });
+
+  it.each([['sw1a1aa', 'SW1A 1AA'], [' m1  1ae ', 'M1 1AE'], ['B338TH', 'B33 8TH']])('normalises %j to %s', (raw, tidy) => {
+    expect(normalisePostcode(raw)).toBe(tidy);
+  });
+
+  it('accepts an optional county, dashes in card numbers and 4-digit CVC', () => {
+    const body = validBody();
+    body.shipping.county = 'Greater London';
     body.payment.cardNumber = '4242-4242-4242-4242';
     body.payment.cvc = '1234';
     expect(validateCheckout(body, NOW)).toEqual({});

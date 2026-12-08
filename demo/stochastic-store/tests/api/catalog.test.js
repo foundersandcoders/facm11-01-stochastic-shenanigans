@@ -21,7 +21,7 @@ describe('catalog data integrity', () => {
     for (const p of data.products) expect(known.has(p.collection), p.handle).toBe(true);
   });
 
-  it('has integer-cent prices, at least one variant and non-negative stock', () => {
+  it('has integer-pence prices, at least one variant and non-negative stock', () => {
     for (const p of data.products) {
       expect(Number.isInteger(p.price) && p.price > 0, `${p.handle} price`).toBe(true);
       expect(p.variants.length, `${p.handle} variants`).toBeGreaterThan(0);

@@ -36,6 +36,6 @@ export async function addToCart(page, handle, { option, qty } = {}) {
 }
 
 export async function fillCheckout(page, overrides = {}) {
-  const v = { email: 'ada@example.com', name: 'Ada Lovelace', address1: '1 Analytical Way', city: 'New York', state: 'NY', zip: '10001', cardNumber: CARD.ok, expiry: '12/30', cvc: '123', ...overrides };
+  const v = { email: 'ada@example.com', name: 'Ada Lovelace', address1: '1 Analytical Way', city: 'London', postcode: 'N1 9GU', cardNumber: CARD.ok, expiry: '12/30', cvc: '123', ...overrides };
   for (const [id, value] of Object.entries(v)) await page.getByTestId(id).fill(value);
 }

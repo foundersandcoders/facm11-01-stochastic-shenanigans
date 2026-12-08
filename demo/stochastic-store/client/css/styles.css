@@ -208,6 +208,7 @@ main { min-height: 70vh; }
 .totals__row { display: flex; justify-content: space-between; padding: .35rem 0; font: 600 .92rem var(--mono); border-bottom: 2px dotted rgba(20, 33, 61, .4); }
 .totals dt, .totals dd { margin: 0; }
 .totals__row--good { color: var(--teal-ink); font-weight: 800; }
+.totals__row--note { color: var(--ink-soft); font-size: .8rem; font-weight: 400; border-bottom: 0; }
 .totals__row--grand { font-size: 1.25rem; font-weight: 900; border-bottom: 0; border-top: var(--border); margin-top: .4rem; padding-top: .7rem; }
 .meter { margin-bottom: 1rem; font: 600 .85rem var(--mono); }
 .meter p { margin: 0 0 .4rem; }

@@ -1,9 +1,10 @@
-// All money in the system is integer cents. Never floats.
+// All money in the system is integer pence (GBP). Never floats.
 
-export function formatMoney(cents) {
-  if (!Number.isInteger(cents)) throw new TypeError('money must be integer cents');
-  const sign = cents < 0 ? '-' : '';
-  const abs = Math.abs(cents);
-  const pounds = Math.floor(abs / 100).toLocaleString('en-GB');
-  return `${sign}£${pounds}.${String(abs % 100).padStart(2, '0')}`;
+const GBP = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP' });
+const GBP_WHOLE = new Intl.NumberFormat('en-GB', { style: 'currency', currency: 'GBP', trailingZeroDisplay: 'stripIfInteger' });
+
+/** £1,234.56. With { whole: true }, whole pounds drop the pence: £30 rather than £30.00. */
+export function formatMoney(pence, { whole = false } = {}) {
+  if (!Number.isInteger(pence)) throw new TypeError('money must be integer pence');
+  return (whole ? GBP_WHOLE : GBP).format(pence / 100);
 }

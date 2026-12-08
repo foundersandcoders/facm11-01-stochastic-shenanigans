@@ -79,7 +79,7 @@ test.describe('mobile @mobile', () => {
   test('a phone can complete a purchase', async ({ page }) => {
     await addToCart(page, 'brass-coin');
     await page.getByTestId('drawer-checkout').click();
-    const f = { email: 'm@example.com', name: 'Mo Bile', address1: '5 Pocket St', city: 'Austin', state: 'TX', zip: '73301', cardNumber: '4242424242424242', expiry: '12/30', cvc: '123' };
+    const f = { email: 'm@example.com', name: 'Mo Bile', address1: '5 Pocket St', city: 'Manchester', postcode: 'M1 1AE', cardNumber: '4242424242424242', expiry: '12/30', cvc: '123' };
     for (const [id, v] of Object.entries(f)) await page.getByTestId(id).fill(v);
     await page.getByTestId('place-order').click();
     await expect(page.getByTestId('confirmation')).toBeVisible();

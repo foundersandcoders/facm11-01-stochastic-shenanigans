@@ -4,11 +4,11 @@ import { state } from '../state.js';
 import { art } from '../art.js';
 import { totalsTable } from '../components.js';
 
-function field({ id, name, label, type = 'text', autocomplete, placeholder, inputmode, maxlength, value = '' }) {
+function field({ id, name, label, type = 'text', autocomplete, autocapitalize, placeholder, inputmode, maxlength, value = '' }) {
   const errId = `${id}-err`;
   return h('div', { class: 'field', 'data-field': name },
     h('label', { for: id }, label),
-    h('input', { id, name, type, autocomplete, placeholder, inputmode, maxlength, value, 'aria-describedby': errId, 'data-testid': id }),
+    h('input', { id, name, type, autocomplete, autocapitalize, placeholder, inputmode, maxlength, value, 'aria-describedby': errId, 'data-testid': id }),
     h('p', { class: 'field__error', id: errId, 'data-testid': `${id}-error` }));
 }
 
@@ -38,11 +38,11 @@ export default async function checkout() {
     h('fieldset', null, h('legend', null, '2 · Ship to'),
       field({ id: 'name', name: 'name', label: 'Full name', autocomplete: 'name' }),
       field({ id: 'address1', name: 'address1', label: 'Street address', autocomplete: 'address-line1' }),
-      field({ id: 'address2', name: 'address2', label: 'Apartment, suite (optional)', autocomplete: 'address-line2' }),
+      field({ id: 'address2', name: 'address2', label: 'Flat, building (optional)', autocomplete: 'address-line2' }),
       h('div', { class: 'field-row' },
-        field({ id: 'city', name: 'city', label: 'City', autocomplete: 'address-level2' }),
-        field({ id: 'state', name: 'state', label: 'State', autocomplete: 'address-level1', maxlength: '2', placeholder: 'NY' }),
-        field({ id: 'zip', name: 'zip', label: 'ZIP', autocomplete: 'postal-code', inputmode: 'numeric', placeholder: '10001' }))),
+        field({ id: 'city', name: 'city', label: 'Town or city', autocomplete: 'address-level2' }),
+        field({ id: 'county', name: 'county', label: 'County (optional)', autocomplete: 'address-level1' }),
+        field({ id: 'postcode', name: 'postcode', label: 'Postcode', autocomplete: 'postal-code', autocapitalize: 'characters', maxlength: '8', placeholder: 'SW1A 1AA' }))),
     h('fieldset', null, h('legend', null, '3 · Delivery'), shipRadios),
     h('fieldset', null, h('legend', null, '4 · Payment'),
       h('p', { class: 'muted small' }, 'Demo only. Use 4242 4242 4242 4242. (4000 0000 0000 0002 is declined.)'),
@@ -54,7 +54,7 @@ export default async function checkout() {
 
   const FIELD_FOR = {
     'contact.email': 'email', 'shipping.name': 'name', 'shipping.address1': 'address1', 'shipping.city': 'city',
-    'shipping.state': 'state', 'shipping.zip': 'zip', 'payment.cardNumber': 'cardNumber', 'payment.expiry': 'expiry', 'payment.cvc': 'cvc',
+    'shipping.postcode': 'postcode', 'payment.cardNumber': 'cardNumber', 'payment.expiry': 'expiry', 'payment.cvc': 'cvc',
   };
 
   function showErrors(details = {}) {
@@ -78,7 +78,7 @@ export default async function checkout() {
   async function refreshSummary() {
     let c = state.cart;
     try {
-      c = await api.quote(get(form, 'shippingMethod') || 'standard', get(form, 'state').trim().toUpperCase() || null);
+      c = await api.quote(get(form, 'shippingMethod') || 'standard');
     } catch { /* keep the last known cart */ }
     append(clear(summary), [
       h('h2', null, 'Order summary'),
@@ -92,7 +92,6 @@ export default async function checkout() {
   }
 
   form.addEventListener('change', refreshSummary);
-  form.addEventListener('input', (e) => e.target.name === 'state' && get(form, 'state').length === 2 && refreshSummary());
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -103,7 +102,7 @@ export default async function checkout() {
     try {
       const order = await api.checkout({
         contact: { email: get(form, 'email') },
-        shipping: { name: get(form, 'name'), address1: get(form, 'address1'), address2: get(form, 'address2'), city: get(form, 'city'), state: get(form, 'state'), zip: get(form, 'zip') },
+        shipping: { name: get(form, 'name'), address1: get(form, 'address1'), address2: get(form, 'address2'), city: get(form, 'city'), county: get(form, 'county'), postcode: get(form, 'postcode') },
         shippingMethod: get(form, 'shippingMethod'),
         payment: { cardNumber: get(form, 'cardNumber'), expiry: get(form, 'expiry'), cvc: get(form, 'cvc') },
       });

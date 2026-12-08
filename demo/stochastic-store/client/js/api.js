@@ -41,7 +41,7 @@ export const api = {
   applyDiscount: (code) => request('POST', '/api/cart/discount', { code }).then((d) => d.cart),
   removeDiscount: () => request('DELETE', '/api/cart/discount').then((d) => d.cart),
   shippingMethods: () => request('GET', '/api/shipping-methods').then((d) => d.methods),
-  quote: (shippingMethod, state) => request('POST', '/api/checkout/quote', { shippingMethod, state }).then((d) => d.cart),
+  quote: (shippingMethod) => request('POST', '/api/checkout/quote', { shippingMethod }).then((d) => d.cart),
   checkout: (payload) => request('POST', '/api/checkout', payload).then((d) => d.order),
   order: (id) => request('GET', `/api/orders/${encodeURIComponent(id)}`).then((d) => d.order),
 };

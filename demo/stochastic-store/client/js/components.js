@@ -1,8 +1,7 @@
 import { h, money } from './ui.js';
 import { art } from './art.js';
 import { cartActions } from './state.js';
-
-const FREE_SHIPPING = 7500;
+import { FREE_SHIPPING_THRESHOLD as FREE_SHIPPING } from '../../src/lib/pricing.js';
 
 export function productCard(p, index = 0) {
   const tilt = ((index * 7) % 5) - 2; // deterministic -2..2 deg "randomness"
@@ -52,15 +51,15 @@ export function cartLines(cart) {
   }));
 }
 
-export function totalsTable(cart, { showTaxNote = true } = {}) {
+export function totalsTable(cart) {
   const t = cart.totals;
   const row = (label, value, testid, cls = '') => h('div', { class: `totals__row ${cls}` }, h('dt', null, label), h('dd', { 'data-testid': testid }, value));
   return h('dl', { class: 'totals' },
     row('Subtotal', money(t.subtotal), 'subtotal'),
     cart.discount && row(`Discount (${cart.discount.code})`, `-${money(t.discount)}`, 'discount', 'totals__row--good'),
     row('Shipping', t.shipping === 0 && t.subtotal > 0 ? 'FREE' : money(t.shipping), 'shipping'),
-    showTaxNote && row('Tax', money(t.tax), 'tax'),
     row('Total', money(t.total), 'total', 'totals__row--grand'),
+    t.total > 0 && row('Includes VAT', money(t.vat), 'vat', 'totals__row--note'),
   );
 }
 

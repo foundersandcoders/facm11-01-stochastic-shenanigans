@@ -152,11 +152,11 @@ describe('cart discounts', () => {
 });
 
 describe('checkout quote', () => {
-  it('prices shipping and tax for a destination', async () => {
+  it('prices shipping, with VAT included rather than added', async () => {
     const { agent } = makeShop();
     await add(agent, 'tea-30', 1); // £14
-    const res = await agent.post('/api/checkout/quote').send({ shippingMethod: 'express', state: 'CA' }).expect(200);
-    expect(res.body.cart.totals).toEqual({ subtotal: 1400, discount: 0, shipping: 1495, tax: 102, total: 2997 }); // 1400 * 7.25% = 101.5, rounds up
+    const res = await agent.post('/api/checkout/quote').send({ shippingMethod: 'express' }).expect(200);
+    expect(res.body.cart.totals).toEqual({ subtotal: 1400, discount: 0, shipping: 1495, vat: 483, total: 2895 }); // 2895 / 6 = 482.5, rounds up
   });
 
   it('rejects an unknown shipping method', async () => {

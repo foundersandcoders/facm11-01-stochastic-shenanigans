@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { computeTotals, shippingCost, taxRateFor, FREE_SHIPPING_THRESHOLD } from '../../src/lib/pricing.js';
+import { computeTotals, shippingCost, vatIncluded, FREE_SHIPPING_THRESHOLD } from '../../src/lib/pricing.js';
 import { resolveDiscount, discountAmount, discountStillValid, ROLL_MIN, ROLL_MAX } from '../../src/lib/discounts.js';
 import { createRng } from '../../src/lib/rng.js';
 
@@ -56,9 +56,10 @@ describe('discounts', () => {
   });
 });
 
-describe('tax', () => {
-  it.each([['CA', 0.0725], ['ca', 0.0725], ['OR', 0], ['ZZ', 0.07], [null, 0.07]])('%s -> %s', (state, rate) => {
-    expect(taxRateFor(state)).toBe(rate);
+describe('vatIncluded', () => {
+  // 20% VAT inside a gross price is 1/6 of it, rounded to the nearest penny.
+  it.each([[1200, 200], [2995, 499], [2895, 483], [0, 0], [1, 0]])('%i -> %i', (gross, vat) => {
+    expect(vatIncluded(gross)).toBe(vat);
   });
 });
 
@@ -67,7 +68,7 @@ describe('shippingCost', () => {
     expect(shippingCost({ method: 'standard', discountedSubtotal: 1000 })).toBe(595);
   });
 
-  it('is free at exactly the threshold, but not one cent below', () => {
+  it('is free at exactly the threshold, but not one penny below', () => {
     expect(shippingCost({ method: 'standard', discountedSubtotal: FREE_SHIPPING_THRESHOLD })).toBe(0);
     expect(shippingCost({ method: 'standard', discountedSubtotal: FREE_SHIPPING_THRESHOLD - 1 })).toBe(595);
   });
@@ -93,33 +94,31 @@ describe('shippingCost', () => {
 describe('computeTotals', () => {
   it('sums a simple cart', () => {
     const t = computeTotals({ lines: [line(1200, 2), line(800)] });
-    expect(t).toEqual({ subtotal: 3200, discount: 0, shipping: 595, tax: 0, total: 3795 });
+    expect(t).toEqual({ subtotal: 3200, discount: 0, shipping: 595, vat: 633, total: 3795 });
   });
 
-  it('applies discount before tax and does not tax shipping', () => {
+  it('adds no tax on top: VAT is already inside goods and shipping', () => {
     const t = computeTotals({
       lines: [line(10000)],
       discount: { type: 'percent', value: 10 },
       method: 'express',
-      state: 'NY',
     });
     expect(t.discount).toBe(1000);
-    expect(t.tax).toBe(Math.round(9000 * 0.08875)); // 799
     expect(t.shipping).toBe(1495);
-    expect(t.total).toBe(9000 + 799 + 1495);
+    expect(t.total).toBe(9000 + 1495);
+    expect(t.vat).toBe(1749); // 10495 / 6
   });
 
   it('keeps every figure an integer for awkward prices', () => {
     const t = computeTotals({
       lines: [line(333, 3), line(1)],
       discount: { type: 'percent', value: 17 },
-      state: 'CA',
     });
     for (const v of Object.values(t)) expect(Number.isInteger(v)).toBe(true);
   });
 
   it('returns all zeros for an empty cart', () => {
-    expect(computeTotals({ lines: [], state: 'CA' })).toEqual({ subtotal: 0, discount: 0, shipping: 0, tax: 0, total: 0 });
+    expect(computeTotals({ lines: [] })).toEqual({ subtotal: 0, discount: 0, shipping: 0, vat: 0, total: 0 });
   });
 
   it('total always equals the sum of its parts', () => {
@@ -127,8 +126,9 @@ describe('computeTotals', () => {
     for (let i = 0; i < 200; i++) {
       const lines = [line(Math.floor(rng() * 20000) + 1, Math.floor(rng() * 9) + 1)];
       const discount = rng() > 0.5 ? { type: 'percent', value: Math.floor(rng() * 30) } : null;
-      const t = computeTotals({ lines, discount, state: 'TX', method: rng() > 0.5 ? 'express' : 'standard' });
-      expect(t.total).toBe(t.subtotal - t.discount + t.shipping + t.tax);
+      const t = computeTotals({ lines, discount, method: rng() > 0.5 ? 'express' : 'standard' });
+      expect(t.total).toBe(t.subtotal - t.discount + t.shipping);
+      expect(t.vat).toBe(vatIncluded(t.total));
       expect(t.total).toBeGreaterThanOrEqual(0);
     }
   });

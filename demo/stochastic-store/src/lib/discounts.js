@@ -1,9 +1,10 @@
 import { randInt } from './rng.js';
+import { formatMoney } from './money.js';
 
 // Static codes. ROLLTHEDIE is special: its percentage is rolled once, when applied.
 const CODES = {
   SHENANIGANS10: { type: 'percent', value: 10, label: '10% off the lot' },
-  MEANREVERT: { type: 'fixed', value: 500, minSubtotal: 3000, label: '£5 off orders of £30+' },
+  MEANREVERT: { type: 'fixed', value: 500, minSubtotal: 3000, label: `${formatMoney(500, { whole: true })} off orders of ${formatMoney(3000, { whole: true })}+` },
   FREESHIP: { type: 'free_shipping', value: 0, label: 'Free standard shipping' },
   ROLLTHEDIE: { type: 'percent', rolled: true, label: 'Rolled discount' },
 };
@@ -21,7 +22,7 @@ export function resolveDiscount(rawCode, subtotal, rng) {
   const def = CODES[code];
   if (!def) return { ok: false, error: `"${code}" is not a valid code.` };
   if (def.minSubtotal && subtotal < def.minSubtotal) {
-    return { ok: false, error: `${code} needs a subtotal of at least £${def.minSubtotal / 100}.` };
+    return { ok: false, error: `${code} needs a subtotal of at least ${formatMoney(def.minSubtotal, { whole: true })}.` };
   }
   if (def.rolled) {
     const value = randInt(rng, ROLL_MIN, ROLL_MAX);
@@ -38,7 +39,7 @@ export function discountStillValid(discount, subtotal) {
   return !discount || subtotal >= (discount.minSubtotal ?? 0);
 }
 
-/** Cents taken off the subtotal by a discount. Never more than the subtotal. */
+/** Pence taken off the subtotal by a discount. Never more than the subtotal. */
 export function discountAmount(discount, subtotal) {
   if (!discount) return 0;
   if (discount.type === 'percent') return Math.round((subtotal * discount.value) / 100);
