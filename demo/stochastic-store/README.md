@@ -4,7 +4,7 @@ A demo storefront: the codebase the `qa_harness` gets pointed at. It is a small 
 Shopify-style shop (browse, product, cart, checkout, confirmation) selling everyday goods
 (a resin die, a hoodie, breakfast tea and 14 more), priced in pounds sterling (£) with 20% VAT included, as UK prices are.
 
-The test ticket the harness is run against is copied in [`../tickets/STOS-14.md`](../tickets/STOS-14.md).
+The example tickets the harness is developed and demoed against are in [`../tickets`](../tickets).
 
 **Look:** a risograph-printed statistics lab notebook. Cream dot-grid paper, ink navy, vermilion and
 acid yellow, hard offset shadows, tilted "specimen cards", and an SVG illustration for every product
