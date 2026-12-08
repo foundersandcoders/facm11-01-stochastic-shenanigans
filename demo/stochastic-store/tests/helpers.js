@@ -10,7 +10,7 @@ export const FIXED_NOW = new Date('2026-06-15T12:00:00Z');
 
 export const validCheckoutBody = (overrides = {}) => ({
   contact: { email: 'ada@example.com' },
-  shipping: { name: 'Ada Lovelace', address1: '1 Analytical Way', city: 'New York', state: 'NY', zip: '10001' },
+  shipping: { name: 'Ada Lovelace', address1: '1 Analytical Way', city: 'London', postcode: 'N1 9GU' },
   shippingMethod: 'standard',
   payment: { cardNumber: '4242 4242 4242 4242', expiry: '12/30', cvc: '123' },
   ...overrides,

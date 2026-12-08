@@ -12,7 +12,7 @@ describe('POST /api/checkout', () => {
     const { order } = res.body;
     expect(order.id).toMatch(/^SS-[0-9A-F]{6}$/);
     expect(order.lines).toHaveLength(1);
-    expect(order.totals).toEqual({ subtotal: 2400, discount: 0, shipping: 595, tax: 213, total: 3208 }); // NY 8.875%
+    expect(order.totals).toEqual({ subtotal: 2400, discount: 0, shipping: 595, vat: 499, total: 2995 }); // VAT included
     expect(order.createdAt).toBe('2026-06-15T12:00:00.000Z');
     expect(store.stockOf('die-d100')).toBe(4);
     expect((await agent.get('/api/cart')).body.cart.lines).toEqual([]);
@@ -20,12 +20,20 @@ describe('POST /api/checkout', () => {
 
   it('applies discount, free-shipping threshold and express together', async () => {
     const { agent } = makeShop();
-    await add(agent, 'hoodie-m', 2); // $128
+    await add(agent, 'hoodie-m', 2); // £128
     await agent.post('/api/cart/discount').send({ code: 'SHENANIGANS10' }).expect(200);
-    const std = await agent.post('/api/checkout/quote').send({ shippingMethod: 'standard', state: 'OR' }).expect(200);
-    expect(std.body.cart.totals).toMatchObject({ discount: 1280, shipping: 0, tax: 0, total: 11520 });
-    const exp = await agent.post('/api/checkout').send(validCheckoutBody({ shippingMethod: 'express', shipping: { ...validCheckoutBody().shipping, state: 'OR' } })).expect(201);
+    const std = await agent.post('/api/checkout/quote').send({ shippingMethod: 'standard' }).expect(200);
+    expect(std.body.cart.totals).toMatchObject({ discount: 1280, shipping: 0, vat: 1920, total: 11520 });
+    const exp = await agent.post('/api/checkout').send(validCheckoutBody({ shippingMethod: 'express' })).expect(201);
     expect(exp.body.order.totals.shipping).toBe(1495);
+  });
+
+  it('stores a UK address with the postcode tidied', async () => {
+    const { agent } = makeShop();
+    await add(agent, 'coin-std');
+    const body = validCheckoutBody({ shipping: { ...validCheckoutBody().shipping, county: ' Greater London ', postcode: 'n19gu' } });
+    const { order } = (await agent.post('/api/checkout').send(body).expect(201)).body;
+    expect(order.shippingAddress).toMatchObject({ city: 'London', county: 'Greater London', postcode: 'N1 9GU' });
   });
 
   it('never stores or returns the full card number or CVC', async () => {

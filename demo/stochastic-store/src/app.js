@@ -61,8 +61,8 @@ export function createApp({ store = createStore(), staticDir = DEFAULT_STATIC_DI
   api.delete('/cart/discount', (req, res) => res.json({ cart: store.removeDiscount(cartId(req, res)) }));
 
   api.post('/checkout/quote', (req, res) => {
-    const { shippingMethod, state } = req.body ?? {};
-    res.json({ cart: store.quote(cartId(req, res), { method: shippingMethod, state }) });
+    const { shippingMethod } = req.body ?? {};
+    res.json({ cart: store.quote(cartId(req, res), { method: shippingMethod }) });
   });
   api.post('/checkout', (req, res) => {
     const order = store.checkout(cartId(req, res), req.body);

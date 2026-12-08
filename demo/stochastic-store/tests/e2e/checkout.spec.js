@@ -1,6 +1,6 @@
 import { test, expect, addToCart, chooseOption, fillCheckout, CARD } from './fixtures.js';
 
-async function toCheckout(page, handle = 'two-headed-coin', opts) {
+async function toCheckout(page, handle = 'brass-coin', opts) {
   await addToCart(page, handle, opts);
   await page.getByTestId('drawer-checkout').click();
   await expect(page.getByTestId('checkout')).toBeVisible();
@@ -10,40 +10,52 @@ test.describe('checkout', () => {
   test('guest happy path: browse, add, pay, confirmation', async ({ page }) => {
     await page.goto('/');
     await page.getByTestId('shop-all').click();
-    await page.locator('[data-handle="bayesian-prior-candle"]').click();
-    await chooseOption(page, 'Strong prior');
+    await page.locator('[data-handle="soy-candle"]').click();
+    await chooseOption(page, 'Strong scent');
     await page.getByTestId('add-to-cart').click();
     await page.getByTestId('drawer-checkout').click();
 
     await fillCheckout(page);
-    await expect(page.getByTestId('checkout-summary').getByTestId('tax')).toHaveText('$1.95'); // $22 * 8.875%
+    await expect(page.getByTestId('checkout-summary').getByTestId('vat')).toHaveText('£4.66'); // inside £27.95, not added
     await page.getByTestId('place-order').click();
 
     await expect(page.getByTestId('confirmation')).toBeVisible();
     await expect(page.getByTestId('order-id')).toHaveText(/^SS-[0-9A-F]{6}$/);
-    await expect(page.getByTestId('order-line')).toContainText('Bayesian Prior Candle');
-    await expect(page.getByTestId('order-total')).toHaveText('$29.90'); // 22.00 + 5.95 + 1.95
+    await expect(page.getByTestId('order-line')).toContainText('Soy Candle');
+    await expect(page.getByTestId('order-total')).toHaveText('£27.95'); // 22.00 + 5.95, VAT included
+    await expect(page.getByTestId('order-vat')).toHaveText('£4.66');
     await expect(page.getByText('card ending 4242')).toBeVisible();
     await expect(page.getByTestId('cart-count')).toHaveText('0');
   });
 
-  test('summary reprices for shipping method and destination state', async ({ page }) => {
-    await toCheckout(page, 'central-limit-tea'); // $14
+  test('summary reprices for shipping method, with VAT included', async ({ page }) => {
+    await toCheckout(page, 'breakfast-tea'); // £14
     const summary = page.getByTestId('checkout-summary');
-    await page.getByTestId('state').fill('OR');
-    await expect(summary.getByTestId('tax')).toHaveText('$0.00');
+    await expect(summary.getByTestId('total')).toHaveText('£19.95');
+    await expect(summary.getByTestId('vat')).toHaveText('£3.33');
     await page.getByTestId('ship-express').check();
-    await expect(summary.getByTestId('shipping')).toHaveText('$14.95');
-    await expect(summary.getByTestId('total')).toHaveText('$28.95');
-    await page.getByTestId('state').fill('CA');
-    await expect(summary.getByTestId('tax')).toHaveText('$1.02');
+    await expect(summary.getByTestId('shipping')).toHaveText('£14.95');
+    await expect(summary.getByTestId('total')).toHaveText('£28.95');
+    await expect(summary.getByTestId('vat')).toHaveText('£4.83');
+  });
+
+  test('delivery options show what they cost for this cart', async ({ page }) => {
+    await toCheckout(page, 'breakfast-tea'); // £14: under the free-shipping threshold
+    await expect(page.getByTestId('ship-standard-price')).toHaveText('£5.95');
+    await expect(page.getByTestId('ship-express-price')).toHaveText('£14.95');
+
+    await addToCart(page, 'resin-die', { option: 'D20', qty: 10 }); // +£120
+    await page.getByTestId('drawer-checkout').click();
+    await expect(page.getByTestId('ship-standard-price')).toHaveText('FREE');
+    await expect(page.getByTestId('ship-express-price')).toHaveText('£14.95');
+    await expect(page.getByTestId('checkout-summary').getByTestId('shipping')).toHaveText('FREE');
   });
 
   test('submitting an empty form shows every field error, focuses the first, and keeps the cart', async ({ page }) => {
     await toCheckout(page);
     await page.getByTestId('place-order').click();
     await expect(page.getByTestId('form-error')).toHaveText(/fix the highlighted fields/i);
-    for (const id of ['email', 'name', 'address1', 'city', 'state', 'zip', 'cardNumber', 'expiry', 'cvc']) {
+    for (const id of ['email', 'name', 'address1', 'city', 'postcode', 'cardNumber', 'expiry', 'cvc']) {
       await expect(page.getByTestId(`${id}-error`)).not.toBeEmpty();
       await expect(page.getByTestId(id)).toHaveAttribute('aria-invalid', 'true');
     }
@@ -81,14 +93,14 @@ test.describe('checkout', () => {
   });
 
   test('a discount carries through to the confirmation', async ({ page }) => {
-    await addToCart(page, 'markov-chain-hoodie', { option: 'M' }); // $64
+    await addToCart(page, 'everyday-hoodie', { option: 'M' }); // £64
     const drawer = page.locator('#drawer');
     await drawer.getByTestId('discount-input').fill('SHENANIGANS10');
     await drawer.getByTestId('discount-apply').click();
     await drawer.getByTestId('drawer-checkout').click();
-    await fillCheckout(page, { state: 'OR' }); // no tax
+    await fillCheckout(page);
     await page.getByTestId('place-order').click();
-    await expect(page.getByTestId('order-total')).toHaveText('$63.55'); // 64 - 6.40 + 5.95
+    await expect(page.getByTestId('order-total')).toHaveText('£63.55'); // 64 - 6.40 + 5.95
     await expect(page.getByTestId('confirmation').getByText('Discount (SHENANIGANS10)')).toBeVisible();
   });
 
@@ -103,11 +115,11 @@ test.describe('checkout', () => {
   });
 
   test('stock is really consumed: the last units sell out on the product page', async ({ page }) => {
-    await toCheckout(page, 'allegedly-fair-die', { option: 'D100', qty: 6 }); // all 6 in stock
+    await toCheckout(page, 'resin-die', { option: 'D100', qty: 6 }); // all 6 in stock
     await fillCheckout(page);
     await page.getByTestId('place-order').click();
     await expect(page.getByTestId('confirmation')).toBeVisible();
-    await page.goto('/#/products/allegedly-fair-die');
+    await page.goto('/#/products/resin-die');
     await expect(page.getByRole('radio', { name: /D100/ })).toBeDisabled();
   });
 });

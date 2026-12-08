@@ -42,13 +42,18 @@ describe('randInt', () => {
 
 describe('formatMoney', () => {
   it.each([
-    [0, '$0.00'],
-    [5, '$0.05'],
-    [1200, '$12.00'],
-    [123456, '$1,234.56'],
-    [-250, '-$2.50'],
-  ])('%i -> %s', (cents, expected) => {
-    expect(formatMoney(cents)).toBe(expected);
+    [0, '£0.00'],
+    [5, '£0.05'],
+    [1200, '£12.00'],
+    [123456, '£1,234.56'],
+    [-250, '-£2.50'],
+  ])('%i -> %s', (pence, expected) => {
+    expect(formatMoney(pence)).toBe(expected);
+  });
+
+  it('drops the pence of whole pounds on request', () => {
+    expect(formatMoney(3000, { whole: true })).toBe('£30');
+    expect(formatMoney(3050, { whole: true })).toBe('£30.50');
   });
 
   it('refuses floats so rounding bugs surface loudly', () => {

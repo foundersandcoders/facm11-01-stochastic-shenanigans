@@ -1,9 +1,10 @@
 # Stochastic Shenanigans Emporium
 
 A demo storefront: the codebase the `qa_harness` gets pointed at. It is a small but realistic
-Shopify-style shop (browse, product, cart, checkout, confirmation) selling statistics-themed
-goods: an Allegedly Fair Die, a Markov Chain Hoodie (next size depends only on your current size),
-Regression to the Mean Bagels, and 14 more.
+Shopify-style shop (browse, product, cart, checkout, confirmation) selling everyday goods
+(a resin die, a hoodie, breakfast tea and 14 more), priced in pounds sterling (£) with 20% VAT included, as UK prices are.
+
+The test ticket the harness is run against is copied in [`../tickets/STOS-14.md`](../tickets/STOS-14.md).
 
 **Look:** a risograph-printed statistics lab notebook. Cream dot-grid paper, ink navy, vermilion and
 acid yellow, hard offset shadows, tilted "specimen cards", and an SVG illustration for every product
@@ -28,7 +29,7 @@ npm run preview    # production build served by Express on http://localhost:3000
 ```
 
 Test card: `4242 4242 4242 4242` (any future expiry, any CVC). `4000 0000 0000 0002` is declined.
-Discount codes: `SHENANIGANS10`, `MEANREVERT` ($5 off $30+), `FREESHIP`, and `ROLLTHEDIE` (random 5-25%).
+Discount codes: `SHENANIGANS10`, `MEANREVERT` (£5 off £30+), `FREESHIP`, and `ROLLTHEDIE` (random 5-25%).
 
 ## QA
 
@@ -42,7 +43,7 @@ npm run qa         # all of the above
 
 | Suite | Location | What it covers |
 |-------|----------|----------------|
-| Unit | `tests/unit` | pricing, tax, shipping thresholds, discounts, Luhn/expiry validation, seeded RNG, money formatting, including a randomised "total = sum of parts" property check |
+| Unit | `tests/unit` | pricing, included VAT, shipping thresholds, discounts, Luhn/expiry validation, seeded RNG, money formatting, including a randomised "total = sum of parts" property check |
 | API | `tests/api` | every endpoint: catalogue filters/sorting, cart rules, stock limits, checkout validation, declined cards, oversell race, no card data leaking, malformed JSON, 404/500 shapes, data integrity of the catalogue |
 | E2E | `tests/e2e` | guest purchase flow, cart drawer, steppers, discounts, form errors, declined-card retry, sold-out states, XSS-through-search, 404s |
 | Accessibility | `tests/e2e/a11y-mobile.spec.js` | axe WCAG 2.1 A/AA on home, collection, product, drawer, checkout (incl. error state); keyboard-only purchase; skip link |
@@ -54,7 +55,7 @@ npm run qa         # all of the above
   goes through a seedable RNG. Tests build a store with a fixed seed and clock (`tests/helpers.js`);
   the e2e server runs with `SEED=42`.
 - **Isolated state.** `createStore()` owns all mutable state; each test gets its own shop.
-- **Money is integer cents** end to end; `formatMoney` throws on floats.
+- **Money is integer pence** end to end; one `formatMoney` (server and client) formats GBP and throws on floats.
 - **Stable selectors.** UI elements carry `data-testid`; forms use real labels and `aria-*` so
   role-based locators work.
 - **The server is the source of truth** for validation, stock and pricing; the UI renders what the API says.

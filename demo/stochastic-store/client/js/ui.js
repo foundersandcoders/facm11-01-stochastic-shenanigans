@@ -27,11 +27,8 @@ export function clear(el) {
   return el;
 }
 
-export function money(cents) {
-  const sign = cents < 0 ? '-' : '';
-  const abs = Math.abs(cents);
-  return `${sign}$${Math.floor(abs / 100).toLocaleString('en-US')}.${String(abs % 100).padStart(2, '0')}`;
-}
+// One formatter for server and client, so prices always read the same.
+export { formatMoney as money } from '../../src/lib/money.js';
 
 let toastTimer;
 export function toast(message) {

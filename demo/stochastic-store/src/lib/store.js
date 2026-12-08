@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import { createRng } from './rng.js';
 import { resolveDiscount, discountStillValid } from './discounts.js';
 import { computeTotals, SHIPPING_METHODS } from './pricing.js';
-import { validateCheckout } from './validation.js';
+import { validateCheckout, normalisePostcode } from './validation.js';
 
 const require = createRequire(import.meta.url);
 const SEED_DATA = require('../data/products.json');
@@ -120,14 +120,14 @@ export function createStore({ rng = createRng(), now = () => new Date(), data = 
     });
   }
 
-  function cartView(cart, { method = 'standard', state = null } = {}) {
+  function cartView(cart, { method = 'standard' } = {}) {
     const lines = linesOf(cart);
     return {
       id: cart.id,
       lines,
       itemCount: lines.reduce((n, l) => n + l.quantity, 0),
       discount: cart.discount,
-      totals: computeTotals({ lines, discount: cart.discount, method, state }),
+      totals: computeTotals({ lines, discount: cart.discount, method }),
     };
   }
 
@@ -203,9 +203,9 @@ export function createStore({ rng = createRng(), now = () => new Date(), data = 
     return cartView(cart);
   }
 
-  function quote(cartId, { method = 'standard', state = null } = {}) {
+  function quote(cartId, { method = 'standard' } = {}) {
     if (!SHIPPING_METHODS[method]) throw new ShopError(400, 'bad_shipping', `Unknown shipping method "${method}".`);
-    return cartView(requireCart(cartId), { method, state });
+    return cartView(requireCart(cartId), { method });
   }
 
   // ---- checkout ----------------------------------------------------------
@@ -230,7 +230,7 @@ export function createStore({ rng = createRng(), now = () => new Date(), data = 
       throw new ShopError(402, 'card_declined', 'Your card was declined. Try a different card.');
     }
 
-    const view = cartView(cart, { method, state: body.shipping.state });
+    const view = cartView(cart, { method });
     for (const [variantId, qty] of cart.items) stock.set(variantId, available(variantId) - qty);
 
     const order = {
@@ -242,8 +242,8 @@ export function createStore({ rng = createRng(), now = () => new Date(), data = 
         address1: body.shipping.address1.trim(),
         address2: (body.shipping.address2 ?? '').trim(),
         city: body.shipping.city.trim(),
-        state: body.shipping.state.trim().toUpperCase(),
-        zip: body.shipping.zip.trim(),
+        county: (body.shipping.county ?? '').trim(),
+        postcode: normalisePostcode(body.shipping.postcode),
       },
       shippingMethod: method,
       lines: view.lines,

@@ -7,12 +7,14 @@ export const SHIPPING_METHODS = {
 
 export const FREE_SHIPPING_THRESHOLD = 7500; // post-discount subtotal, standard only
 
-const TAX_RATES = { CA: 0.0725, NY: 0.08875, TX: 0.0625, WA: 0.065, OR: 0, DE: 0 };
-export const DEFAULT_TAX_RATE = 0.07;
+// UK standard rate. Shelf prices and shipping already include VAT, as UK
+// consumer prices must; checkout adds nothing and shows the VAT inside the total.
+// Kept as a whole percentage so the arithmetic stays in integers.
+export const VAT_PERCENT = 20;
 
-export function taxRateFor(state) {
-  const key = String(state ?? '').toUpperCase();
-  return key in TAX_RATES ? TAX_RATES[key] : DEFAULT_TAX_RATE;
+/** The VAT inside a VAT-inclusive amount: 1/6 of it at 20%. */
+export function vatIncluded(gross) {
+  return Math.round((gross * VAT_PERCENT) / (100 + VAT_PERCENT));
 }
 
 export function shippingCost({ method, discountedSubtotal, discount }) {
@@ -27,20 +29,20 @@ export function shippingCost({ method, discountedSubtotal, discount }) {
 }
 
 /**
- * Compute the full price breakdown. Tax applies to the discounted goods
- * only (shipping is not taxed). Every figure is integer cents.
+ * Compute the full price breakdown. Every figure is integer pence and
+ * VAT-inclusive: `vat` is the part of `total` that is VAT, not an extra.
  */
-export function computeTotals({ lines, discount = null, method = 'standard', state = null }) {
+export function computeTotals({ lines, discount = null, method = 'standard' }) {
   const subtotal = lines.reduce((sum, l) => sum + l.unitPrice * l.quantity, 0);
-  const discountCents = discountAmount(discount, subtotal);
-  const discountedSubtotal = subtotal - discountCents;
+  const discountPence = discountAmount(discount, subtotal);
+  const discountedSubtotal = subtotal - discountPence;
   const shipping = shippingCost({ method, discountedSubtotal, discount });
-  const tax = state ? Math.round(discountedSubtotal * taxRateFor(state)) : 0;
+  const total = discountedSubtotal + shipping;
   return {
     subtotal,
-    discount: discountCents,
+    discount: discountPence,
     shipping,
-    tax,
-    total: discountedSubtotal + shipping + tax,
+    vat: vatIncluded(total),
+    total,
   };
 }

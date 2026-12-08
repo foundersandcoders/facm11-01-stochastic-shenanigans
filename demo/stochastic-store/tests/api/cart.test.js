@@ -108,7 +108,7 @@ describe('cart', () => {
 describe('cart discounts', () => {
   it('applies a code and reflects it in totals', async () => {
     const { agent } = makeShop();
-    await add(agent, 'tea-30', 2); // $28.00
+    await add(agent, 'tea-30', 2); // £28.00
     const res = await agent.post('/api/cart/discount').send({ code: 'shenanigans10' }).expect(200);
     expect(res.body.cart.discount.code).toBe('SHENANIGANS10');
     expect(res.body.cart.totals.discount).toBe(280);
@@ -132,7 +132,7 @@ describe('cart discounts', () => {
 
   it('drops a minimum-spend code when the cart falls below the minimum', async () => {
     const { agent } = makeShop();
-    await add(agent, 'tea-30', 3); // $42
+    await add(agent, 'tea-30', 3); // £42
     await agent.post('/api/cart/discount').send({ code: 'MEANREVERT' }).expect(200);
     const res = await agent.patch('/api/cart/items/tea-30').send({ quantity: 1 }).expect(200);
     expect(res.body.cart.discount).toBeNull();
@@ -152,11 +152,11 @@ describe('cart discounts', () => {
 });
 
 describe('checkout quote', () => {
-  it('prices shipping and tax for a destination', async () => {
+  it('prices shipping, with VAT included rather than added', async () => {
     const { agent } = makeShop();
-    await add(agent, 'tea-30', 1); // $14
-    const res = await agent.post('/api/checkout/quote').send({ shippingMethod: 'express', state: 'CA' }).expect(200);
-    expect(res.body.cart.totals).toEqual({ subtotal: 1400, discount: 0, shipping: 1495, tax: 102, total: 2997 }); // 1400 * 7.25% = 101.5, rounds up
+    await add(agent, 'tea-30', 1); // £14
+    const res = await agent.post('/api/checkout/quote').send({ shippingMethod: 'express' }).expect(200);
+    expect(res.body.cart.totals).toEqual({ subtotal: 1400, discount: 0, shipping: 1495, vat: 483, total: 2895 }); // 2895 / 6 = 482.5, rounds up
   });
 
   it('rejects an unknown shipping method', async () => {

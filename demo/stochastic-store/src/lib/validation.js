@@ -1,6 +1,12 @@
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const ZIP_RE = /^\d{5}(-\d{4})?$/;
-const STATE_RE = /^[A-Za-z]{2}$/;
+// UK postcode: outward code (SW1A, M1, B33) then inward code (1AA). Spacing and case are free.
+const POSTCODE_RE = /^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i;
+
+/** "sw1a1aa" -> "SW1A 1AA". Assumes the value already passed validation. */
+export function normalisePostcode(value) {
+  const compact = String(value).replace(/\s+/g, '').toUpperCase();
+  return `${compact.slice(0, -3)} ${compact.slice(-3)}`;
+}
 
 /** Luhn checksum for card numbers. */
 export function luhnValid(digits) {
@@ -41,9 +47,8 @@ export function validateCheckout(body, now = new Date()) {
 
   if (!str(shipping?.name)) errors['shipping.name'] = 'Enter your full name.';
   if (!str(shipping?.address1)) errors['shipping.address1'] = 'Enter your street address.';
-  if (!str(shipping?.city)) errors['shipping.city'] = 'Enter your city.';
-  if (!STATE_RE.test(str(shipping?.state))) errors['shipping.state'] = 'Use a 2-letter state code.';
-  if (!ZIP_RE.test(str(shipping?.zip))) errors['shipping.zip'] = 'Enter a valid ZIP code.';
+  if (!str(shipping?.city)) errors['shipping.city'] = 'Enter your town or city.';
+  if (!POSTCODE_RE.test(str(shipping?.postcode))) errors['shipping.postcode'] = 'Enter a valid UK postcode.';
 
   const card = str(payment?.cardNumber).replace(/[\s-]/g, '');
   if (!luhnValid(card)) errors['payment.cardNumber'] = 'Enter a valid card number.';
