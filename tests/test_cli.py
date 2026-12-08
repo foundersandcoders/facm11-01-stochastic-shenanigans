@@ -1,8 +1,23 @@
+import os
+
 import pytest
 
 import harness.__main__ as cli
 from harness.skills import SKILLS_DIR as REPO_SKILLS_DIR
 from skill_helpers import make_skill
+
+REAL_BUILD_SHELL_TOOLS = cli.build_shell_tools  # the autouse fixture below replaces it
+
+
+def test_bash_hides_what_the_harness_loaded_from_its_own_env(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # the project folder has no .env of its own
+    monkeypatch.setattr(cli, "dotenv_names", lambda: {"JIRA_URL"})
+    monkeypatch.setenv("JIRA_URL", "https://example.atlassian.net")
+    monkeypatch.setenv("HARMLESS", "1")
+
+    text, _ = REAL_BUILD_SHELL_TOOLS().call("bash", {"command": "env"})
+
+    assert "JIRA_URL" not in text and "HARMLESS=1" in text
 
 
 class FakeAgent:
@@ -48,6 +63,12 @@ def trace_dir(tmp_path, monkeypatch):
 def no_file_tools(monkeypatch):
     """By default the CLI offers no file tools; the file-tools tests below turn them on."""
     monkeypatch.setattr(cli, "build_file_tools", lambda protect=(): None)
+
+
+@pytest.fixture(autouse=True)
+def no_shell_tools(monkeypatch):
+    """By default the CLI offers no bash tool; the bash tests below turn it on."""
+    monkeypatch.setattr(cli, "build_shell_tools", lambda: None)
 
 
 @pytest.fixture(autouse=True)
@@ -671,3 +692,44 @@ def test_an_unwritable_trace_dir_does_not_stop_the_harness(agent, tmp_path, monk
 
     assert exc.value.code == 0
     assert "[trace] disabled" in capsys.readouterr().err
+
+
+# --- bash tool ---------------------------------------------------------------
+
+
+@pytest.fixture
+def shell_root(file_root, monkeypatch):
+    monkeypatch.setattr(cli, "build_shell_tools", lambda: cli.ShellTools(file_root, env={"PATH": os.environ["PATH"]}))
+    return file_root
+
+
+def test_bash_sits_between_file_and_mcp_tools(skills_dir, shell_root, toolbox, monkeypatch, capsys):
+    feed(monkeypatch, "/exit")
+
+    cli.main(["qa"])
+
+    assert tool_names(toolbox.seen["tools"]) == (
+        ["load_skill", "load_template"] + FILE_TOOLS + ["bash", "jira__get", "jira__create"]
+    )
+    assert "[bash]" in capsys.readouterr().err
+
+
+def test_one_shot_runs_read_only_git_but_not_unapproved_or_blocked_commands(shell_root, agent):
+    results = {}
+
+    def run(prompt, on_text):
+        for command in ("git status", "ls", "git commit -m x"):
+            results[command] = agent.tools.call("bash", {"command": command})
+        return "end_turn"
+
+    agent.run = run
+    with pytest.raises(SystemExit):
+        cli.main(["dev", "-p", "go"])
+
+    assert "(exit code" in results["git status"][0]  # it ran (shell_root is not a repo)
+    assert results["ls"] == (
+        "Not run: bash can change data and was not approved. "
+        "Tell the user to rerun with --allow 'bash' (or --yolo) to permit it.",
+        True,
+    )
+    assert results["git commit -m x"][0].startswith("Refused: `git commit`")

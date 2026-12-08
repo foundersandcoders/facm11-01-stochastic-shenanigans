@@ -146,3 +146,38 @@ def test_terminal_prompt_treats_ctrl_d_as_no(monkeypatch):
     monkeypatch.setattr("builtins.input", eof)
 
     assert ask_in_terminal("jira__x", {}) is False
+
+
+class PerCallTools(FakeTools):
+    """A bash-like tool: read-only depends on the command; some are refused."""
+
+    def definitions(self):
+        return [{"name": "bash", "description": "", "input_schema": {"type": "object"}}]
+
+    def is_read_only(self, name):
+        return False
+
+    def is_read_only_call(self, name, arguments):
+        return arguments["command"] == "git status"
+
+    def refusal(self, name, arguments):
+        return "Refused: git push" if arguments["command"] == "git push" else None
+
+
+def test_read_only_can_depend_on_the_arguments():
+    tools, ask = PerCallTools(), asker(False)
+    gate = GatedTools(tools, ask=ask)
+
+    assert gate.call("bash", {"command": "git status"}) == ("ran bash", False)
+    assert gate.call("bash", {"command": "ls"}) == ("The user declined to run bash.", True)
+    assert ask.asked == [("bash", {"command": "ls"})]
+
+
+@pytest.mark.parametrize("flags", [{}, {"yolo": True}, {"allow": ["bash"]}])
+def test_refused_calls_are_never_asked_about_or_run(flags):
+    tools, ask = PerCallTools(), asker(True)
+    gate = GatedTools(tools, ask=ask, **flags)
+
+    assert gate.call("bash", {"command": "git push"}) == ("Refused: git push", True)
+    assert ask.asked == [] and tools.calls == []
+    assert gate.history[-1]["ran"] is False

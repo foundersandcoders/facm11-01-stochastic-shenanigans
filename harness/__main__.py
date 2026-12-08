@@ -22,12 +22,13 @@ from pathlib import Path
 
 import anthropic
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, find_dotenv, load_dotenv
 
 from harness.agent import MODEL, Agent
 from harness.approval import GatedTools, ask_in_terminal
 from harness.files import FileTools
 from harness.mcp import build_toolbox
+from harness.shell import ShellTools
 from harness.skills import SKILLS_DIR, SkillTools, render_index
 from harness.skills import load as load_skills
 from harness.tools import CombinedTools
@@ -60,15 +61,29 @@ def build_file_tools(protect=()):
     return FileTools(Path.cwd(), protect=protect)
 
 
-def new_agent(persona, toolbox=None, gate=GatedTools, files=None, tracer=NullTracer()):
+def build_shell_tools():
+    """The bash tool, run in the directory qa_harness was started in (see
+    harness/shell.py). Commands never see what load_dotenv() loaded from the
+    harness's .env, which is not always the .env of the folder they run in."""
+    return ShellTools(Path.cwd(), hide=dotenv_names())
+
+
+def dotenv_names():
+    """Names of the variables in the .env that load_dotenv() reads. Must be
+    called from this module: find_dotenv() searches up from the caller's file."""
+    path = find_dotenv()
+    return set(dotenv_values(path)) if path else set()
+
+
+def new_agent(persona, toolbox=None, gate=GatedTools, files=None, tracer=NullTracer(), shell=None):
     """A fresh agent for the persona. Skills are re-read from disk every time, so a
     /use switch (or a restart) picks up the persona's current skills. The agent's
     tools are load_skill / load_template (if the persona has skills), then the
-    file tools, then the MCP tools, all behind the approval gate."""
+    file tools, then bash, then the MCP tools, all behind the approval gate."""
     print(f"[persona] {PERSONAS[persona]} ({persona})", file=sys.stderr)
     skills = load_skills(persona, SKILLS_DIR)
     print(f"[skills] available: {[s.name for s in skills] or 'none'}", file=sys.stderr)
-    provider = CombinedTools(SkillTools(skills), files, toolbox)
+    provider = CombinedTools(SkillTools(skills), files, shell, toolbox)
     tools = gate(provider) if provider.definitions() else None
     tracer.event(
         "agent_start",
@@ -83,7 +98,7 @@ def new_agent(persona, toolbox=None, gate=GatedTools, files=None, tracer=NullTra
 def parse_args(argv):
     parser = argparse.ArgumentParser(
         prog="qa_harness",
-        description="Claude agent with file tools and MCP tools (Jira, Discord). "
+        description="Claude agent with file tools, bash and MCP tools (Jira, Discord). "
         "Read-only tools run freely; tools that change data ask first.",
     )
     parser.add_argument(
@@ -188,6 +203,10 @@ def session(args, persona, one_shot, prompt, tracer):
         print(f"[files] root: {files.root}", file=sys.stderr)
         print(f"[files] protected: {files.protected_summary()}", file=sys.stderr)
 
+    shell = build_shell_tools()
+    if shell is not None:
+        print("[bash] read-only git runs freely; other commands ask; git commit/push and .env are refused", file=sys.stderr)
+
     def gate(provider):
         return GatedTools(
             provider,
@@ -198,7 +217,7 @@ def session(args, persona, one_shot, prompt, tracer):
         )
 
     def make_agent(persona):
-        return new_agent(persona, toolbox, gate, files, tracer)
+        return new_agent(persona, toolbox, gate, files, tracer, shell)
 
     try:
         agent = make_agent(persona)

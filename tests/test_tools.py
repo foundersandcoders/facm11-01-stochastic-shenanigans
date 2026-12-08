@@ -63,3 +63,21 @@ def test_read_only_comes_from_the_owning_provider():
 
 def test_providers_without_read_only_info_count_as_writes():
     assert not CombinedTools(NoReadOnlyInfo()).is_read_only("x")
+
+
+class PerCall(Provider):
+    def is_read_only_call(self, name, arguments):
+        return arguments.get("command") == "git status"
+
+    def refusal(self, name, arguments):
+        return "no" if arguments.get("command") == "git push" else None
+
+
+def test_per_call_read_only_and_refusal_come_from_the_owning_provider():
+    combined = CombinedTools(Provider("read_file", read_only={"read_file"}), PerCall("bash"))
+    assert combined.is_read_only_call("bash", {"command": "git status"})
+    assert not combined.is_read_only_call("bash", {"command": "ls"})
+    assert combined.is_read_only_call("read_file", {})  # falls back to is_read_only
+    assert combined.refusal("bash", {"command": "git push"}) == "no"
+    assert combined.refusal("read_file", {"path": "x"}) is None
+    assert combined.refusal("unknown", {}) is None

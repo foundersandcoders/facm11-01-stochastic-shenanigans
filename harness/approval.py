@@ -6,8 +6,11 @@ patterns hide tools from the model entirely. Patterns are fnmatch globs over
 the exposed tool name, e.g. "jira__*" or "*__jira_add_comment".
 
 GatedTools wraps any provider with definitions()/call(), so the agent loop is
-unchanged. The provider may also offer is_read_only(name); without it every
-tool counts as a write.
+unchanged. The provider may also offer is_read_only(name), or
+is_read_only_call(name, arguments) when it depends on the arguments (bash);
+without either every tool counts as a write. It may offer refusal(name,
+arguments) -> reason or None: a refused call is never asked about or run, even
+with --allow or --yolo.
 """
 
 import json
@@ -39,7 +42,10 @@ class GatedTools:
     def _call(self, name, arguments):
         if self._denied(name):
             return f"Tool {name} is disabled by --deny.", True, False
-        if not self._needs_approval(name):
+        refusal = getattr(self._tools, "refusal", None)
+        if refusal and (reason := refusal(name, arguments)):
+            return reason, True, False
+        if not self._needs_approval(name, arguments):
             return (*self._tools.call(name, arguments), True)
         if self._ask is None:
             return (
@@ -52,9 +58,12 @@ class GatedTools:
             return f"The user declined to run {name}.", True, False
         return (*self._tools.call(name, arguments), True)
 
-    def _needs_approval(self, name):
+    def _needs_approval(self, name, arguments):
         if self._yolo or _matches(name, self._allow):
             return False
+        per_call = getattr(self._tools, "is_read_only_call", None)
+        if per_call:
+            return not per_call(name, arguments)
         is_read_only = getattr(self._tools, "is_read_only", None)
         return not (is_read_only and is_read_only(name))
 
