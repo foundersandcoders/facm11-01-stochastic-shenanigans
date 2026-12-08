@@ -3,7 +3,7 @@ FACM11 Stochastic Shenanigans, project 1
 
 ## Agent harness
 
-A minimal agent loop on the Claude API (`claude-opus-5-5`). Prompt in, streamed output out, conversation history kept between turns. Tools are the built-in [file tools](#file-tools), plus optional [MCP integrations](#mcp-integrations).
+A minimal agent loop on the Claude API (`claude-opus-5-5`). Prompt in, streamed output out, conversation history kept between turns. Tools are the built-in [file tools](#file-tools) and [bash tool](#bash-tool), plus optional [MCP integrations](#mcp-integrations).
 
 ```bash
 uv tool install --editable .       # installs the `qa_harness` command globally
@@ -53,6 +53,16 @@ In a terminal you get a welcome panel, an arrow-key persona picker, formatted an
 
 MCP servers' stderr (startup banners, tracebacks) goes to `~/.local/state/qa_harness/logs/mcp-<server>.log` rather than the terminal. Set `QA_HARNESS_LOG_DIR` to change the location. The CLI prints the path on startup.
 
+### Tracing
+
+Every session writes a JSON Lines trace (prompts, model responses, tool calls, errors with tracebacks) to `~/.local/state/qa_harness/traces/`, or `QA_HARNESS_TRACE_DIR`. The CLI prints the file's path on startup, and again if it crashes. `--no-trace` turns it off. Event types are listed in `harness/trace.py`.
+
+```bash
+jq -r 'select(.event == "error") | .traceback' <file>.jsonl   # why did it crash?
+```
+
+Like Claude Code's `cleanupPeriodDays`, traces older than `QA_HARNESS_TRACE_RETENTION_DAYS` (default 30) are deleted at startup. Traces hold prompts, tool results and Jira content; they stay on your machine.
+
 Run the unit tests (no API key or network needed):
 
 ```bash
@@ -76,6 +86,22 @@ Some files are refused outright, before the approval prompt, so answering `y` by
 | Your own globs: `--protect 'docs/**'` (repeatable) | yes | no |
 
 Checks use the real path, so `..` and symlinks don't get around them. The dotted rule only looks at the path inside the folder `qa_harness` was started in, so starting it inside a dotted folder (e.g. a worktree under `.claude/`) still works. The start-up line `[files] protected: ...` lists what's in force. This guards the file tools only. For a hard guarantee, run the harness as a user or in a container that can't write those paths or read `.env`.
+
+## Bash tool
+
+`harness/shell.py` gives every persona a `bash` tool that runs a command in the folder `qa_harness` was started in. It works like [Pi](https://github.com/earendil-works/pi)'s plan mode: an allowlist of read-only commands runs freely and everything else needs approval.
+
+| Command | What happens |
+|---|---|
+| Read-only git, written plainly: `git status`, `diff`, `log`, `show`, `blame`, `ls-files`, `rev-parse`, `merge-base`, `shortlog`, `describe`, `branch` (listing only) | Runs at once, with no approval. It is split with `shlex` and run as `git --no-pager ...` **without a shell**, so it cannot chain other commands. |
+| The same with shell syntax (`\|`, `;`, `&&`, `>`, `$(...)`, backticks), git options that write files or run programs (`--output`, `--ext-diff`, `--no-index`, `-O`), or global options (`git -C`, `git -c`) | Asks first, like any other command. |
+| Anything else (`uv run pytest`, `npm test`, `ls`...) | Asks first, then runs in `bash -c`. |
+| git commands that change history, the index, the working tree or a remote (`commit`, `push`, `pull`, `merge`, `rebase`, `reset`, `checkout`, `switch`, `restore`, `stash`, `add`, `rm`, `clean`, `branch -D`...) | **Refused**, before the prompt and even with `--yolo` or `--allow bash`. The personas never commit or push. |
+| Anything that names a `.env` secret file (`cat .env`, `git show HEAD:.env`) | **Refused**, like the file tools. |
+
+Every command runs with stdin closed, a 2-minute timeout (the agent can ask for up to 10 minutes), and output trimmed to 30,000 characters. Its environment drops every variable set in `.env` and every variable whose name looks secret (`*KEY*`, `*TOKEN*`, `*SECRET*`, `*PASSWORD*`, `*AUTH*`...), so `env` can't print your API keys.
+
+The refusals stop mistakes, but they **are not a security boundary**. An approved `sh -c "..."`, a script or an alias can get around them. An approved command can also write any file, including files the file tools protect. Read each command before you answer `y`. To take the tool away: `--deny bash`. For a hard guarantee, run the harness in a container.
 
 ## MCP integrations
 

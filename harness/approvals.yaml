@@ -20,6 +20,7 @@ tools:
   edit_file:             "Change {path}"
   load_skill:            "Use the “{name}” skill"
   load_template:         "Open the “{name}” template"
+  bash:                  "Run a terminal command"
   jira_get_issue:        "Look up {issue_key}"
   jira_search:           "Search for issues"
   jira_create_issue:     "Create a new {issue_type} in {project_key}"
@@ -48,6 +49,7 @@ labels:
   new_string: With
   channelid: Channel
   message: Message
+  command: Command
 
 # Arguments that only matter to the machine. Still visible under [d] Details.
 hidden:
@@ -62,6 +64,7 @@ hidden:
   - limit
   - offset
   - replace_all
+  - timeout
 
 # Tools whose name contains one of these words (or that are listed under
 # `dangerous_tools`) get a red box and must be confirmed by typing "yes".

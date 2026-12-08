@@ -1,8 +1,23 @@
+import os
+
 import pytest
 
 import harness.__main__ as cli
 from harness.skills import SKILLS_DIR as REPO_SKILLS_DIR
 from skill_helpers import make_skill
+
+REAL_BUILD_SHELL_TOOLS = cli.build_shell_tools  # the autouse fixture below replaces it
+
+
+def test_bash_hides_what_the_harness_loaded_from_its_own_env(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # the project folder has no .env of its own
+    monkeypatch.setattr(cli, "dotenv_names", lambda: {"JIRA_URL"})
+    monkeypatch.setenv("JIRA_URL", "https://example.atlassian.net")
+    monkeypatch.setenv("HARMLESS", "1")
+
+    text, _ = REAL_BUILD_SHELL_TOOLS().call("bash", {"command": "env"})
+
+    assert "JIRA_URL" not in text and "HARMLESS=1" in text
 
 
 class FakeAgent:
@@ -11,14 +26,17 @@ class FakeAgent:
         self.tools = None
         self.created = []  # (tools, system) for every Agent the CLI builds
 
-    def build(self, tools=None, system=None):
+    def build(self, tools=None, system=None, tracer=None):
         """Stands in for the Agent constructor: records its arguments, returns self."""
         self.tools = tools
+        self.tracer = tracer
         self.created.append((tools, system))
         return self
 
     def run(self, prompt, on_text):
         self.prompts.append(prompt)
+        if prompt == "crash":
+            raise RuntimeError("boom")
         on_text(f"echo:{prompt}")
         return "end_turn"
 
@@ -34,9 +52,23 @@ def agent(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def trace_dir(tmp_path, monkeypatch):
+    """Traces go to a temp dir, never the real ~/.local/state."""
+    directory = tmp_path / "traces"
+    monkeypatch.setenv("QA_HARNESS_TRACE_DIR", str(directory))
+    return directory
+
+
+@pytest.fixture(autouse=True)
 def no_file_tools(monkeypatch):
     """By default the CLI offers no file tools; the file-tools tests below turn them on."""
     monkeypatch.setattr(cli, "build_file_tools", lambda protect=(): None)
+
+
+@pytest.fixture(autouse=True)
+def no_shell_tools(monkeypatch):
+    """By default the CLI offers no bash tool; the bash tests below turn it on."""
+    monkeypatch.setattr(cli, "build_shell_tools", lambda: None)
 
 
 @pytest.fixture(autouse=True)
@@ -231,9 +263,9 @@ def toolbox(agent, monkeypatch):
     seen = {}
     monkeypatch.setattr(cli, "build_toolbox", lambda: box)
 
-    def build(tools=None, system=None):
+    def build(tools=None, system=None, tracer=None):
         seen.setdefault("tools", tools)
-        return agent.build(tools, system)
+        return agent.build(tools, system, tracer)
 
     monkeypatch.setattr(cli, "Agent", build)
     box.seen = seen
@@ -284,9 +316,9 @@ def systems(agent, monkeypatch):
     """The system prompt of every Agent the CLI creates."""
     seen = []
 
-    def build(tools=None, system=None):
+    def build(tools=None, system=None, tracer=None):
         seen.append(system)
-        return agent.build(tools, system)
+        return agent.build(tools, system, tracer)
 
     monkeypatch.setattr(cli, "Agent", build)
     return seen
@@ -589,3 +621,115 @@ def test_start_up_lists_the_protected_paths(file_root, agent, monkeypatch, capsy
     banner = capsys.readouterr().err
     assert "[files] protected: .env* (no read)" in banner
     assert ".* (dotted)" in banner and "pyproject.toml, uv.lock, docs/**" in banner
+
+
+# --- tracing --------------------------------------------------------------------
+
+
+def trace_events(directory):
+    [path] = directory.glob("*.jsonl")
+    return [json.loads(line) for line in path.read_text().splitlines()]
+
+
+def test_sessions_are_traced_by_default(agent, trace_dir, capsys):
+    with pytest.raises(SystemExit):
+        cli.main(["dev", "-p", "hi"])
+
+    [event] = trace_events(trace_dir)  # the fake agent writes nothing itself
+    assert event["event"] == "agent_start" and event["persona"] == "dev"
+    assert agent.tracer is not None
+    assert f"[trace] {trace_dir}" in capsys.readouterr().err
+
+
+def test_no_trace_writes_nothing(agent, trace_dir):
+    with pytest.raises(SystemExit):
+        cli.main(["dev", "-p", "hi", "--no-trace"])
+
+    assert not trace_dir.exists()
+
+
+def test_a_crash_is_traced_with_its_traceback(agent, trace_dir, monkeypatch, capsys):
+    feed(monkeypatch, "crash")
+
+    with pytest.raises(RuntimeError):
+        cli.main(["dev"])
+
+    error = [e for e in trace_events(trace_dir) if e["event"] == "error"][-1]
+    assert error["where"] == "main" and error["type"] == "RuntimeError"
+    assert "boom" in error["traceback"]
+    assert "[trace] crashed; see" in capsys.readouterr().err
+
+
+def old_trace(trace_dir, name, days):
+    import os
+    import time
+
+    trace_dir.mkdir(parents=True, exist_ok=True)
+    path = trace_dir / f"{name}.jsonl"
+    path.write_text("{}\n")
+    then = time.time() - days * 86400
+    os.utime(path, (then, then))
+    return path
+
+
+def test_startup_removes_old_traces_even_with_no_trace(agent, trace_dir, monkeypatch):
+    monkeypatch.setenv("QA_HARNESS_TRACE_RETENTION_DAYS", "7")
+    old, recent = old_trace(trace_dir, "old", 8), old_trace(trace_dir, "recent", 6)
+
+    with pytest.raises(SystemExit):
+        cli.main(["dev", "-p", "hi", "--no-trace"])
+
+    assert not old.exists() and recent.exists()
+
+
+def test_an_unwritable_trace_dir_does_not_stop_the_harness(agent, tmp_path, monkeypatch, capsys):
+    blocker = tmp_path / "a-file"
+    blocker.write_text("")
+    monkeypatch.setenv("QA_HARNESS_TRACE_DIR", str(blocker / "traces"))
+
+    with pytest.raises(SystemExit) as exc:
+        cli.main(["dev", "-p", "hi"])
+
+    assert exc.value.code == 0
+    assert "[trace] disabled" in capsys.readouterr().err
+
+
+# --- bash tool ---------------------------------------------------------------
+
+
+@pytest.fixture
+def shell_root(file_root, monkeypatch):
+    monkeypatch.setattr(cli, "build_shell_tools", lambda: cli.ShellTools(file_root, env={"PATH": os.environ["PATH"]}))
+    return file_root
+
+
+def test_bash_sits_between_file_and_mcp_tools(skills_dir, shell_root, toolbox, monkeypatch, capsys):
+    feed(monkeypatch, "/exit")
+
+    cli.main(["qa"])
+
+    assert tool_names(toolbox.seen["tools"]) == (
+        ["load_skill", "load_template"] + FILE_TOOLS + ["bash", "jira__get", "jira__create"]
+    )
+    assert "[bash]" in capsys.readouterr().err
+
+
+def test_one_shot_runs_read_only_git_but_not_unapproved_or_blocked_commands(shell_root, agent):
+    results = {}
+
+    def run(prompt, on_text):
+        for command in ("git status", "ls", "git commit -m x"):
+            results[command] = agent.tools.call("bash", {"command": command})
+        return "end_turn"
+
+    agent.run = run
+    with pytest.raises(SystemExit):
+        cli.main(["dev", "-p", "go"])
+
+    assert "(exit code" in results["git status"][0]  # it ran (shell_root is not a repo)
+    assert results["ls"] == (
+        "Not run: bash can change data and was not approved. "
+        "Tell the user to rerun with --allow 'bash' (or --yolo) to permit it.",
+        True,
+    )
+    assert results["git commit -m x"][0].startswith("Refused: `git commit`")

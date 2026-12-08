@@ -443,12 +443,11 @@ class ShowProgress:
     def __init__(self, tools):
         self._tools = tools
 
-    def definitions(self):
-        return self._tools.definitions()
-
-    def is_read_only(self, name):
-        is_read_only = getattr(self._tools, "is_read_only", None)
-        return bool(is_read_only and is_read_only(name))
+    def __getattr__(self, name):
+        """Everything else (definitions, is_read_only, is_read_only_call,
+        refusal, ...) is the wrapped provider's, including whether it exists:
+        the approval gate checks for optional methods with getattr."""
+        return getattr(self._tools, name)
 
     def call(self, name, arguments):
         current = _reply

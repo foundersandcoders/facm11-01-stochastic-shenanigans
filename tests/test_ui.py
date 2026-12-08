@@ -409,3 +409,20 @@ def test_text_after_a_refused_tool_starts_a_new_block(styled_out, capsys):
         reply.write("Done.")
     out = capsys.readouterr().out
     assert "update its type Done" not in out and "Done." in out
+
+
+def test_show_progress_keeps_optional_provider_methods_optional():
+    class Shell:
+        def is_read_only_call(self, name, arguments):
+            return arguments["command"] == "git status"
+
+        def refusal(self, name, arguments):
+            return None
+
+    class Plain:
+        pass
+
+    progress = ui.ShowProgress(Shell())
+    assert progress.is_read_only_call("bash", {"command": "git status"}) is True
+    assert progress.refusal("bash", {}) is None
+    assert getattr(ui.ShowProgress(Plain()), "is_read_only_call", None) is None

@@ -17,23 +17,26 @@ import json
 import logging
 import os
 import sys
+from datetime import datetime
 from pathlib import Path
 
 import anthropic
 
-from dotenv import load_dotenv
+from dotenv import dotenv_values, find_dotenv, load_dotenv
 from rich_argparse import RichHelpFormatter
 
 from harness import theme as themes
 from harness import ui
-from harness.agent import Agent
+from harness.agent import MODEL, Agent
 from harness.approval import GatedTools, ask_in_terminal
 from harness.describe import describe
 from harness.files import FileTools
 from harness.mcp import build_toolbox
+from harness.shell import ShellTools
 from harness.skills import SKILLS_DIR, SkillTools, render_index
 from harness.skills import load as load_skills
 from harness.tools import CombinedTools
+from harness.trace import NullTracer, Tracer, cleanup, default_trace_dir
 
 EXIT_OK, EXIT_ERROR, EXIT_INCOMPLETE = 0, 1, 3
 PERSONAS = {"qa": "QA Refinement Agent", "dev": "Developer Agent"}
@@ -62,19 +65,40 @@ def build_file_tools(protect=()):
     return FileTools(Path.cwd(), protect=protect)
 
 
-def new_agent(persona, toolbox=None, gate=GatedTools, files=None):
+def build_shell_tools():
+    """The bash tool, run in the directory qa_harness was started in (see
+    harness/shell.py). Commands never see what load_dotenv() loaded from the
+    harness's .env, which is not always the .env of the folder they run in."""
+    return ShellTools(Path.cwd(), hide=dotenv_names())
+
+
+def dotenv_names():
+    """Names of the variables in the .env that load_dotenv() reads. Must be
+    called from this module: find_dotenv() searches up from the caller's file."""
+    path = find_dotenv()
+    return set(dotenv_values(path)) if path else set()
+
+
+def new_agent(persona, toolbox=None, gate=GatedTools, files=None, tracer=NullTracer(), shell=None):
     """A fresh agent for the persona. Skills are re-read from disk every time, so a
     /use switch (or a restart) picks up the persona's current skills. The agent's
     tools are load_skill / load_template (if the persona has skills), then the
-    file tools, then the MCP tools, all behind the approval gate."""
+    file tools, then bash, then the MCP tools, all behind the approval gate."""
     ui.info("persona", f"{PERSONAS[persona]} ({persona})", "Working with", PERSONAS[persona])
     skills = load_skills(persona, SKILLS_DIR)
     names = [s.name for s in skills]
     ui.info("skills", f"available: {names or 'none'}", "Skills", ", ".join(names) or "none")
-    provider = CombinedTools(SkillTools(skills), files, toolbox)
+    provider = CombinedTools(SkillTools(skills), files, shell, toolbox)
     # ShowProgress sits inside the gate: the spinner names a tool only once it's approved.
     tools = gate(ui.ShowProgress(provider)) if provider.definitions() else None
-    return Agent(tools=tools, system=build_system(persona, skills))
+    tracer.event(
+        "agent_start",
+        persona=persona,
+        model=MODEL,
+        skills=names,
+        tools=[d["name"] for d in tools.definitions()] if tools else [],
+    )
+    return Agent(tools=tools, system=build_system(persona, skills), tracer=tracer)
 
 
 def parse_args(argv):
@@ -83,7 +107,7 @@ def parse_args(argv):
     parser = argparse.ArgumentParser(
         prog="qa_harness",
         formatter_class=RichHelpFormatter,
-        description="Claude agent with file tools and MCP tools (Jira, Discord). "
+        description="Claude agent with file tools, bash and MCP tools (Jira, Discord). "
         "Read-only tools run freely; tools that change data ask first.",
     )
     parser.add_argument(
@@ -121,12 +145,17 @@ def parse_args(argv):
     )
     parser.add_argument(
         "--verbose", action="store_true",
-        help="also show technical details at startup (MCP log folder, protected files)",
+        help="also show technical details at startup (MCP log folder, protected files, trace file)",
     )
     parser.add_argument(
         "--theme", metavar="NAME_OR_FILE",
         help=f"colour theme: a bundled name ({', '.join(themes.available())}) or a .yaml file; "
         f"default ${themes.ENV_VAR}, then your theme file, then {themes.DEFAULT}",
+    )
+    parser.add_argument(
+        "--no-trace", dest="trace", action="store_false",
+        help="don't write a trace file (by default every session is traced to "
+        "$QA_HARNESS_TRACE_DIR or ~/.local/state/qa_harness/traces)",
     )
     args = parser.parse_args(argv)
     if args.json and args.prompt is None:
@@ -157,16 +186,48 @@ def main(argv=None):
     if not one_shot:
         ui.paint_terminal()  # interactive only; restored below and at exit
     try:
-        session(args, one_shot, prompt)
+        start_session(args, one_shot, prompt)
     finally:
         ui.restore_terminal()
 
 
-def session(args, one_shot, prompt):
+def start_session(args, one_shot, prompt):
+    """Pick the persona, start the trace, run the session."""
     persona = args.persona or choose_persona()
     if persona is None:  # Ctrl-D at the menu
         return
 
+    tracer = start_tracer(args, persona)
+    try:
+        session(args, persona, one_shot, prompt, tracer)
+    except Exception as exc:  # the crash this trace exists for
+        tracer.error("main", exc)
+        if tracer.path:
+            ui.status("trace", f"crashed; see {tracer.path}")
+        raise
+    finally:
+        tracer.close()
+
+
+def start_tracer(args, persona):
+    """Delete old traces (like Claude Code's cleanupPeriodDays), then return a
+    Tracer for this session, or a NullTracer with --no-trace or if the trace
+    file can't be opened."""
+    directory = default_trace_dir()
+    cleanup(directory, int(os.environ.get("QA_HARNESS_TRACE_RETENTION_DAYS", 30)))
+    if not args.trace:
+        return NullTracer()
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    try:
+        tracer = Tracer(directory / f"{stamp}-{os.getpid()}-{persona}.jsonl")
+    except OSError as exc:
+        ui.status("trace", f"disabled, can't open trace file: {exc}")
+        return NullTracer()
+    ui.info("trace", str(tracer.path), "Trace file", tracer.path, technical=True)
+    return tracer
+
+
+def session(args, persona, one_shot, prompt, tracer):
     toolbox = build_toolbox()  # None when no MCP server is configured
     if toolbox is None:
         ui.info(
@@ -182,6 +243,13 @@ def session(args, one_shot, prompt):
         ui.info("files", f"root: {files.root}", "Project folder", files.root)
         ui.info("files", f"protected: {files.protected_summary()}", "Protected", files.protected_summary(), technical=True)
 
+    shell = build_shell_tools()
+    if shell is not None:
+        ui.info(
+            "bash", "read-only git runs freely; other commands ask; git commit/push and .env are refused",
+            "Terminal commands", "read-only git runs freely, others ask first",
+        )
+
     def gate(provider):
         return GatedTools(
             provider,
@@ -193,7 +261,7 @@ def session(args, one_shot, prompt):
         )
 
     def make_agent(persona):
-        return new_agent(persona, toolbox, gate, files)
+        return new_agent(persona, toolbox, gate, files, tracer, shell)
 
     try:
         agent = make_agent(persona)
