@@ -39,6 +39,18 @@ test.describe('checkout', () => {
     await expect(summary.getByTestId('vat')).toHaveText('£4.83');
   });
 
+  test('delivery options show what they cost for this cart', async ({ page }) => {
+    await toCheckout(page, 'breakfast-tea'); // £14: under the free-shipping threshold
+    await expect(page.getByTestId('ship-standard-price')).toHaveText('£5.95');
+    await expect(page.getByTestId('ship-express-price')).toHaveText('£14.95');
+
+    await addToCart(page, 'resin-die', { option: 'D20', qty: 10 }); // +£120
+    await page.getByTestId('drawer-checkout').click();
+    await expect(page.getByTestId('ship-standard-price')).toHaveText('FREE');
+    await expect(page.getByTestId('ship-express-price')).toHaveText('£14.95');
+    await expect(page.getByTestId('checkout-summary').getByTestId('shipping')).toHaveText('FREE');
+  });
+
   test('submitting an empty form shows every field error, focuses the first, and keeps the cart', async ({ page }) => {
     await toCheckout(page);
     await page.getByTestId('place-order').click();

@@ -3,6 +3,7 @@ import { api, ApiError } from '../api.js';
 import { state } from '../state.js';
 import { art } from '../art.js';
 import { totalsTable } from '../components.js';
+import { shippingCost } from '../../../src/lib/pricing.js';
 
 function field({ id, name, label, type = 'text', autocomplete, autocapitalize, placeholder, inputmode, maxlength, value = '' }) {
   const errId = `${id}-err`;
@@ -27,10 +28,21 @@ export default async function checkout() {
   const formError = h('p', { class: 'form-error', role: 'alert', 'data-testid': 'form-error' });
   const submit = h('button', { type: 'submit', class: 'btn btn--big', 'data-testid': 'place-order' }, 'Place order');
 
+  const shipPrices = new Map(methods.map((m) => [m.id, h('strong', { 'data-testid': `ship-${m.id}-price` })]));
   const shipRadios = methods.map((m, i) =>
     h('label', { class: 'ship' },
       h('input', { type: 'radio', name: 'shippingMethod', value: m.id, checked: i === 0, 'data-testid': `ship-${m.id}` }),
-      h('span', null, m.label), h('strong', null, money(m.price))));
+      h('span', null, m.label), shipPrices.get(m.id)));
+
+  // Each option shows what it would cost for this cart, so a free option says FREE.
+  function priceShipOptions(c) {
+    const discountedSubtotal = c.totals.subtotal - c.totals.discount;
+    for (const [method, el] of shipPrices) {
+      const cost = shippingCost({ method, discountedSubtotal, discount: c.discount });
+      el.textContent = cost === 0 ? 'FREE' : money(cost);
+    }
+  }
+  priceShipOptions(cart);
 
   const form = h('form', { class: 'checkout__form', novalidate: true, 'data-testid': 'checkout-form' },
     h('fieldset', null, h('legend', null, '1 · Contact'),
@@ -80,6 +92,7 @@ export default async function checkout() {
     try {
       c = await api.quote(get(form, 'shippingMethod') || 'standard');
     } catch { /* keep the last known cart */ }
+    priceShipOptions(c);
     append(clear(summary), [
       h('h2', null, 'Order summary'),
       h('ul', { class: 'mini' }, c.lines.map((l) => h('li', { 'data-testid': 'summary-line' },

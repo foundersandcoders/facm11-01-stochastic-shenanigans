@@ -252,7 +252,7 @@ main { min-height: 70vh; }
 .field--bad input { border-color: #b3200b; background: #fff1ee; }
 .field__error { color: #b3200b; font: 700 .8rem var(--mono); margin: .3rem 0 0; min-height: 0; }
 .field-row { display: flex; gap: .8rem; }
-.field-row .field:nth-child(2) { flex: .6; }
+.field-row .field label { white-space: nowrap; }
 .ship { display: grid; grid-template-columns: auto 1fr auto; gap: .8rem; align-items: center; padding: .8rem; margin-top: .7rem; border: 2px solid var(--ink); border-radius: 10px; cursor: pointer; background: #fff; font: 600 .9rem var(--mono); }
 .ship:has(input:checked) { background: var(--c2); box-shadow: var(--shadow-sm); }
 .ship input { accent-color: var(--ink); width: 1.1rem; height: 1.1rem; }
