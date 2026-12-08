@@ -1,0 +1,277 @@
+<!doctype html><html lang="en-GB"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Stochastic Shenanigans – FACM11 Week 7</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400..700&display=swap"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
+<style>
+* { margin:0 }
+html,body { height:100%; background:#0d131c; overflow:hidden }
+#stage { position:absolute; left:50%; top:50%; width:1920px; height:1080px; transform-origin:0 0 }
+#stage > section { position:absolute; left:0; top:0; width:1920px; height:1080px; overflow:hidden; display:none }
+#stage > section.on { display:flex }
+section aside { display:none }
+x-shape[kind="arrow-down"] { display:block; clip-path:polygon(25% 0,75% 0,75% 55%,100% 55%,50% 100%,0 55%,25% 55%) }
+:root {
+  --ink: #15202E;
+  --paper: #F6F4EE;
+  --paper2: #EAE6DA;
+  --card: #FDFCF9;
+  --muted: #4A5566;
+  --line: #C9C2B0;
+  --orange: #B93E0B;
+  --orange-tint: #FBE2D2;
+  --blue: #1E4FA8;
+  --blue-tint: #DDE6F6;
+  --on-dark: #F6F4EE;
+  --on-dark-muted: #C9D2DE;
+  --orange-light: #F5A472;
+  --head: 'Space Grotesk', Arial, sans-serif;
+  --text: 'Inter', Arial, sans-serif;
+}
+
+body { font-family: var(--text); color: var(--ink); }
+
+section {
+  padding: 128px;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--text);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+section.tone2 { background: var(--paper2); }
+
+/* type scale: 160 / 64 / 36 / 28 / 24 */
+.eyebrow { font-family: var(--head); font-size: 24px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: var(--orange); margin: 0 0 12px 0; }
+.title { font-family: var(--head); font-size: 64px; font-weight: 700; line-height: 1.05; color: var(--ink); margin: 0; }
+.pitch { font-size: 36px; line-height: 1.25; color: var(--muted); margin: 8px 0 0 0; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+.stage { animation: rise 420ms ease-out both; animation-delay: calc(var(--i) * 90ms); }
+
+/* ---------- slide 1: harness diagram ---------- */
+.s1-body { display: flex; flex-direction: row; gap: 64px; margin-top: 32px; flex: 1; }
+.diagram { width: 1100px; display: flex; flex-direction: column; }
+.row { display: flex; flex-direction: row; gap: 16px; }
+.node { flex: 1; display: flex; flex-direction: row; align-items: center; gap: 24px; padding: 12px 20px; background: var(--card); border: 2px solid var(--line); border-radius: 10px; }
+.node .n-name { width: 240px; font-family: var(--head); font-size: 28px; font-weight: 700; line-height: 1.25; margin: 0; color: var(--ink); }
+.node .n-note { flex: 1; font-size: 24px; line-height: 1.3; margin: 0; color: var(--muted); }
+.node.hot { background: var(--orange-tint); border: 3px solid var(--orange); }
+.node.hot .n-name { color: var(--orange); }
+.node.hot .n-note { color: var(--ink); }
+.trace { width: 200px; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--line); border-radius: 10px; }
+.trace p { font-size: 24px; font-weight: 600; color: var(--muted); margin: 0; }
+.tools { display: flex; flex-direction: row; gap: 16px; }
+.tool { flex: 1; padding: 12px 14px; background: var(--paper2); border: 2px solid var(--line); border-radius: 10px; }
+.tool .n-name { font-family: var(--head); font-size: 28px; font-weight: 700; line-height: 1.2; margin: 0 0 4px 0; color: var(--ink); }
+.tool .n-note { font-size: 24px; line-height: 1.3; margin: 0; color: var(--muted); }
+.base { flex: 1; padding: 12px 20px; background: var(--card); border: 2px solid var(--line); border-radius: 10px; }
+.base .n-name { font-family: var(--head); font-size: 28px; font-weight: 700; line-height: 1.2; margin: 0 0 2px 0; color: var(--ink); }
+.base .n-note { font-size: 24px; line-height: 1.3; margin: 0; color: var(--muted); }
+.base.hot { background: var(--orange-tint); border: 3px solid var(--orange); }
+.base.hot .n-name { color: var(--orange); }
+.base.hot .n-note { color: var(--ink); }
+.down { display: flex; justify-content: center; padding: 3px 0; }
+.down x-shape { width: 16px; height: 20px; background: var(--muted); }
+
+.points { flex: 1; display: flex; flex-direction: column; gap: 36px; }
+.point { display: flex; flex-direction: row; gap: 20px; }
+.point .num { width: 44px; font-family: var(--head); font-size: 36px; font-weight: 700; line-height: 1.2; color: var(--orange); margin: 0; }
+.point .txt { flex: 1; font-family: var(--head); font-size: 36px; font-weight: 600; line-height: 1.2; color: var(--ink); margin: 0; }
+
+/* ---------- slide 2: external tools ---------- */
+.s2-body { display: flex; flex-direction: row; gap: 64px; margin-top: 48px; flex: 1; }
+.sources { flex: 1; display: flex; flex-direction: column; }
+.src { display: flex; flex-direction: row; gap: 32px; padding: 28px 0; border-top: 2px solid var(--line); }
+.src.last { border-bottom: 2px solid var(--line); }
+.src .s-name { width: 380px; font-family: var(--head); font-size: 36px; font-weight: 700; line-height: 1.2; margin: 0; color: var(--ink); }
+.src .s-note { flex: 1; font-size: 28px; line-height: 1.35; margin: 0; color: var(--muted); }
+.stat { width: 560px; box-sizing: border-box; padding: 48px; background: var(--ink); border-radius: 16px; display: flex; flex-direction: column; justify-content: center; }
+.stat .eyebrow { color: var(--orange-light); }
+.stat .big { font-family: var(--head); font-size: 160px; font-weight: 700; line-height: 1; color: var(--on-dark); margin: 8px 0 16px 0; }
+.stat .cap { font-size: 28px; line-height: 1.35; color: var(--on-dark-muted); margin: 0; }
+.stat .why { font-family: var(--head); font-size: 28px; font-weight: 600; line-height: 1.35; color: var(--orange-light); margin: 32px 0 0 0; }
+
+/* ---------- slide 3: guardrails and evals ---------- */
+.cols { display: flex; flex-direction: row; gap: 32px; margin-top: 40px; }
+.col { flex: 1; padding: 28px 32px; background: var(--card); border-radius: 12px; border-top: 8px solid var(--line); }
+.col.guides { border-top: 8px solid var(--blue); }
+.col.sensors { border-top: 8px solid var(--orange); }
+.col.evals { border-top: 8px solid var(--ink); }
+.col h3 { font-family: var(--head); font-size: 36px; font-weight: 700; line-height: 1.1; margin: 0; color: var(--ink); }
+.col .col-sub { font-size: 24px; font-weight: 600; margin: 4px 0 16px 0; color: var(--muted); }
+.col.guides .col-sub { color: var(--blue); }
+.col.sensors .col-sub { color: var(--orange); }
+.col ul { margin: 0; padding-left: 32px; font-size: 28px; line-height: 1.3; color: var(--ink); }
+.col li { margin: 0 0 10px 0; }
+.col .ev { font-size: 28px; line-height: 1.3; margin: 0 0 10px 0; color: var(--ink); }
+.col .ph { font-size: 24px; font-weight: 600; line-height: 1.3; margin: 0 0 16px 0; padding: 6px 14px; border: 2px dashed var(--orange); border-radius: 8px; color: var(--orange); }
+.policy { display: flex; flex-direction: row; align-items: center; gap: 24px; margin-top: 28px; padding: 16px 24px; border: 2px dashed var(--muted); border-radius: 12px; background: var(--paper); }
+.policy .tag { font-family: var(--head); font-size: 24px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: var(--on-dark); background: var(--orange); padding: 6px 14px; border-radius: 6px; margin: 0; }
+.policy .p-txt { flex: 1; font-size: 28px; line-height: 1.3; margin: 0; color: var(--ink); }
+
+#notes { position:fixed; left:0; right:0; bottom:0; max-height:45vh; overflow:auto; background:#15202E; color:#F6F4EE;
+  font:18px/1.5 Inter,Arial,sans-serif; padding:16px 24px; white-space:pre-wrap; display:none; z-index:5 }
+body.shownotes #notes { display:block }
+#hint { position:fixed; right:12px; bottom:8px; color:#8a96a8; font:13px Arial,sans-serif; z-index:6 }
+</style></head><body>
+<div id="stage"><section id="harness">
+<h1 class="title">Stochastic Shenanigans</h1>
+<p class="pitch">One Jira ticket, two agents: one plans the tests, one writes them, a person approves.</p>
+<div class="s1-body">
+<div class="diagram">
+<div class="row stage" style="--i:0"><div class="node"><p class="n-name">qa_harness CLI</p><p class="n-note">you pick qa or dev · -p --json for scripts and CI</p></div></div>
+<div class="down"><x-shape kind="arrow-down"></x-shape></div>
+<div class="row stage" style="--i:1"><div class="node"><p class="n-name">System prompt</p><p class="n-note">persona → rules → skills index · fixed, so the cache hits</p></div></div>
+<div class="down"><x-shape kind="arrow-down"></x-shape></div>
+<div class="row stage" style="--i:2"><div class="node"><p class="n-name">Agent loop</p><p class="n-note">streams, runs tools · ≤ 25 calls a prompt</p></div><div class="trace"><p>→ JSONL trace</p></div></div>
+<div class="down"><x-shape kind="arrow-down"></x-shape></div>
+<div class="row stage" style="--i:3"><div class="node hot"><p class="n-name">Approval gate</p><p class="n-note">reads run at once · writes ask y · deletes need “yes” in full<br>--allow / --deny / --yolo fixed at start-up</p></div></div>
+<div class="down"><x-shape kind="arrow-down"></x-shape></div>
+<div class="tools stage" style="--i:4">
+<div class="tool"><p class="n-name">File tools</p><p class="n-note">protected paths</p></div>
+<div class="tool"><p class="n-name">Bash</p><p class="n-note">git reads run<br>git writes refused</p></div>
+<div class="tool"><p class="n-name">Skills</p><p class="n-note">load_skill /<br>load_template</p></div>
+<div class="tool"><p class="n-name">MCP servers</p><p class="n-note">Jira via<br>mcp-atlassian</p></div>
+</div>
+<div class="down"><x-shape kind="arrow-down"></x-shape></div>
+<div class="row stage" style="--i:5">
+<div class="base"><p class="n-name">Project folder</p><p class="n-note">code, tests, templates</p></div>
+<div class="base hot"><p class="n-name">Jira ticket</p><p class="n-note">the contract between the two agents</p></div>
+</div>
+</div>
+<div class="points">
+<p class="eyebrow">2 · Our harness</p>
+<div class="point stage" style="--i:6"><p class="num">1</p><p class="txt">The ticket is the contract</p></div>
+<div class="point stage" style="--i:7"><p class="num">2</p><p class="txt">Approval is enforced by the harness, not the prompt</p></div>
+<div class="point stage" style="--i:8"><p class="num">3</p><p class="txt">Context by design: cached prefix, skills only when needed</p></div>
+</div>
+</div>
+<aside>BEFORE THIS SLIDE – LIVE DEMO IN THE TERMINAL (about 5 min)
+a. The QA agent refines the ticket: run qa_harness qa on the free-express-shipping ticket (orders over £150), review the draft, approve the write-back between the qa-agent markers.
+b. The developer agent checks the feature branch: run qa_harness dev; it reviews the local, unpushed changes against the QA plan and proposes specs tagged [exists], [update] or [new].
+c. Its new spec catches a planted bug and classifies it as a product defect.
+
+THIS SLIDE (about 2 min)
+What you’ve just seen runs on this. Start at the top: a person at the terminal runs qa_harness and picks a persona, qa or dev. The same CLI has a one-shot mode, -p with --json, so scripts and CI can call it too.
+
+The system prompt is built once: the persona prompt, then the shared rules every persona follows, then an index of skills – names and descriptions only. It doesn’t change for the agent’s lifetime, so prompt caching keeps hitting.
+
+The agent loop streams the answer and runs tools, capped at 25 model calls per prompt so a runaway loop can’t run up a bill. Every step goes to a JSONL trace on the side.
+
+The orange box is the one to remember. Every tool call goes through the approval gate. Read-only tools run straight away, anything that writes asks for y, and a delete needs “yes” typed in full. --allow, --deny and --yolo are set at start-up; the model can’t change them.
+
+Below that, four kinds of tool: file tools with protected paths; bash, where read-only git runs and git writes are refused; skills, loaded on demand; and MCP servers – Jira through mcp-atlassian.
+
+Three things to take away. One: the Jira ticket is the contract – the QA agent writes it, the developer agent reads it. Two: approval is enforced in code, not by asking the model nicely. Three: the context is designed – a stable, cached prefix, with skills pulled in only when needed.</aside>
+</section>
+<section id="external">
+<p class="eyebrow">3 · External tools and knowledge</p>
+<h2 class="title">What the agents connect to</h2>
+<div class="s2-body">
+<div class="sources">
+<div class="src stage" style="--i:0"><p class="s-name">Jira, through MCP</p><p class="s-note">mcp-atlassian: read the ticket, write only between markers</p></div>
+<div class="src stage" style="--i:1"><p class="s-name">Skills and templates</p><p class="s-note">loaded only when the task needs them</p></div>
+<div class="src stage" style="--i:2"><p class="s-name">The repo</p><p class="s-note">code, tests and CI config, via file tools and bash</p></div>
+<div class="src last stage" style="--i:3"><p class="s-name">Repo conventions</p><p class="s-note">no AGENTS.md? mark them “inferred”, ask to confirm</p></div>
+</div>
+<div class="stat stage" style="--i:4">
+<p class="eyebrow">Jira MCP tools</p>
+<p class="big">60 → 6</p>
+<p class="cap">About 60 offered by the server, about 6 kept for our agents</p>
+<p class="why">Less context · lower cost · fewer wrong tool choices</p>
+</div>
+</div>
+<aside>ABOUT 2 MIN
+The harness connects to four things outside itself.
+
+Jira, through MCP. We run mcp-atlassian as an MCP server; the harness is an MCP client, and each integration is one small module. The agents read the ticket and, after approval, write only between the qa-agent template markers, so a re-run updates that section instead of adding a second copy.
+
+Skills and ticket templates. The system prompt only lists each skill’s name and description. When a task fits, the agent calls load_skill, and load_template for the template that skill names. Both are read-only, so they run without an approval prompt – and they cost no context until they’re needed.
+
+The repo itself: code, tests and CI config, read with the file tools and bash. That’s how the agents ground what they say in the real code rather than guessing.
+
+Repo conventions. If there’s an AGENTS.md or CLAUDE.md, the agent follows it. If not, it works the conventions out from the manifests, the folder layout and the existing tests, labels each one as “inferred”, and asks the person to confirm before relying on it.
+
+The number on the right. The Jira MCP server exposes about 60 tools; our agents need about 6. Every tool definition is sent to the model on every call, so we cut the rest. That means less context, lower cost, and fewer wrong tools for the model to pick – which matters as much as the cost.</aside>
+</section>
+<section id="guardrails" class="tone2">
+<p class="eyebrow">4 · Guardrails and evals</p>
+<h2 class="title">Guides steer, sensors check, evals measure</h2>
+<div class="cols">
+<div class="col guides stage" style="--i:0">
+<h3>Guides</h3>
+<p class="col-sub">Steer before acting</p>
+<ul>
+<li>Persona prompts</li>
+<li>Shared rules</li>
+<li>Skills, on demand</li>
+<li>Ticket templates with markers</li>
+</ul>
+</div>
+<div class="col sensors stage" style="--i:1">
+<h3>Sensors</h3>
+<p class="col-sub">Check after acting</p>
+<ul>
+<li>Approval gate</li>
+<li>Protected files</li>
+<li>Bash allowlist and refusals</li>
+<li>No secrets in bash’s environment</li>
+<li>JSONL trace of every call</li>
+<li>Demo repo’s tests, lint, accessibility</li>
+</ul>
+</div>
+<div class="col evals stage" style="--i:2">
+<h3>Evaluation</h3>
+<p class="col-sub">Did it work?</p>
+<p class="ev">Hidden answer key: 6 rules for the demo ticket, QA agent run 5 times</p>
+<p class="ph">QA coverage: __ / 6 across 5 runs<br>Run-to-run variation: __</p>
+<p class="ev">Mutation check: undo the feature, the new specs must fail</p>
+<p class="ph">Mutation result: __</p>
+</div>
+</div>
+<div class="policy stage" style="--i:3">
+<p class="tag">In progress</p>
+<p class="p-txt"><b>Tool policy per persona:</b> QA can’t write files; the developer agent writes only under tests/** and makes no Jira writes</p>
+</div>
+<aside>ABOUT 4 MIN
+Guardrails come in two kinds – guides and sensors – and then there’s evaluation.
+
+GUIDES steer the agent before it acts. Persona prompts set the role: the QA agent doubts and checks; the developer agent is a testing partner. Shared rules apply to both. Skills give step-by-step instructions, but only when a task needs them. Ticket templates have markers, so the agent knows exactly where it may write.
+
+SENSORS check after it acts, and they don’t rely on the model behaving. The approval gate you’ve seen. Protected files are refused by the file tools. Bash has an allowlist: read-only git runs, git writes are refused, so the developer agent can’t commit or push. Secrets are removed from the environment bash runs in, so a command can’t read them. Every call goes to a JSONL trace we can read back afterwards. And the demo repo’s own tests, lint and accessibility checks tell us whether what the agent wrote actually works.
+
+EVALUATION. For the demo ticket we wrote a hidden answer key the agent never sees – six things a good QA plan must catch:
+1. An order of exactly £150 gets free express shipping.
+2. The threshold is judged after discounts.
+3. The FREESHIP code doesn’t cover express.
+4. Standard delivery is unchanged.
+5. “FREE” shows in both places.
+6. An empty cart costs 0.
+We run the QA agent five times and score two things: coverage – how many of the six it finds – and how much that varies from run to run. An agent that finds six one time and three the next isn’t one you can rely on.
+[FILL IN BEFORE PRESENTING: QA coverage __ / 6 across 5 runs; run-to-run variation __. Don’t quote numbers until the runs are done.]
+
+Second, a mutation check for the developer agent: undo the feature and run its new specs again. If they still pass, they weren’t testing anything – they must fail.
+[FILL IN: mutation result __.]
+
+Last, tool policy per persona, which is still in progress. The QA agent shouldn’t be able to write files at all; the developer agent should write only under tests/** and make no Jira writes. The aim is to enforce that in the harness, the same way as the approval gate, rather than leaving it to the prompt.
+
+That’s it – over to questions.</aside>
+</section>
+</div>
+<div id="notes"></div><div id="hint">&larr; &rarr; slides &middot; N notes &middot; F full screen</div>
+<script>
+const S=[...document.querySelectorAll('#stage > section')], st=document.getElementById('stage'), nt=document.getElementById('notes');
+let i=Math.max(0,Math.min(S.length-1,(parseInt(location.hash.replace('#slide-',''))||1)-1));
+function fit(){const k=Math.min(innerWidth/1920,innerHeight/1080);st.style.transform='scale('+k+') translate(-50%,-50%)';}
+function show(n){i=Math.max(0,Math.min(S.length-1,n));S.forEach((s,j)=>s.classList.toggle('on',j===i));
+  const a=S[i].querySelector('aside');nt.textContent='Slide '+(i+1)+' of '+S.length+'\n\n'+(a?a.textContent.trim():'');
+  history.replaceState(null,'','#slide-'+(i+1));}
+addEventListener('resize',fit);
+addEventListener('keydown',e=>{
+  if(['ArrowRight','PageDown',' '].includes(e.key))show(i+1);
+  else if(['ArrowLeft','PageUp'].includes(e.key))show(i-1);
+  else if(e.key==='n'||e.key==='N')document.body.classList.toggle('shownotes');
+  else if((e.key==='f'||e.key==='F')&&document.documentElement.requestFullscreen)document.documentElement.requestFullscreen();});
+addEventListener('click',e=>{if(!nt.contains(e.target))show(i+1);});
+fit();show(i);
+</script></body></html>
