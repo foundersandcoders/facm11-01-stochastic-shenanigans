@@ -17,7 +17,7 @@ The first argument picks the agent from the [spec](docs/specs/agent-harness-qa-r
 
 ### Approving tool calls
 
-Read-only tools (reading files, searching, getting issues) run straight away. A tool that can change data (create, comment, transition, delete...) shows its arguments and asks `Run this tool? [y/N]` first. A tool counts as read-only if its server marks it with `readOnlyHint` (mcp-atlassian does). Unmarked tools are classified by name, and anything unclear is treated as a write.
+Read-only tools (reading files, searching, getting issues) run straight away. A tool that can change data (create, comment, transition, delete...) is described in plain English (e.g. "Update STOS-9 in Jira · Issue type: Bug") and needs your `y` first; delete-style actions need `yes` typed in full. Press `d` to see the raw call. The wording lives in `harness/approvals.yaml`. A tool counts as read-only if its server marks it with `readOnlyHint` (mcp-atlassian does). Unmarked tools are classified by name, and anything unclear is treated as a write.
 
 ```bash
 qa_harness qa --allow 'jira__jira_add_comment'   # run this tool without asking (fnmatch glob, repeatable)
@@ -36,6 +36,18 @@ qa_harness qa -p "summarise SCRUM-2" --json       # {"result", "stop_reason", "t
 Nobody is there to approve writes in one-shot mode, so they are refused unless `--allow` or `--yolo` permits them. The model is told which flag would allow them.
 
 Exit codes: `0` done, `1` error (config or API), `2` bad usage, `3` the agent stopped before finishing (`max_tokens`, `max_steps`, ...).
+
+### Terminal styling
+
+The CLI uses a colour theme. The default, `deep-blue`, gives interactive sessions a deep-blue window with light-blue text, and restores your terminal's colours on exit. Styling switches itself off when output isn't a terminal (pipes, CI, log files).
+
+```bash
+qa_harness qa --theme my-theme.yaml   # another theme (or QA_HARNESS_THEME=...)
+qa_harness qa --plain                 # no styling at all
+NO_COLOR=1 qa_harness qa              # no colours, also covers --help
+```
+
+In a terminal you get a welcome panel, an arrow-key persona picker, formatted answers with a spinner, and approvals in plain English (`d` shows the raw call; delete-style actions need `yes` typed in full). `--verbose` adds technical startup details. When the answer isn't going to a terminal, it's plain text, so `--json` and pipes are unaffected. To make your own theme, which can be as small as one line, see [docs/cli-styling.md](docs/cli-styling.md).
 
 ### Server logs
 

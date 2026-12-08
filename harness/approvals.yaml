@@ -1,0 +1,75 @@
+# How tool calls are described to people: in the approval box and next to the
+# spinner while a tool runs. Wording only; colours live in the theme.
+# Tools not listed under `tools:` are described by generic rules
+# (harness/describe.py), so new tools never fall back to raw JSON.
+# Design: docs/specs/stos-11-cli-theme.md, section 6.
+
+# MCP server prefix (before "__" in the tool name) -> the name people know.
+systems:
+  jira: Jira
+  discord: Discord
+  confluence: Confluence
+
+# Tool name (without the server prefix) -> sentence. {placeholders} are argument
+# names. If an argument is missing, the generic sentence is used instead.
+tools:
+  read_file:             "Read {path}"
+  list_files:            "Look through the project files"
+  search_files:          "Search the project for “{pattern}”"
+  write_file:            "Write {path}"
+  edit_file:             "Change {path}"
+  load_skill:            "Use the “{name}” skill"
+  load_template:         "Open the “{name}” template"
+  bash:                  "Run a terminal command"
+  jira_get_issue:        "Look up {issue_key}"
+  jira_search:           "Search for issues"
+  jira_create_issue:     "Create a new {issue_type} in {project_key}"
+  jira_update_issue:     "Update {issue_key}"
+  jira_add_comment:      "Comment on {issue_key}"
+  jira_transition_issue: "Move {issue_key} to a new status"
+  jira_delete_issue:     "Delete {issue_key}"
+  jira_create_issue_link: "Link two issues"
+  discord_send:          "Send a message"
+  discord_read_messages: "Read recent messages"
+
+# Argument name -> label. Others are made readable automatically
+# ("issue_type" -> "Issue type", "channelId" -> "Channel id").
+labels:
+  issue_key: Issue
+  project_key: Project
+  issuetype: Issue type
+  duedate: Due date
+  fixversions: Fix versions
+  jql: Search
+  comment: Comment
+  body: Comment
+  transition_id: New status
+  path: File
+  old_string: Replace
+  new_string: With
+  channelid: Channel
+  message: Message
+  command: Command
+
+# Arguments that only matter to the machine. Still visible under [d] Details.
+hidden:
+  - return_fields
+  - fields_to_return
+  - expand
+  - properties
+  - update_history
+  - comment_visibility
+  - comment_limit
+  - start_at
+  - limit
+  - offset
+  - replace_all
+  - timeout
+
+# Tools whose name contains one of these words (or that are listed under
+# `dangerous_tools`) get a red box and must be confirmed by typing "yes".
+dangerous_words: [delete, remove, archive, close, purge, destroy]
+dangerous_tools: []
+
+# Long values (file content, comments) are cut to this many lines.
+max_lines: 6

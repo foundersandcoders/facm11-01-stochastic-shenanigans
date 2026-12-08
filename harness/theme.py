@@ -1,0 +1,188 @@
+"""Themes: the colours, symbols and wording of the terminal UI.
+
+A theme is a YAML file (see harness/themes/deep-blue.yaml). The default theme
+is always loaded first; the chosen theme is merged on top of it, so a custom
+theme only needs the keys it changes. The chosen theme is the first of:
+
+1. load(choice): from --theme, a bundled name ("deep-blue") or a .yaml path
+2. the QA_HARNESS_THEME environment variable (same forms)
+3. the user's theme file, if it exists (user_theme_path())
+
+A broken theme never stops the harness: it is reported through `warn` and the
+default is used instead. Palette names inside styles ("bold accent") are
+replaced by their colours here, because Rich only resolves whole style names.
+How-to: docs/cli-styling.md.
+"""
+
+import os
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+import yaml
+from rich.color import Color, ColorParseError
+from rich.errors import StyleSyntaxError
+from rich.spinner import SPINNERS
+from rich.style import Style
+from rich.theme import Theme as RichTheme
+
+THEMES_DIR = Path(__file__).parent / "themes"
+DEFAULT = "deep-blue"
+ENV_VAR = "QA_HARNESS_THEME"
+KEYS = {"name", "terminal", "palette", "styles", "symbols", "spinner", "code_theme", "text"}
+TERMINAL_KEYS = {"background", "foreground"}
+
+
+class ThemeError(ValueError):
+    pass
+
+
+@dataclass
+class Theme:
+    name: str
+    source: str  # file the theme was loaded from (the default's file if none chosen)
+    palette: dict = field(default_factory=dict)  # name -> colour
+    styles: dict = field(default_factory=dict)  # Rich style name -> style string, palette expanded
+    terminal: dict = field(default_factory=dict)  # background/foreground as #rrggbb; {} = leave alone
+    symbols: dict = field(default_factory=dict)
+    text: dict = field(default_factory=dict)
+    spinner: str = "dots"
+    code_theme: str = "ansi_dark"
+
+    def rich(self):
+        return RichTheme(self.styles)
+
+    def styles_with_prefix(self, prefix):
+        return {k: v for k, v in self.styles.items() if k.startswith(prefix)}
+
+
+def available():
+    return sorted(p.stem for p in THEMES_DIR.glob("*.yaml"))
+
+
+def user_theme_path(env=None):
+    """%APPDATA%\\qa_harness\\theme.yaml on Windows, else ~/.config/qa_harness/theme.yaml
+    (or $XDG_CONFIG_HOME/qa_harness/theme.yaml)."""
+    env = os.environ if env is None else env
+    if sys.platform == "win32" and env.get("APPDATA"):
+        base = Path(env["APPDATA"])
+    else:
+        base = Path(env.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    return base / "qa_harness" / "theme.yaml"
+
+
+def default():
+    path = THEMES_DIR / f"{DEFAULT}.yaml"
+    return build(_read(path), source=str(path))
+
+
+def load(choice=None, env=None, warn=None):
+    """The default theme with the chosen theme merged on top. Never raises for a
+    bad user theme: `warn(message)` is called and the default is returned."""
+    env = os.environ if env is None else env
+    base_path = THEMES_DIR / f"{DEFAULT}.yaml"
+    base = _read(base_path)
+    try:
+        path = _resolve(choice or env.get(ENV_VAR), env)
+        if path is None:
+            return build(base, source=str(base_path))
+        return build(_merge(base, _read(path)), source=str(path))
+    except (OSError, yaml.YAMLError, ThemeError) as exc:
+        if warn:
+            warn(f"{exc}; using the default theme")
+        return build(base, source=str(base_path))
+
+
+def build(raw, source=""):
+    """Check a (merged) theme mapping and turn it into a Theme. Raises ThemeError."""
+    if not isinstance(raw, dict):
+        raise ThemeError(f"{source}: a theme must be a mapping of keys to values")
+    unknown = set(raw) - KEYS
+    if unknown:
+        raise ThemeError(f"{source}: unknown key(s) {sorted(unknown)}; allowed: {sorted(KEYS)}")
+
+    palette = {}
+    for name, value in _mapping(raw, "palette", source).items():
+        _colour(value, f"palette.{name}", source)
+        palette[name] = str(value)
+
+    def expand(style):
+        return " ".join(palette.get(word, word) for word in str(style).split())
+
+    styles = {}
+    for name, value in _mapping(raw, "styles", source).items():
+        styles[name] = expand(value)
+        try:
+            Style.parse(styles[name])
+        except StyleSyntaxError as exc:
+            raise ThemeError(f"{source}: styles.{name}: {exc}") from None
+
+    terminal = {}
+    for key, value in _mapping(raw, "terminal", source).items():
+        if key not in TERMINAL_KEYS:
+            raise ThemeError(f"{source}: unknown terminal.{key}; allowed: {sorted(TERMINAL_KEYS)}")
+        terminal[key] = _colour(palette.get(str(value), value), f"terminal.{key}", source)
+
+    spinner = str(raw.get("spinner") or "dots")
+    if spinner not in SPINNERS:
+        raise ThemeError(f"{source}: spinner {spinner!r} doesn't exist; see `python -m rich.spinner`")
+
+    return Theme(
+        name=str(raw.get("name") or Path(source).stem),
+        source=source,
+        palette=palette,
+        styles=styles,
+        terminal=terminal,
+        symbols=dict(_mapping(raw, "symbols", source)),
+        text=dict(_mapping(raw, "text", source)),
+        spinner=spinner,
+        code_theme=str(raw.get("code_theme") or "ansi_dark"),
+    )
+
+
+def _resolve(choice, env):
+    if choice:
+        path = Path(choice).expanduser()
+        if path.suffix in {".yaml", ".yml"} or path.is_file():
+            return path
+        bundled = THEMES_DIR / f"{choice}.yaml"
+        if not bundled.is_file():
+            raise ThemeError(f"no theme called {choice!r} (bundled: {', '.join(available())})")
+        return bundled
+    user = user_theme_path(env)
+    return user if user.is_file() else None
+
+
+def _read(path):
+    with open(path, encoding="utf-8") as f:
+        return yaml.safe_load(f) or {}
+
+
+def _merge(base, override):
+    """Deep-merge override onto base. A None value clears the key (terminal: null)."""
+    if not isinstance(override, dict):
+        return override
+    merged = dict(base)
+    for key, value in override.items():
+        if isinstance(value, dict) and isinstance(merged.get(key), dict):
+            merged[key] = _merge(merged[key], value)
+        else:
+            merged[key] = value
+    return merged
+
+
+def _mapping(raw, key, source):
+    value = raw.get(key)
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ThemeError(f"{source}: {key} must be a mapping")
+    return value
+
+
+def _colour(value, where, source):
+    """Validate a colour; return it as #rrggbb."""
+    try:
+        return Color.parse(str(value)).get_truecolor().hex
+    except ColorParseError:
+        raise ThemeError(f"{source}: {where}: {value!r} is not a colour") from None
