@@ -25,20 +25,20 @@ test.describe('accessibility (axe, WCAG 2.1 AA)', () => {
   });
 
   test('product', async ({ page }) => {
-    await page.goto('/#/products/markov-chain-hoodie');
+    await page.goto('/#/products/everyday-hoodie');
     await page.getByTestId('pdp').waitFor();
     await page.waitForTimeout(600);
     await expectNoViolations(page);
   });
 
   test('cart drawer', async ({ page }) => {
-    await addToCart(page, 'two-headed-coin');
+    await addToCart(page, 'brass-coin');
     await page.waitForTimeout(500);
     await expectNoViolations(page);
   });
 
   test('checkout, including its error state', async ({ page }) => {
-    await addToCart(page, 'two-headed-coin');
+    await addToCart(page, 'brass-coin');
     await page.getByTestId('drawer-checkout').click();
     await page.getByTestId('checkout').waitFor();
     await page.waitForTimeout(600);
@@ -57,7 +57,7 @@ test.describe('keyboard', () => {
   });
 
   test('a purchase option can be chosen and added without a mouse', async ({ page }) => {
-    await page.goto('/#/products/allegedly-fair-die');
+    await page.goto('/#/products/resin-die');
     await page.getByLabel('D20').focus();
     await page.keyboard.press('Space');
     await expect(page.getByLabel('D20')).toBeChecked();
@@ -77,7 +77,7 @@ test.describe('mobile @mobile', () => {
   });
 
   test('a phone can complete a purchase', async ({ page }) => {
-    await addToCart(page, 'two-headed-coin');
+    await addToCart(page, 'brass-coin');
     await page.getByTestId('drawer-checkout').click();
     const f = { email: 'm@example.com', name: 'Mo Bile', address1: '5 Pocket St', city: 'Austin', state: 'TX', zip: '73301', cardNumber: '4242424242424242', expiry: '12/30', cvc: '123' };
     for (const [id, v] of Object.entries(f)) await page.getByTestId(id).fill(v);

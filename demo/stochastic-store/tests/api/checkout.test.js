@@ -20,7 +20,7 @@ describe('POST /api/checkout', () => {
 
   it('applies discount, free-shipping threshold and express together', async () => {
     const { agent } = makeShop();
-    await add(agent, 'hoodie-m', 2); // $128
+    await add(agent, 'hoodie-m', 2); // £128
     await agent.post('/api/cart/discount').send({ code: 'SHENANIGANS10' }).expect(200);
     const std = await agent.post('/api/checkout/quote').send({ shippingMethod: 'standard', state: 'OR' }).expect(200);
     expect(std.body.cart.totals).toMatchObject({ discount: 1280, shipping: 0, tax: 0, total: 11520 });

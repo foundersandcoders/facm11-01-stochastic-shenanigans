@@ -1,9 +1,10 @@
 # Stochastic Shenanigans Emporium
 
 A demo storefront: the codebase the `qa_harness` gets pointed at. It is a small but realistic
-Shopify-style shop (browse, product, cart, checkout, confirmation) selling statistics-themed
-goods: an Allegedly Fair Die, a Markov Chain Hoodie (next size depends only on your current size),
-Regression to the Mean Bagels, and 14 more.
+Shopify-style shop (browse, product, cart, checkout, confirmation) selling everyday goods
+(a resin die, a hoodie, breakfast tea and 14 more), priced in pounds sterling (£).
+
+The test ticket the harness is run against is copied in [`../tickets/STOS-14.md`](../tickets/STOS-14.md).
 
 **Look:** a risograph-printed statistics lab notebook. Cream dot-grid paper, ink navy, vermilion and
 acid yellow, hard offset shadows, tilted "specimen cards", and an SVG illustration for every product
@@ -28,7 +29,7 @@ npm run preview    # production build served by Express on http://localhost:3000
 ```
 
 Test card: `4242 4242 4242 4242` (any future expiry, any CVC). `4000 0000 0000 0002` is declined.
-Discount codes: `SHENANIGANS10`, `MEANREVERT` ($5 off $30+), `FREESHIP`, and `ROLLTHEDIE` (random 5-25%).
+Discount codes: `SHENANIGANS10`, `MEANREVERT` (£5 off £30+), `FREESHIP`, and `ROLLTHEDIE` (random 5-25%).
 
 ## QA
 

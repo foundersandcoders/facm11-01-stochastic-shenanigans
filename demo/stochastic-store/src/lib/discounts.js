@@ -3,7 +3,7 @@ import { randInt } from './rng.js';
 // Static codes. ROLLTHEDIE is special: its percentage is rolled once, when applied.
 const CODES = {
   SHENANIGANS10: { type: 'percent', value: 10, label: '10% off the lot' },
-  MEANREVERT: { type: 'fixed', value: 500, minSubtotal: 3000, label: '$5 off orders of $30+' },
+  MEANREVERT: { type: 'fixed', value: 500, minSubtotal: 3000, label: '£5 off orders of £30+' },
   FREESHIP: { type: 'free_shipping', value: 0, label: 'Free standard shipping' },
   ROLLTHEDIE: { type: 'percent', rolled: true, label: 'Rolled discount' },
 };
@@ -21,7 +21,7 @@ export function resolveDiscount(rawCode, subtotal, rng) {
   const def = CODES[code];
   if (!def) return { ok: false, error: `"${code}" is not a valid code.` };
   if (def.minSubtotal && subtotal < def.minSubtotal) {
-    return { ok: false, error: `${code} needs a subtotal of at least $${def.minSubtotal / 100}.` };
+    return { ok: false, error: `${code} needs a subtotal of at least £${def.minSubtotal / 100}.` };
   }
   if (def.rolled) {
     const value = randInt(rng, ROLL_MIN, ROLL_MAX);

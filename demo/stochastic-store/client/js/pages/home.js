@@ -36,7 +36,7 @@ export default async function home() {
       h('div', { class: 'hero__copy' },
         h('p', { class: 'eyebrow' }, 'Instruments of controlled uncertainty'),
         h('h1', { tabindex: '-1' }, 'Buy things.', h('br'), h('em', null, 'Probably.')),
-        h('p', { class: 'hero__lede' }, 'Dice that are allegedly fair, hoodies with no memory and snacks with enormous variance. Every product ships with a 95% confidence interval.'),
+        h('p', { class: 'hero__lede' }, 'Dice, hoodies, tea and other small things for everyday life.'),
         h('div', { class: 'hero__cta' },
           h('a', { class: 'btn', href: '#/collections/all', 'data-testid': 'shop-all' }, 'Shop the whole distribution'),
           h('a', { class: 'btn btn--ghost', href: '#/collections/dice-and-chance' }, 'Start with dice')),

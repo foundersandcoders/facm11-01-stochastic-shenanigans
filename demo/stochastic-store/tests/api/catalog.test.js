@@ -40,7 +40,7 @@ describe('GET /api/products', () => {
     const { agent } = makeShop();
     const res = await agent.get('/api/products').expect(200);
     expect(res.body.products).toHaveLength(data.products.length);
-    const swan = res.body.products.find((p) => p.handle === 'black-swan-plush');
+    const swan = res.body.products.find((p) => p.handle === 'swan-plush');
     expect(swan.inStock).toBe(false);
   });
 
@@ -53,8 +53,8 @@ describe('GET /api/products', () => {
 
   it('searches title, tagline and tags case-insensitively', async () => {
     const { agent } = makeShop();
-    const byTitle = await agent.get('/api/products?q=MARKOV').expect(200);
-    expect(byTitle.body.products.map((p) => p.handle)).toEqual(['markov-chain-hoodie']);
+    const byTitle = await agent.get('/api/products?q=HOODIE').expect(200);
+    expect(byTitle.body.products.map((p) => p.handle)).toEqual(['everyday-hoodie']);
     const byTag = await agent.get('/api/products?q=bestseller').expect(200);
     expect(byTag.body.products.length).toBeGreaterThan(1);
   });
@@ -69,7 +69,7 @@ describe('GET /api/products', () => {
     const { agent } = makeShop();
     const res = await agent.get('/api/products?inStock=true').expect(200);
     expect(res.body.products.every((p) => p.inStock)).toBe(true);
-    expect(res.body.products.find((p) => p.handle === 'black-swan-plush')).toBeUndefined();
+    expect(res.body.products.find((p) => p.handle === 'swan-plush')).toBeUndefined();
   });
 
   it.each([
@@ -99,8 +99,8 @@ describe('GET /api/products', () => {
 describe('GET /api/products/:handle', () => {
   it('returns one product', async () => {
     const { agent } = makeShop();
-    const res = await agent.get('/api/products/allegedly-fair-die').expect(200);
-    expect(res.body.product.title).toBe('The Allegedly Fair Die');
+    const res = await agent.get('/api/products/resin-die').expect(200);
+    expect(res.body.product.title).toBe('Resin Die');
     expect(res.body.product.variants).toHaveLength(3);
   });
 

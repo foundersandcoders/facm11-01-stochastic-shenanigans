@@ -40,8 +40,7 @@ const GLYPHS = {
   hat: () => `
     <path d="M58 98c0-34 20-54 42-54s42 20 42 54z" fill="var(--a)" ${S}/>
     <path d="M30 108c0-14 138-14 140 0 0 18-140 18-140 0z" fill="var(--b)" ${S}/>
-    <path d="M58 90h84" fill="none" ${S}/><circle cx="156" cy="52" r="6" fill="var(--a)" ${S}/><path d="M168 36l10-10M174 56l12 2" fill="none" ${S}/>
-    <text x="100" y="76" text-anchor="middle" font-family="ui-monospace,monospace" font-weight="700" font-size="14" fill="${INK}">+3σ</text>`,
+    <path d="M58 90h84" fill="none" ${S}/><circle cx="156" cy="52" r="6" fill="var(--a)" ${S}/><path d="M168 36l10-10M174 56l12 2" fill="none" ${S}/>`,
   candle: () => `
     <rect x="66" y="82" width="68" height="76" rx="6" fill="var(--b)" ${S}/><path d="M66 112h68" ${S} fill="none"/>
     <path d="M100 82V68" ${S} fill="none"/><path d="M100 64c-16-14-10-30 0-42 10 12 16 28 0 42z" fill="var(--a)" ${S}/>
@@ -51,8 +50,7 @@ const GLYPHS = {
     <path d="M64 120h72l-10 44H74z" fill="var(--b)" ${S}/><path d="M60 112h80v14H60z" fill="var(--a)" ${S}/>
     <path d="M100 110c-30 0-52-24-46-52 28 0 48 20 46 52z" fill="var(--a)" ${S}/>
     <path d="M100 110c30 0 52-24 46-52-28 0-48 20-46 52z" fill="var(--a)" ${S}/>
-    <path d="M100 110c-14-22-14-46 0-64 14 18 14 42 0 64z" fill="var(--b)" ${S}/>
-    <text x="100" y="152" text-anchor="middle" font-family="ui-monospace,monospace" font-weight="700" font-size="16" fill="${INK}">42</text>`,
+    <path d="M100 110c-14-22-14-46 0-64 14 18 14 42 0 64z" fill="var(--b)" ${S}/>`,
   jar: () => `
     <rect x="62" y="40" width="76" height="22" rx="6" fill="${INK}" ${S}/>
     <path d="M68 62h64l10 20v64c0 10-6 16-16 16H74c-10 0-16-6-16-16V82z" fill="var(--b)" ${S}/>
@@ -64,12 +62,11 @@ const GLYPHS = {
   swan: () => `
     <ellipse cx="108" cy="134" rx="58" ry="34" fill="${INK}" ${S}/>
     <path d="M70 126C40 120 44 70 74 62c14-4 20 8 12 16-14 6-4 28 10 34" fill="none" stroke="${INK}" stroke-width="16" stroke-linecap="round"/>
-    <circle cx="80" cy="56" r="12" fill="${INK}"/><path d="M70 54l-16 6 16 4z" fill="var(--a)" ${S}/><circle cx="80" cy="54" r="3" fill="#fff"/>
-    <text x="150" y="60" font-family="Georgia,serif" font-weight="900" font-size="46" fill="var(--a)">?</text>`,
+    <circle cx="80" cy="56" r="12" fill="${INK}"/><path d="M70 54l-16 6 16 4z" fill="var(--a)" ${S}/><circle cx="80" cy="54" r="3" fill="#fff"/>`,
   tea: () => `
     <rect x="44" y="70" width="112" height="86" rx="6" fill="var(--a)" ${S}/><rect x="44" y="70" width="112" height="22" fill="var(--b)" ${S}/>
     <path d="M100 70V34" ${S} fill="none"/><rect x="86" y="14" width="30" height="22" fill="#fff" ${S} transform="rotate(8 100 25)"/>
-    <path d="M62 140c12-34 24-34 38 0s26 34 38 0" fill="none" ${S}/><text x="100" y="86" text-anchor="middle" font-family="ui-monospace,monospace" font-weight="700" font-size="13" fill="${INK}">n ≥ 30</text>`,
+    <path d="M62 140c12-34 24-34 38 0s26 34 38 0" fill="none" ${S}/>`,
   bagel: () => `
     <circle cx="100" cy="100" r="64" fill="var(--b)" ${S}/><circle cx="100" cy="100" r="54" fill="var(--a)" ${S} opacity=".95"/>
     <circle cx="100" cy="100" r="20" fill="#f4ecd8" ${S}/>
@@ -80,7 +77,7 @@ const GLYPHS = {
   kit: () => `
     <rect x="52" y="30" width="96" height="140" rx="8" fill="#fff" ${S}/><rect x="80" y="20" width="40" height="22" rx="6" fill="var(--a)" ${S}/>
     <path d="M68 70l8 8 14-16M68 104l8 8 14-16M68 138l8 8 14-16" fill="none" stroke="var(--a)" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
-    <path d="M100 72h34M100 106h34M100 140h34" ${S} fill="none"/><text x="100" y="164" text-anchor="middle" font-family="ui-monospace,monospace" font-weight="700" font-size="12" fill="${INK}">p&lt;.05*</text>`,
+    <path d="M100 72h34M100 106h34M100 140h34" ${S} fill="none"/>`,
 };
 
 export function art(glyph, hue, { label = '' } = {}) {
