@@ -16,9 +16,9 @@ For the design and what's coming next, see [specs/stos-11-cli-theme.md](specs/st
 | Leaving | `/exit` or Ctrl-D: if there's a conversation, a red **"Leave QA Harness?"** box warns that its history will be lost (`y` leaves, anything else stays; Ctrl-D again leaves). Leaving shows the same centred screen with **"Logging off..."** and "Closing your tools" (at least 1.5 seconds) while the tools shut down, then clears the screen and scrollback, so you get a clean prompt | The same question as a `[y/N]` line; nothing is cleared |
 | Start | Deep-blue window and a **welcome panel**: who you're working with, skills, what's connected, project folder | `[persona]`, `[skills]`, `[mcp]`, `[files]` lines |
 | Choosing a persona | A **box with a blinking `❯`**: ↑/↓ (or `j`/`k`), Enter, or `1`/`2`. Esc cancels | Numbered list and `Persona [1-2]:` |
-| Waiting for you | The **input box** (as wide as its tip needs, at least 60 columns, at most 80% of the window): the 💡 tip as a header row, a dividing line, then the area you type in after `You ❯`. Text **wraps inside the box between words** and the box grows as you type. Editing keys and ↑/↓ for earlier requests work. When you press Enter, the box is replaced by your "You" bubble. Built with [prompt_toolkit](https://github.com/prompt-toolkit/python-prompt-toolkit) | `> ` |
+| Waiting for you | The **input box** (as wide as its tip needs, at least 60 columns, at most 80% of the window): the 💡 tip as a header row, a dividing line, then the area you type in after `💬 ❯`. Text **wraps inside the box between words** and the box grows as you type. Editing keys and ↑/↓ for earlier requests work. When you press Enter, the box is replaced by your "You" bubble. Built with [prompt_toolkit](https://github.com/prompt-toolkit/python-prompt-toolkit) | `> ` |
 | Agent working | **Spinner**: "Thinking…", or what's running ("Updating STOS-9 in Jira…") | Nothing |
-| Chat | Your messages and the agent's replies sit in **chat bubbles** in the box style: yours on the left titled "💬 You" (it replaces the tip and the typed `You ❯` line when you press Enter), the agent's on the right at 80% of the window width, titled "🤖 <role>". A reply streams inside its bubble without jumping. An approval mid-reply closes the bubble; the reply continues in a "<role> (continued)" bubble | No bubbles |
+| Chat | Your messages and the agent's replies sit in **chat bubbles** in the box style: yours on the left titled "💬 You" (it replaces the tip and the typed `💬 ❯` line when you press Enter), the agent's on the right at 80% of the window width, titled "🤖 <role>". A reply streams inside its bubble without jumping. An approval mid-reply closes the bubble; the reply continues in a "<role> (continued)" bubble | No bubbles |
 | Answer | Formatted **Markdown** (headings, lists, bold, code, tables), one blank line between blocks. Each paragraph, list or table is printed for good as soon as it's finished; only the one being written is redrawn, so text never jumps | The raw text, streamed |
 | Approval | A **box in plain English**: `y` yes, `n` no, `d` shows the raw call. Delete-style actions get a red box and need `yes` typed in full | `[approve] Update STOS-9 in Jira` plus the JSON. Delete-style actions need `yes` |
 
@@ -166,8 +166,8 @@ Values are [Rich style strings](https://rich.readthedocs.io/en/stable/style.html
 | `banner.border`, `welcome.label`, `welcome.value` | The Session box |
 | `loading.text`, `loading.detail` | The loading screen's message and the detail line under it (also used for "Logging off...") |
 | `picker.border`, `picker.pointer`, `picker.selected`, `picker.hint` | The persona picker box. `picker.pointer` is `blink bold pointer` by default, so changing `palette.pointer` recolours it |
-| `prompt.label` | `You ❯` |
-| `input.border`, `tip.label`, `tip.text`, `prompt.label` | The input box: its border and dividing line, the 💡 icon and tip text in its header, and `You ❯`. `symbols.tip_icon` sets the icon (any emoji or symbol; Nerd Font icons need that font installed) |
+| `prompt.label` | `💬 ❯` |
+| `input.border`, `tip.label`, `tip.text`, `prompt.label` | The input box: its border and dividing line, the 💡 icon and tip text in its header, and `💬 ❯`. `symbols.tip_icon` sets the icon (any emoji or symbol; Nerd Font icons need that font installed) |
 | `spinner`, `spinner.text` | The spinner and its message |
 | `approval.border`, `.title`, `.action`, `.label`, `.value`, `.hint`, `.prompt` | The approval box |
 | `approval.danger.border`, `approval.danger.title` | The box for delete-style actions |
@@ -185,7 +185,7 @@ Rich's own styles, such as `markdown.h1`, `markdown.code` and `repr.number`, can
 |---|---|
 | `code_theme` | Pygments theme for code blocks in answers and for approval details. `ansi_dark` follows the terminal's colours; others include `monokai` and `github-dark` |
 | `spinner` | Spinner animation. Preview them all with `python -m rich.spinner` |
-| `symbols.pointer`, `symbols.prompt` | The picker's `❯` and the `You ❯` prompt |
+| `symbols.pointer`, `symbols.prompt` | The picker's `❯` and the `💬 ❯` prompt |
 | `box` | Corner shape of every box: `rounded_bottom` (default: square top, rounded bottom corners), `square`, `rounded`, `heavy`, `double`, `ascii`, `minimal`, ... |
 | `text.*` | All wording: `bubble_user`, `bubble_continued`, `tip_label`, `prompt_hint` (the tip text), `loading_settings`, `env_title`, `env_intro`, `env_steps` (with `{key}`), `logging_off`, `logging_off_tools`, `exit_title`, `exit_warning`, `exit_hint`, `exit_prompt`, `header_title`, `header_path`, `welcome_title`, `loading`, `loading_tools`, `banner_title`, `picker_title`, `picker_hint`, `prompt_hint`, `thinking`, `approval_*` |
 

@@ -1467,7 +1467,9 @@ def test_wrapped_lines_indent_under_the_text():
     prefix = app.layout.current_window.get_line_prefix
     first = "".join(text for _style, text in prefix(0, 0))
     wrapped = "".join(text for _style, text in prefix(0, 1))
-    assert first == "You ❯ " and wrapped == " " * len("You ❯ ")
+    from rich.cells import cell_len
+
+    assert first == "💬 ❯ " and wrapped == " " * cell_len("💬 ❯ ")  # the emoji is 2 columns: indent matches
 
 
 def test_input_box_uses_the_theme_colours():
