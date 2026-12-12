@@ -5,6 +5,8 @@
 #      then shows the persona picker
 #   3. after /exit you're at a normal prompt, still themed; `cd` out of the
 #      repo restores the terminal's own colours
+#   4. typing `qa_harness` again starts it the same way (cleared, loading
+#      screen, role picker), using this checkout's harness
 #
 # Installed into ~/.bashrc by scripts/install-terminal-theme.sh.
 # Colours only, no qa_harness:  QA_HARNESS_AUTOSTART=off
@@ -48,28 +50,49 @@ _qa_theme_draw_frame() {   # $1 width/text pairs from the cache: centred like qa
     printf '\033[%d;%dH%s' $(( top + 2 )) $(( (cols - block) / 2 + (block - w2) / 2 + 1 )) "$l2"
 }
 
+_qa_theme_launch() {   # clear everything, loading screen at once, then qa_harness (picker)
+    local since frame=()
+    since="$(date +%s.%N)"
+    [ -s "$_qa_theme_cache" ] || _qa_theme_refresh_cache   # first time ever: build it
+    [ -s "$_qa_theme_cache" ] && mapfile -t frame < "$_qa_theme_cache"
+    [ -z "${NO_COLOR:-}" ] && _qa_theme_codes="${frame[0]:-}"
+    printf '%s' "$_qa_theme_codes"
+    printf '\033[H\033[2J\033[3J'   # clear the screen and the scrollback
+    if [ "${#frame[@]}" -ge 5 ] && [ -z "${NO_COLOR:-}" ]; then
+        _qa_theme_draw_frame "${frame[1]}" "${frame[2]}" "${frame[3]}" "${frame[4]}"
+        QA_HARNESS_LOADING_SINCE="$since" _qa_theme_run qa_harness
+    else
+        _qa_theme_run qa_harness
+    fi
+    local status=$?
+    printf '\033[?1049l\033[?25h'   # make sure we're back on the main screen
+    _qa_theme_refresh_cache   # pick up theme changes for next time
+    [ -z "${NO_COLOR:-}" ] && [ -s "$_qa_theme_cache" ] && { mapfile -t frame < "$_qa_theme_cache"; _qa_theme_codes="${frame[0]:-}"; }
+    return $status
+}
+
+# Typing `qa_harness` in these terminals runs this checkout's harness. On its own
+# it starts like a new terminal (cleared, loading screen, then the role picker);
+# with arguments (e.g. `qa_harness dev -p "..."`) it just runs them.
+qa_harness() {
+    if [ "$#" -eq 0 ]; then
+        _qa_theme_launch
+    else
+        _qa_theme_run qa_harness "$@"
+    fi
+}
+
 _qa_theme_prompt() {
     case "$PWD/" in
         "$_qa_theme_root"/*)
             if [ "$_qa_theme_started" = 0 ]; then   # first prompt inside the repo
                 _qa_theme_started=1
-                local since frame=()
-                since="$(date +%s.%N)"
-                [ -s "$_qa_theme_cache" ] || _qa_theme_refresh_cache   # first time ever: build it
-                [ -s "$_qa_theme_cache" ] && mapfile -t frame < "$_qa_theme_cache"
-                [ -z "${NO_COLOR:-}" ] && _qa_theme_codes="${frame[0]:-}"
-                printf '%s' "$_qa_theme_codes"
                 if [ "${QA_HARNESS_AUTOSTART:-on}" != off ]; then
-                    if [ "${#frame[@]}" -ge 5 ] && [ -z "${NO_COLOR:-}" ]; then
-                        _qa_theme_draw_frame "${frame[1]}" "${frame[2]}" "${frame[3]}" "${frame[4]}"
-                        QA_HARNESS_LOADING_SINCE="$since" _qa_theme_run qa_harness
-                    else
-                        _qa_theme_run qa_harness
-                    fi
-                    printf '\033[?1049l\033[?25h'   # make sure we're back on the main screen
+                    _qa_theme_launch
+                else
+                    [ -s "$_qa_theme_cache" ] || _qa_theme_refresh_cache
+                    [ -z "${NO_COLOR:-}" ] && [ -s "$_qa_theme_cache" ] && _qa_theme_codes="$(head -n 1 "$_qa_theme_cache")"
                 fi
-                _qa_theme_refresh_cache   # pick up theme changes for the next terminal
-                [ -z "${NO_COLOR:-}" ] && [ -s "$_qa_theme_cache" ] && { mapfile -t frame < "$_qa_theme_cache"; _qa_theme_codes="${frame[0]:-}"; }
             fi
             # At every prompt, so the theme comes back after qa_harness resets it on exit.
             if [ -n "$_qa_theme_codes" ]; then

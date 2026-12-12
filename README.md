@@ -55,7 +55,7 @@ On the team box, every terminal opened inside the repo (the root or any worktree
 
 1. Straight away, the window turns deep blue with a white cursor, and "Loading QA Harness..." appears centred.
 2. `qa_harness` starts behind it and connects your tools. The loading screen stays at least 2 seconds.
-3. The persona picker appears. After `/exit` you're at a normal prompt; `cd` out of the repo restores your colours.
+3. The role picker appears. After `/exit` you're at a normal prompt; typing `qa_harness` starts it the same way again (cleared, loading screen, role picker). `cd` out of the repo restores your colours.
 
 Install it once per box. It adds a marked block to `~/.bashrc` and keeps a backup as `~/.bashrc.qa-harness.bak`:
 

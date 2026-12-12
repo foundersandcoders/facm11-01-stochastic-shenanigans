@@ -30,6 +30,7 @@ On this box, every terminal opened inside the repo (the root or any worktree) st
 1. **Instantly** (about 0.02 s): the window turns deep blue with a white cursor, and the centred "Loading QA Harness..." screen appears.
 2. `qa_harness` starts behind it and connects your tools. The loading screen stays **at least 2 seconds from opening the terminal**, then the **persona picker** appears.
 3. After `/exit` you're at a normal prompt, still themed. `cd` out of the repo restores the terminal's own colours.
+4. Typing `qa_harness` again starts it the same way: everything cleared, the loading screen at once, then the role picker. In these terminals `qa_harness` runs the checkout the hook was installed from, not the global install. With arguments (e.g. `qa_harness dev -p "..."`) it just runs them.
 
 **How it works:** bash runs `~/.bashrc` for every interactive terminal. One line there loads `scripts/terminal-theme.sh`, which runs before each prompt:
 - On the first prompt inside the repo, it draws the first loading frame itself, from a small cache, so it doesn't wait for Python. Then it starts `qa_harness`, whose animated loading screen takes over in the same place.
