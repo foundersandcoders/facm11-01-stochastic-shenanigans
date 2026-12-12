@@ -24,7 +24,8 @@ import anthropic
 from dotenv import dotenv_values, find_dotenv, load_dotenv
 from rich_argparse import RichHelpFormatter
 
-from harness import env_check, ui
+from harness import adapters, env_check, ui
+from harness.adapters.dependencies import SeenStore, startup_note
 from harness import theme as themes
 from harness.agent import MODEL, Agent
 from harness.approval import GatedTools, ask_in_terminal
@@ -105,7 +106,39 @@ def new_agent(persona, toolbox=None, gate=GatedTools, files=None, tracer=NullTra
         skills=names,
         tools=[d["name"] for d in tools.definitions()] if tools else [],
     )
-    return Agent(tools=tools, system=build_system(persona, skills), tracer=tracer)
+    agent = Agent(tools=tools, system=build_system(persona, skills), tracer=tracer)
+    add_integrations_note(agent, persona, files.root if files is not None else Path.cwd(), toolbox, provider)
+    return agent
+
+
+def add_integrations_note(agent, persona, repo, toolbox, provider):
+    """Tell the persona about packages and MCP servers that are new since the base
+    branch (harness/adapters/dependencies.py), once: they are marked as seen when
+    the note reaches the model."""
+    seen = SeenStore()
+    note = startup_note(
+        persona, repo, adapters.get("dependencies"), seen, servers=getattr(toolbox, "servers", ())
+    )
+    if note is None:
+        return
+    ui.info("deps", note.text, "New integrations", ", ".join(i.name for i in note.integrations))
+    agent.note = note.text
+    agent.on_note_sent = lambda: seen.add(repo, [i.key for i in note.integrations])
+    if os.environ.get("QA_HARNESS_DOCS_PREWARM") == "1":
+        prewarm_docs(note, provider)
+
+
+RESOLVE_TOOL = "context7__resolve-library-id"
+
+
+def prewarm_docs(note, provider):
+    """QA_HARNESS_DOCS_PREWARM=1: resolve the new integrations' library ids now,
+    through the cache, so the agent's first lookups are free. Spends Context7
+    calls on a miss, so it is off by default."""
+    if not any(d["name"] == RESOLVE_TOOL for d in provider.definitions()):
+        return
+    for library in note.docs_to_resolve():
+        provider.call(RESOLVE_TOOL, {"libraryName": library, "query": f"{library} documentation"})
 
 
 def parse_args(argv):

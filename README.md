@@ -149,6 +149,10 @@ The harness is an MCP client. Each integration is one module in `harness/mcp/` t
 | `discord.py` | `npx -y mcp-discord` | `DISCORD_TOKEN` | `DISCORD_MCP_COMMAND` |
 | `context7.py` | `npx -y @upstash/context7-mcp@4.9.9` | `CONTEXT7_API_KEY` ([free account](https://context7.com/dashboard)) | `CONTEXT7_MCP_COMMAND` |
 
+### New integrations
+
+When a persona starts (or after `/use`), the harness compares `package.json` and `pyproject.toml` with the base branch (`main`), along with the project's MCP configs (`.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`) and its own MCP servers. Anything new (an added package, a major upgrade, a new server) is listed in the Session box and in a short note with the first prompt, asking the agent to check its docs with the `docs-lookup` skill. Packages go to the developer persona only; MCP servers to both. Each item is announced once per project, then remembered in `~/.local/state/qa_harness/seen-integrations.json`. `QA_HARNESS_DOCS_PREWARM=1` also resolves their Context7 library ids at start-up (this spends Context7 calls).
+
 ## Skills
 
 Skills are task instructions the agent loads on demand. The system prompt lists each skill available to the persona (name and description only). The agent decides when a skill fits and calls the **`load_skill`** tool for its instructions, **`load_template`** for a template the skill names, and **`load_reference`** for a reference document the skill names (only after loading that skill). All three are read-only, so they run without approval.
