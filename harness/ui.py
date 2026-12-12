@@ -208,12 +208,12 @@ def info(tag, message, label, value, technical=False, keep=False):
 
 class Boxed:
     """A box whose title has its own small box (white border, rounded top
-    corners, no background) flush with the box's left edge, straddling the top
-    border line:
+    corners, no background) joined on top of it, flush with the left edge.
+    The two share the box's top edge, so there's no gap or double line:
 
         ╭─────────╮
-        │ Session ├──────────┐
-        ├─────────┘          │
+        │ Session │
+        ├─────────┴──────────┐
         │ ...                │
         ╰────────────────────╯
 
@@ -222,8 +222,6 @@ class Boxed:
 
     def __init__(self, content, title="", border="box.border", label="box.label",
                  tab="box.tab", padding=(1, 2)):
-        if title:  # the title box's bottom edge needs the box's top padding row
-            padding = (1, padding[1]) if isinstance(padding, tuple) and len(padding) == 2 else (1, 2)
         self.title = title
         self.border = border
         self.label_style = label
@@ -246,15 +244,14 @@ class Boxed:
         box = self.panel.box
         rest = max(0, width - inner - 3)
         yield Text(f"╭{'─' * inner}╮", style=self.tab_style)
+        yield Text.assemble(("│", self.tab_style), (label, self.label_style), ("│", self.tab_style))
+        # The box's top edge, shared with the title box: ├─────┴──────┐
         yield Text.assemble(
-            ("│", self.tab_style), (label, self.label_style), ("├", self.tab_style),
+            ("├", self.tab_style), ("─" * inner, self.tab_style), ("┴", self.tab_style),
             (box.top * rest + box.top_right, self.border),
         )
-        yield Text.assemble(
-            (f"├{'─' * inner}┘", self.tab_style), (" " * rest, ""), (box.mid_right, self.border),
-        )
         lines = console.render_lines(self.panel, options.update(width=width, height=None), pad=False)
-        for line in lines[2:]:  # the rest of the box, below its top edge and top padding row
+        for line in lines[1:]:  # the rest of the box, below its own top edge
             yield from line
             yield Segment.line()
 
@@ -270,32 +267,27 @@ def set_header(profile, path):
 
 
 def header_bar(profile, path, width):
-    """The header: a full-width blue bar with white edges, joined to a white
-    line with rounded corners on the bar's background (so there's no gap
-    between bar and line), so the bar reads as one element with a rounded
-    bottom:
+    """The header: a full-width row of white text on the window's own
+    background, with a straight light-blue band underneath:
 
-        │ QA Harness: Developer Agent          Path: /workspace │
-        ╰───────────────────────────────────────────────────────╯
+         QA Harness: Developer Agent                 Path: /workspace
+        ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
 
     Title on the left, path on the right (shortened from the left if it
     doesn't fit). Before a profile is chosen (profile None) the left side is
-    just the title."""
-    inner_width = max(10, width - 2)
+    just the title. The band's character and colour are theme settings
+    (symbols.header_border, styles.header.border)."""
     title = _text("header_title", "QA Harness")
     left = f" {title}: {profile} " if profile else f" {title} "
     label = f"{_text('header_path', 'Path')}: "
-    room = inner_width - len(left) - len(label) - 2
+    room = width - len(left) - len(label) - 2
     shown = path if len(path) <= room else ("…" + path[-(room - 1):] if room > 1 else "")
     right = f"{label}{shown} "
-    gap = max(1, inner_width - len(left) - len(right))
-    bar = Text.assemble(
-        ("│", "header.edge"), (left, "header.title"), (" " * gap, "header"), (right, "header.path"),
-        ("│", "header.edge"),
-    )
-    bar.truncate(inner_width + 2)
-    line = Text(f"╰{'─' * inner_width}╯", style="header.border")
-    return Group(bar, line)
+    gap = max(1, width - len(left) - len(right))
+    bar = Text.assemble((left, "header.title"), (" " * gap, "header"), (right, "header.path"))
+    bar.truncate(width)
+    band = Text((_symbol("header_border", "▀") or "▀") * width, style="header.border")
+    return Group(bar, band)
 
 
 def clear_screen():

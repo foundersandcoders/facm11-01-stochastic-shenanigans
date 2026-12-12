@@ -39,15 +39,11 @@ styles:
   status.approve:    "bold accent"
 
   # Header bar at the top after loading: "QA Harness: <profile>"  …  "Path: <path>"
-  # A blue bar with white edges, joined to a white line with rounded corners below.
-  header:            "strong on banner"
-  header.title:      "bold strong on banner"   # white text on the blue bar
-  header.path:       "strong on banner"
-  header.edge:       "strong on banner"        # the white │ at each end of the bar
-  # The ╰───╯ line has the bar's background too, so there's no gap between bar and
-  # line. (One background colour per character cell; the rounded line runs through
-  # the middle of its cell. Without the background you'd see a half-row gap.)
-  header.border:     "strong on banner"
+  # White text on the window's own background, with a straight light-blue band below.
+  header:            ""
+  header.title:      "bold strong"
+  header.path:       "strong"
+  header.border:     "banner"          # the band's colour (symbols.header_border draws it)
 
   # Boxes: the title has its own small box (white border, rounded top corners,
   # no background) sitting on the box's top border line
@@ -133,6 +129,7 @@ spinner: dots
 symbols:
   pointer: "❯"       # in the persona picker
   prompt:  "You ❯"   # before your request
+  header_border: "▀" # the band under the header: ▀ half a row, █ a full row, ▔ a thin line
 
 # Wording shown to the user.
 text:

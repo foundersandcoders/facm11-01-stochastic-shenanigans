@@ -654,22 +654,22 @@ def test_hook_does_nothing_in_non_interactive_shells():
 
 def test_header_bar_has_profile_left_and_path_right():
     rows = screen_lines(ui.header_bar("Developer Agent", "/workspace", 80), 80, 2)
-    assert rows[0].startswith("│ QA Harness: Developer Agent ") and rows[0].endswith("Path: /workspace │")
+    assert rows[0].startswith(" QA Harness: Developer Agent ") and rows[0].endswith("Path: /workspace ")
     assert len(rows[0]) == 80
-    assert rows[1] == "╰" + "─" * 78 + "╯"  # rounded bottom corners, joined to the edges
+    assert rows[1] == "▀" * 80  # straight band underneath
 
 
 def test_header_bar_shortens_a_long_path_from_the_left():
     path = "/workspace/.claude/worktrees/" + "x" * 80
     row = screen_lines(ui.header_bar("QA Refinement Agent", path, 70), 70, 2)[0]
-    assert len(row) == 70 and "Path: …" in row and row.endswith("x │")
+    assert len(row) == 70 and "Path: …" in row and row.endswith("x ")
 
 
-def test_header_bar_has_white_edges_and_a_white_rounded_line(tty, capsys):
+def test_header_bar_has_no_background_and_a_light_blue_band(tty, capsys):
     ui.console.print(ui.header_bar("Developer Agent", "/w", 60))
     lines = capsys.readouterr().err.splitlines()
-    assert "38;2;255;255;255;48;2;52;120;198m│" in lines[0]  # white edge on the blue bar
-    assert "38;2;255;255;255;48;2;52;120;198m╰" in lines[1]  # white line on the bar's blue: no gap
+    assert "48;2" not in lines[0]  # no background behind the text
+    assert "38;2;52;120;198m▀" in lines[1]  # light-blue band (palette.banner)
 
 
 def test_show_info_clears_screen_and_scrollback_every_time(tty, capsys):
@@ -687,22 +687,23 @@ def test_show_info_clears_screen_and_scrollback_every_time(tty, capsys):
     assert "Developer Agent" not in err
 
 
-def test_box_title_box_sits_on_the_top_border(tmp_path):
+def test_box_title_box_is_joined_on_top(tmp_path):
     ui.use_theme(themes.default())
     rows = [r.rstrip() for r in screen_lines(ui.Boxed(Text("hello world, a longer line"), "Session"), 60, 10) if r.strip()]
-    assert rows[0] == "╭─────────╮"  # flush with the box's left edge: no indent
-    assert rows[1].startswith("│ Session ├─") and rows[1].endswith("┐")
+    assert rows[0] == "╭─────────╮"  # flush with the left edge
+    assert rows[1] == "│ Session │"  # the title sits on top of the box
+    assert rows[2].startswith("├─────────┴─") and rows[2].endswith("┐")  # shared edge: no gap, no double line
     assert rows[-1].startswith("╰") and rows[-1].endswith("╯")
-    assert len(rows[1]) == len(rows[-1])
+    assert len(rows[2]) == len(rows[-1])
 
 
 def test_box_title_is_white_with_no_background(tty, capsys):
     ui.console.print(ui.Boxed(Text("hello"), "Session"))
     lines = capsys.readouterr().err.splitlines()
     assert "38;2;255;255;255m╭" in lines[0]  # white title border
-    assert "1;38;2;255;255;255m Session " in lines[1] and "38;2;255;255;255m├" in lines[1]
+    assert "1;38;2;255;255;255m Session " in lines[1]
     assert "48;2" not in lines[0] + lines[1]  # no background
-    assert "38;2;95;215;255m" in lines[1].split("├", 1)[1]  # the box's border in the accent colour
+    assert "38;2;95;215;255m" in lines[2].split("┴", 1)[1]  # the box's border in the accent colour
 
 
 def test_box_shape_is_configurable(tmp_path):
@@ -739,14 +740,13 @@ def test_split_keys(raw, keys):
 
 def test_header_bar_without_a_profile_shows_just_the_title():
     row = screen_lines(ui.header_bar(None, "/workspace", 60), 60, 2)[0]
-    assert row.startswith("│ QA Harness ") and "QA Harness:" not in row and row.endswith("Path: /workspace │")
+    assert row.startswith(" QA Harness ") and "QA Harness:" not in row and row.endswith("Path: /workspace ")
 
 
-def test_header_text_is_white_on_the_banner(tty, capsys):
+def test_header_text_is_white(tty, capsys):
     ui.console.print(ui.header_bar("Developer Agent", "/w", 60))
     err = capsys.readouterr().err
-    assert "38;2;255;255;255;48;2;52;120;198m QA Harness: Developer Agent" in err  # white on light blue
-    assert "38;2;255;255;255;48;2;52;120;198mPath: /w" in err
+    assert "1;38;2;255;255;255m QA Harness: Developer Agent" in err and "38;2;255;255;255mPath: /w" in err
 
 
 def test_persona_selection_is_a_full_screen_with_the_header(tty, no_raw_mode, capsys):
@@ -807,11 +807,11 @@ def test_use_switch_shows_the_loading_screen_then_one_fresh_view(monkeypatch):
 
 
 
-def test_title_box_is_closed_inside_the_box():
+def test_box_content_follows_the_shared_edge():
     ui.use_theme(themes.default())
-    rows = [r.rstrip() for r in screen_lines(ui.Boxed(Text("hello world, a longer line"), "Session"), 60, 10) if r.strip()]
-    assert rows[2].startswith("├─────────┘") and rows[2].endswith("│")  # bottom edge joins the box's left side
-    assert "hello world" in rows[3]
+    rows = [r.rstrip() for r in screen_lines(ui.Boxed(Text("hello world, a longer line"), "Session"), 60, 10)]
+    assert rows[3].startswith("│") and rows[3].strip("│ ") == ""  # the box's top padding row
+    assert "hello world" in rows[4]
 
 
 def test_session_rows_survive_a_role_switch(tty, capsys):
