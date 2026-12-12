@@ -44,12 +44,30 @@ try:  # line editing for input(): arrow keys, Home/End, and ↑/↓ for earlier 
 except ImportError:  # e.g. Python on Windows without pyreadline3
     readline = None
 
-_theme = None  # active Theme; the default until use_theme() is called
-_plain = False  # --plain
-_verbose = False  # --verbose: technical rows in the welcome panel
-_painted = False  # paint_terminal() changed the window colours
-_info = []  # (label, value) rows waiting for show_info()
-_reply = None  # the Reply being shown, if any
+class Screen:
+    """Everything the UI shares while the harness runs: the active theme, the
+    output modes, what is on screen, and the two consoles. One instance,
+    `screen`; tests patch its attributes."""
+
+    def __init__(self):
+        self.theme = None  # active Theme; the default until use_theme() is called
+        self.plain = False  # --plain
+        self.verbose = False  # --verbose: technical rows in the welcome panel
+        self.painted = False  # paint_terminal() changed the window colours
+        self.info = []  # (label, value) rows waiting for show_info()
+        self.reply = None  # the Reply being shown, if any
+        self.kept = []  # rows about the whole session (tools), shown again after every /use
+        self.header = None  # (profile, path) waiting for show_info()
+        self.last_view = None  # (header, rows) last shown, to redraw it after a cancelled /use
+        self.frame = False  # the shell drew the first loading frame (alternate screen) before we started
+        self.loading_since = None  # wall-clock time the loading screen first appeared
+        self.history = None  # prompt_toolkit history of your requests, for ↑/↓
+        self.console = None  # stderr: status, menus, approvals (set below, once the theme helpers exist)
+        self.out = None  # stdout: the agent's answer
+
+
+screen = Screen()
+
 
 # OSC escape codes understood by xterm-compatible terminals (incl. Windows Terminal).
 _SET_FG, _SET_BG, _SET_CURSOR = "\x1b]10;{}\x07", "\x1b]11;{}\x07", "\x1b]12;{}\x07"
@@ -60,10 +78,9 @@ _RESET_COLOURS = "\x1b]110\x07\x1b]111\x07\x1b]112\x07"
 
 
 def current_theme():
-    global _theme
-    if _theme is None:
-        _theme = themes.default()
-    return _theme
+    if screen.theme is None:
+        screen.theme = themes.default()
+    return screen.theme
 
 
 def make_console(force_terminal=None, stderr=True):
@@ -75,43 +92,39 @@ def make_console(force_terminal=None, stderr=True):
         highlight=False,
         emoji=False,
         theme=active.rich(),
-        no_color=True if _plain else None,  # None keeps Rich's NO_COLOR handling
-        color_system=None if _plain else "auto",  # --plain: no ANSI styling at all, not even bold
+        no_color=True if screen.plain else None,  # None keeps Rich's NO_COLOR handling
+        color_system=None if screen.plain else "auto",  # --plain: no ANSI styling at all, not even bold
         force_terminal=force_terminal,
-        style=active.styles.get("text") if _painted else None,
+        style=active.styles.get("text") if screen.painted else None,
     )
 
 
-console = make_console()  # stderr: status, menus, approvals
-out = make_console(stderr=False)  # stdout: the agent's answer
+screen.console = make_console()  # stderr: status, menus, approvals
+screen.out = make_console(stderr=False)  # stdout: the agent's answer
 
 
 def _rebuild():
-    global console, out
-    console = make_console()
-    out = make_console(stderr=False)
+    screen.console = make_console()
+    screen.out = make_console(stderr=False)
 
 
 def use_theme(theme):
-    global _theme
-    _theme = theme
+    screen.theme = theme
     _rebuild()
 
 
 def set_plain(plain=True):
     """Turn colour and boxes off (or back on) for the rest of the run."""
-    global _plain
-    _plain = plain
+    screen.plain = plain
     _rebuild()
 
 
 def set_verbose(verbose=True):
-    global _verbose
-    _verbose = verbose
+    screen.verbose = verbose
 
 
 def is_plain():
-    return _plain or console.no_color or not console.is_terminal
+    return screen.plain or screen.console.no_color or not screen.console.is_terminal
 
 
 def _text(key, default=""):
@@ -164,23 +177,21 @@ def paint_terminal():
     """Give the window the theme's background and text colours, for an
     interactive session. Only when stdout and stderr are both terminals and
     styling is on; restored by restore_terminal() or at exit."""
-    global _painted
     codes = terminal_codes()
-    if _painted or not codes or is_plain() or not (_isatty(sys.stdout) and _isatty(sys.stderr)):
+    if screen.painted or not codes or is_plain() or not (_isatty(sys.stdout) and _isatty(sys.stderr)):
         return False
     _write_terminal(codes)
-    _painted = True
+    screen.painted = True
     atexit.register(restore_terminal)
     _rebuild()
     return True
 
 
 def restore_terminal():
-    global _painted
-    if not _painted:
+    if not screen.painted:
         return
     _write_terminal(_RESET_COLOURS)
-    _painted = False
+    screen.painted = False
     _rebuild()
 
 
@@ -196,10 +207,9 @@ def status(tag, message="", style=None):
     line = Text.assemble((f"[{tag}]", style or (name if name in styles else "status.tag")))
     if message:
         line.append(f" {message}", style="status.message")
-    console.print(line, soft_wrap=True)  # never break long paths across lines
+    screen.console.print(line, soft_wrap=True)  # never break long paths across lines
 
 
-_kept = []  # rows about the whole session (tools), shown again after every /use
 
 
 def info(tag, message, label, value, technical=False, keep=False):
@@ -211,9 +221,9 @@ def info(tag, message, label, value, technical=False, keep=False):
         if message is not None:
             status(tag, message)
         return
-    if technical and not _verbose:
+    if technical and not screen.verbose:
         return
-    (_kept if keep else _info).append((label, value))
+    (screen.kept if keep else screen.info).append((label, value))
 
 
 class Boxed:
@@ -266,14 +276,11 @@ class Boxed:
             yield Segment.line()
 
 
-_header = None  # (profile, path) waiting for show_info()
-_last_view = None  # (header, rows) last shown, to redraw it after a cancelled /use
 
 
 def set_header(profile, path):
     """The header bar printed by the next show_info(): QA Harness: <profile> | Path: <path>."""
-    global _header
-    _header = (profile, str(path))
+    screen.header = (profile, str(path))
 
 
 class HeaderBar:
@@ -337,8 +344,8 @@ def clear_screen():
     """Clear the screen and the scrollback, so a redraw replaces what was there."""
     if is_plain():
         return
-    console.file.write("\x1b[H\x1b[2J\x1b[3J")
-    console.file.flush()
+    screen.console.file.write("\x1b[H\x1b[2J\x1b[3J")
+    screen.console.file.flush()
 
 
 def show_header(path, profile=None):
@@ -347,51 +354,49 @@ def show_header(path, profile=None):
     if is_plain():
         return
     clear_screen()
-    console.print(header_bar(profile, str(path), console.size.width))
-    console.print()
+    screen.console.print(header_bar(profile, str(path), screen.console.size.width))
+    screen.console.print()
 
 
 def show_info():
     """Clear the terminal (screen and scrollback) and draw the header bar and
     the waiting info rows as one box. Used at start and after a /use switch,
     so the old banner and info box never stay on screen."""
-    global _header, _last_view
-    rows, _info[:] = _kept + _info, []
-    pending, _header = _header, None
+    rows, screen.info[:] = screen.kept + screen.info, []
+    pending, screen.header = screen.header, None
     if is_plain():
         return
-    _last_view = (pending, rows)
+    screen.last_view = (pending, rows)
     if pending:
         clear_screen()
-        console.print(header_bar(*pending, console.size.width))
-        console.print()
+        screen.console.print(header_bar(*pending, screen.console.size.width))
+        screen.console.print()
     if not rows:
         return
     table = Table.grid(padding=(0, 3))
     for label, value in rows:
         table.add_row(Text(label, style="welcome.label"), Text(str(value), style="welcome.value"))
-    console.print(Boxed(table, _text("welcome_title", "Session"), border="banner.border"))
+    screen.console.print(Boxed(table, _text("welcome_title", "Session"), border="banner.border"))
 
 
 def redraw_last_view():
     """Draw the last header and info box again (e.g. after the /use picker was cancelled)."""
-    global _header
-    if _last_view is None:
+    if screen.last_view is None:
         return
-    header, rows = _last_view
-    _header = header
-    _info[:] = rows[len(_kept):]  # show_info adds the kept rows itself
+    header, rows = screen.last_view
+    screen.header = header
+    screen.info[:] = rows[len(screen.kept):]  # show_info adds the kept rows itself
     show_info()
 
 
 def blank():
-    console.print()
+    screen.console.print()
 
 
 def note(key, default):
     """A short themed line of wording (styled mode only), e.g. after a decline."""
     if not is_plain():
-        console.print(Text(_text(key, default), style="note"))
+        screen.console.print(Text(_text(key, default), style="note"))
 
 
 # --- loading screen -----------------------------------------------------------
@@ -399,30 +404,26 @@ def note(key, default):
 LOADING_MIN_SECONDS = 2.0  # shown at least this long, so a fast start doesn't just flash the screen
 LOGGING_OFF_MIN_SECONDS = 1.5  # leaving: long enough to read, short enough not to feel slow
 LOADING_SINCE_ENV = "QA_HARNESS_LOADING_SINCE"  # set by scripts/terminal-theme.sh: it drew the frame
-_frame = False  # the shell drew the first loading frame (alternate screen) before we started
-_loading_since = None  # wall-clock time the loading screen first appeared
 
 
 def adopt_terminal_frame():
     """Called first thing by qa_harness. If the terminal hook already drew the
     loading screen, carry on from it: the 2-second minimum counts from when the
     terminal opened. The variable is removed so commands we run don't see it."""
-    global _frame, _loading_since
     since = os.environ.pop(LOADING_SINCE_ENV, None)
     if since is None:
         return
-    _frame = True
+    screen.frame = True
     try:
-        _loading_since = float(since)
+        screen.loading_since = float(since)
     except ValueError:
-        _loading_since = None
+        screen.loading_since = None
 
 
 def leave_terminal_frame():
     """Leave the shell's loading frame (if any) so output isn't drawn over it."""
-    global _frame
-    if _frame:
-        _frame = False
+    if screen.frame:
+        screen.frame = False
         _write_terminal("\x1b[?1049l\x1b[?25h")  # main screen, cursor back on
 
 
@@ -473,19 +474,18 @@ def loading(enabled=True, message=None, min_seconds=LOADING_MIN_SECONDS):
     terminal's alternate screen, so it disappears cleanly afterwards; it
     re-centres when the window is resized. Off (a no-op) when plain, when
     stdout or stderr isn't a terminal, or when enabled is False (one-shot runs)."""
-    global _frame, _loading_since
     if not enabled or is_plain() or not (_isatty(sys.stdout) and _isatty(sys.stderr)):
         leave_terminal_frame()
         yield lambda detail: None
         return
     state = {"detail": ""}
-    started = _loading_since or time.time()  # from when the terminal opened, if the hook drew it
-    _loading_since = None  # only the first loading screen counts from the terminal opening
-    _frame = False  # Live takes over the alternate screen, and leaves it on exit
+    started = screen.loading_since or time.time()  # from when the terminal opened, if the hook drew it
+    screen.loading_since = None  # only the first loading screen counts from the terminal opening
+    screen.frame = False  # Live takes over the alternate screen, and leaves it on exit
     with Live(
-        console=console, screen=True, transient=True, refresh_per_second=12,
+        console=screen.console, screen=True, transient=True, refresh_per_second=12,
         # console.size is read on every refresh, so resizing the window re-centres it
-        get_renderable=lambda: loading_screen(state["detail"], height=console.size.height, message=message),
+        get_renderable=lambda: loading_screen(state["detail"], height=screen.console.size.height, message=message),
     ) as live:
         live.refresh()  # draw straight away (Live skips the first draw with get_renderable)
         yield lambda detail: (state.update(detail=detail), live.refresh())
@@ -504,9 +504,9 @@ def logging_off(enabled=True):
 
 def menu(title, options):
     """Numbered list of (key, label) pairs (plain mode and fallback)."""
-    console.print(Text(title, style="picker.title"))
+    screen.console.print(Text(title, style="picker.title"))
     for i, (key, label) in enumerate(options, 1):
-        console.print(
+        screen.console.print(
             Text.assemble(f"  {i}. ", (f"{key:<4}", "picker.key"), (f" {label}", "picker.option"))
         )
 
@@ -531,11 +531,10 @@ def preview_theme(theme):
     """Switch the theme while a live screen (the picker) is showing: its console
     can't be replaced mid-draw, so push the new styles onto it, and recolour
     the window if the harness painted it."""
-    global _theme
-    _theme = theme
-    console.push_theme(theme.rich())
-    if _painted:
-        console.style = theme.styles.get("text")
+    screen.theme = theme
+    screen.console.push_theme(theme.rich())
+    if screen.painted:
+        screen.console.style = theme.styles.get("text")
         _write_terminal(terminal_codes(theme))
 
 
@@ -579,13 +578,13 @@ def pick(options, title=None, hint=None, read=None, header_path=None, theme_name
         )
         if header_path is None:
             return box
-        return Group(header_bar(None, str(header_path), console.size.width), Text(""), box)
+        return Group(header_bar(None, str(header_path), screen.console.size.width), Text(""), box)
 
     full_screen = header_path is not None
     with _single_keys() as keys:
         read = read or keys
         with Live(
-            get_renderable=render, console=console, transient=True, screen=full_screen,
+            get_renderable=render, console=screen.console, transient=True, screen=full_screen,
             auto_refresh=full_screen, refresh_per_second=8,  # full screen: follows window resizes
         ) as live:
             live.refresh()  # draw straight away (Live skips the first draw with get_renderable)
@@ -611,7 +610,7 @@ def pick(options, title=None, hint=None, read=None, header_path=None, theme_name
     if theme_names and current_theme().name != start_theme.name:
         if choice is None:  # cancelled: back to the theme you started with
             use_theme(start_theme)
-            if _painted:
+            if screen.painted:
                 _write_terminal(terminal_codes(start_theme))
         else:
             themes.save_selected_theme(current_theme().name)
@@ -702,8 +701,8 @@ def styled_input(prompt, history=True):
     is passed to input() itself (not printed first), with its colour codes
     marked as zero-width (\\001 ... \\002), so readline knows where typing
     starts: arrow keys, Home/End and history recall don't garble the line."""
-    with console.capture() as captured:
-        console.print(prompt, end="")
+    with screen.console.capture() as captured:
+        screen.console.print(prompt, end="")
     text = captured.get()
     if readline is not None:
         text = re.sub(r"(\x1b\[[0-9;]*m)", "\x01\\1\x02", text)
@@ -834,7 +833,6 @@ def _word_wrap_processor(width):
     return WordWrap()
 
 
-_history = None  # prompt_toolkit history of your requests, for ↑/↓
 
 
 def input_app(width, input=None, output=None):
@@ -851,13 +849,12 @@ def input_app(width, input=None, output=None):
     from prompt_toolkit.layout import HSplit, Layout, VSplit, Window
     from prompt_toolkit.layout.controls import BufferControl, FormattedTextControl
 
-    global _history
-    if _history is None:
-        _history = InMemoryHistory()
+    if screen.history is None:
+        screen.history = InMemoryHistory()
     above, _row, below = input_box(width)
     box = current_theme().box
     border = pt_style("input.border")
-    buffer = Buffer(history=_history, multiline=False)
+    buffer = Buffer(history=screen.history, multiline=False)
     label = Text(f"{_symbol('prompt', '>')} ", style="prompt.label")
     first = pt_fragments(label)
     indent = [("", " " * label.cell_len)]
@@ -905,7 +902,7 @@ def input_app(width, input=None, output=None):
 
 def read_in_box():
     """Run the input box and return what was typed."""
-    return input_app(input_box_width(console.size.width)).run()
+    return input_app(input_box_width(screen.console.size.width)).run()
 
 
 def ask_prompt():
@@ -922,9 +919,9 @@ def show_user_message(text):
     titled "You". Styled mode only."""
     if is_plain():
         return
-    width = console.size.width  # the input box has already erased itself
-    console.print()
-    console.print(Panel(
+    width = screen.console.size.width  # the input box has already erased itself
+    screen.console.print()
+    screen.console.print(Panel(
         Text(text, style="bubble.user.text"),
         box=current_theme().box,
         title=Text(" ".join(p for p in (_symbol("bubble_user_icon", "💬"), _text("bubble_user", "You")) if p),
@@ -1036,7 +1033,7 @@ class BubbleFrame:
     """Geometry and borders of one chat bubble, fixed when it opens."""
 
     def __init__(self, title, align="right", border="bubble.agent.border", title_style="bubble.agent.title"):
-        total = out.size.width
+        total = screen.out.size.width
         self.width = max(30, min(total, int(total * BUBBLE_WIDTH)))
         self.indent = total - self.width if align == "right" else 0
         self.title = title
@@ -1106,7 +1103,7 @@ class Reply:
     spinner calls do nothing."""
 
     def __init__(self, title=None):
-        self.styled = not is_plain() and out.is_terminal
+        self.styled = not is_plain() and screen.out.is_terminal
         self.title = title
         self._buffer = ""  # text not printed for good yet (the block being written)
         self._live = None
@@ -1116,17 +1113,15 @@ class Reply:
         self._continued = False
 
     def __enter__(self):
-        global _reply
-        _reply = self
+        screen.reply = self
         self.thinking()
         return self
 
     def __exit__(self, *exc):
-        global _reply
         self._flush()
         self._stop()
         self._close()
-        _reply = None
+        screen.reply = None
         if not self.styled and self._wrote:
             print()
         return False
@@ -1141,7 +1136,7 @@ class Reply:
         if finished.strip():
             self._print(finished)
         if self._buffer.strip():
-            self._show(self._live_view(_LastLines(self._markdown(self._buffer), out.size.height - 5)))
+            self._show(self._live_view(_LastLines(self._markdown(self._buffer), screen.out.size.height - 5)))
 
     def thinking(self):
         self.working(_text("thinking", "Thinking…"))
@@ -1162,7 +1157,7 @@ class Reply:
 
     def _show(self, renderable):
         if self._live is None:
-            self._live = Live(renderable, console=out, transient=True, refresh_per_second=12)
+            self._live = Live(renderable, console=screen.out, transient=True, refresh_per_second=12)
             self._live.start()
         else:
             self._live.update(renderable)
@@ -1183,7 +1178,7 @@ class Reply:
         self._stop()
         content = self._markdown(text.strip("\n"))
         if self.title is None:
-            out.print(Group(Text(""), content))
+            screen.out.print(Group(Text(""), content))
             return
         parts = []
         if self._frame is None:
@@ -1191,7 +1186,7 @@ class Reply:
         elif self._has_block:
             parts.append(self._frame.blank())
         parts.append(self._frame.rows(content))
-        out.print(Group(*parts))
+        screen.out.print(Group(*parts))
         self._has_block = True
 
     def _live_view(self, content):
@@ -1223,7 +1218,7 @@ class Reply:
 
     def _close(self):
         if self._frame is not None:
-            out.print(self._frame.bottom())
+            screen.out.print(self._frame.bottom())
             self._frame = None
             self._has_block = False
             self._continued = True
@@ -1240,13 +1235,13 @@ def reply(title=None):
 @contextmanager
 def paused():
     """Pause the current reply's spinner (if any) for a question; resume after."""
-    current = _reply
+    current = screen.reply
     if current is not None:
         current.pause()
     try:
         yield
     finally:
-        if current is not None and _reply is current:
+        if current is not None and screen.reply is current:
             current.thinking()
 
 
@@ -1264,13 +1259,13 @@ class ShowProgress:
         return getattr(self._tools, name)
 
     def call(self, name, arguments):
-        current = _reply
+        current = screen.reply
         if current is not None:
             current.working(describe(name, arguments).progress)
         try:
             return self._tools.call(name, arguments)
         finally:
-            if current is not None and _reply is current:
+            if current is not None and screen.reply is current:
                 current.thinking()
 
 
@@ -1278,8 +1273,8 @@ def end_block():
     """End the current block of answer text (printing it) and show the spinner.
     Called before every tool call, run or refused, so text from the next model
     step starts a new paragraph instead of merging into the last line."""
-    if _reply is not None:
-        _reply.thinking()
+    if screen.reply is not None:
+        screen.reply.thinking()
 
 
 # --- approvals ----------------------------------------------------------------
@@ -1290,12 +1285,12 @@ def approve(description, name, arguments):
     dangerous action: `yes` typed in full). Raises EOFError / KeyboardInterrupt."""
     if is_plain():
         status("approve", description.sentence + (" (cannot be undone)" if description.dangerous else ""))
-        console.print(json.dumps(arguments, indent=2, ensure_ascii=False), markup=False, soft_wrap=True)
+        screen.console.print(json.dumps(arguments, indent=2, ensure_ascii=False), markup=False, soft_wrap=True)
         question = "Type 'yes' to run this tool: " if description.dangerous else "Run this tool? [y/N] "
         return _accepted(input(question), description.dangerous)
 
-    console.print()
-    console.print(_approval_box(description))
+    screen.console.print()
+    screen.console.print(_approval_box(description))
     key = "approval_danger_prompt" if description.dangerous else "approval_prompt"
     question = _text(key, "Type yes to confirm: " if description.dangerous else "Allow this? ")
     while True:
@@ -1321,8 +1316,8 @@ def show_env_problems(report):
     steps = _text(
         "env_steps", "Add them to your .env file (see .env.example), then press {key} and type qa_harness to start again.",
     ).replace("{key}", exit_key())
-    console.print()
-    console.print(Boxed(
+    screen.console.print()
+    screen.console.print(Boxed(
         Group(
             Text(_text("env_intro", "These environment variables are missing:"), style="approval.value"),
             Text(""), names, Text(""),
@@ -1340,7 +1335,7 @@ def wait_for_exit_key():
             input()
         except (EOFError, KeyboardInterrupt):
             return
-        console.print(Text(f"Press {exit_key()} to leave.", style="note"))
+        screen.console.print(Text(f"Press {exit_key()} to leave.", style="note"))
 
 
 def confirm_exit():
@@ -1355,8 +1350,8 @@ def confirm_exit():
         except KeyboardInterrupt:
             blank()
             return False
-    console.print()
-    console.print(Boxed(
+    screen.console.print()
+    screen.console.print(Boxed(
         Group(
             Text(_text("exit_warning", "Your conversation history will be lost."), style="approval.action"),
             Text(""),
@@ -1404,7 +1399,7 @@ def _approval_box(description):
 
 def _show_details(name, arguments):
     body = json.dumps(arguments, indent=2, ensure_ascii=False)
-    console.print(
+    screen.console.print(
         Boxed(
             Syntax(body, "json", theme=current_theme().code_theme, background_color="default"),
             name, border="approval.label", padding=(0, 1),

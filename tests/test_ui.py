@@ -26,16 +26,16 @@ def reset_ui(monkeypatch, tmp_path):
     monkeypatch.delenv("NO_COLOR", raising=False)
     monkeypatch.delenv("TERM", raising=False)
     yield
-    ui._plain = ui._painted = False
-    ui._kept.clear()
-    ui._info.clear()
+    ui.screen.plain = ui.screen.painted = False
+    ui.screen.kept.clear()
+    ui.screen.info.clear()
     ui.use_theme(themes.default())
 
 
 @pytest.fixture
 def tty(monkeypatch):
     """Pretend stderr is a colour terminal."""
-    monkeypatch.setattr(ui, "console", ui.make_console(force_terminal=True))
+    monkeypatch.setattr(ui.screen, "console", ui.make_console(force_terminal=True))
 
 
 class Stdout:
@@ -54,7 +54,7 @@ def terminal(monkeypatch, capsys):
     """Pretend stdout and stderr are both terminals. (Patching sys.stdout itself
     doesn't work: pytest's capture swaps it back between setup and the test.)"""
     monkeypatch.setattr(ui, "_isatty", lambda stream: True)
-    monkeypatch.setattr(ui, "console", ui.make_console(force_terminal=True))
+    monkeypatch.setattr(ui.screen, "console", ui.make_console(force_terminal=True))
     return Stdout(capsys)
 
 
@@ -77,14 +77,14 @@ def test_unknown_tags_use_the_generic_tag_style(tty, capsys):
 
 def test_plain_turns_colour_off_even_in_a_terminal(tty, capsys):
     ui.set_plain()
-    ui.console = ui.make_console(force_terminal=True)
+    ui.screen.console = ui.make_console(force_terminal=True)
     ui.status("error", "boom")
     assert capsys.readouterr().err == "[error] boom\n"
 
 
 def test_no_color_env_drops_colour(monkeypatch, capsys):
     monkeypatch.setenv("NO_COLOR", "1")
-    ui.console = ui.make_console(force_terminal=True)
+    ui.screen.console = ui.make_console(force_terminal=True)
     ui.status("error", "boom")
     err = capsys.readouterr().err
     assert "38;" not in err and "[error]" in err and "boom" in err  # bold may stay: no-color.org allows it
@@ -123,7 +123,7 @@ def test_paint_sets_and_restores_the_window_colours(terminal):
 
 def test_painted_window_uses_the_theme_text_colour(terminal):
     ui.paint_terminal()
-    assert ui.console.style == PAL["text"]
+    assert ui.screen.console.style == PAL["text"]
 
 
 def test_no_paint_when_not_a_terminal(capsys):
@@ -139,7 +139,7 @@ def test_no_paint_with_plain(terminal):
 
 def test_no_paint_when_the_theme_leaves_the_terminal_alone(terminal):
     ui.use_theme(themes.build({"terminal": None}, source="t.yaml"))
-    ui.console = ui.make_console(force_terminal=True)
+    ui.screen.console = ui.make_console(force_terminal=True)
     assert ui.paint_terminal() is False
 
 
@@ -318,7 +318,7 @@ def test_styled_info_is_one_panel_without_technical_rows(tty, capsys):
 
 def test_verbose_shows_technical_rows(tty, capsys):
     ui.set_verbose()
-    ui.console = ui.make_console(force_terminal=True)
+    ui.screen.console = ui.make_console(force_terminal=True)
     ui.info("mcp", "server logs: /logs", "Server logs", "/logs", technical=True)
     ui.show_info()
     ui.set_verbose(False)
@@ -330,7 +330,7 @@ def test_verbose_shows_technical_rows(tty, capsys):
 
 @pytest.fixture
 def styled_out(tty, monkeypatch):
-    monkeypatch.setattr(ui, "out", ui.make_console(force_terminal=True, stderr=False))
+    monkeypatch.setattr(ui.screen, "out", ui.make_console(force_terminal=True, stderr=False))
 
 
 def test_plain_reply_streams_text_unchanged(capsys):
@@ -362,7 +362,7 @@ def test_tool_progress_flushes_text_and_shows_what_runs(styled_out, monkeypatch)
             return []
 
         def call(self, name, arguments):
-            seen.append(ui._reply._live is not None)
+            seen.append(ui.screen.reply._live is not None)
             return "ok", False
 
     progress = ui.ShowProgress(Tools())
@@ -495,7 +495,7 @@ def test_loading_is_a_no_op_when_not_interactive(setup, monkeypatch, capsys):
     enabled = setup != "disabled"
     if setup == "disabled":
         monkeypatch.setattr(ui, "_isatty", lambda stream: True)
-        ui.console = ui.make_console(force_terminal=True)
+        ui.screen.console = ui.make_console(force_terminal=True)
     with ui.loading(enabled=enabled) as step:
         step("anything")
     captured = capsys.readouterr()
@@ -590,13 +590,13 @@ REPO = Path(__file__).resolve().parent.parent
 @pytest.fixture
 def no_frame():
     yield
-    ui._frame, ui._loading_since = False, None
+    ui.screen.frame, ui.screen.loading_since = False, None
 
 
 def test_qa_harness_adopts_the_hook_frame_and_hides_the_variable(monkeypatch, no_frame):
     monkeypatch.setenv(ui.LOADING_SINCE_ENV, "1700000000.5")
     ui.adopt_terminal_frame()
-    assert ui._frame is True and ui._loading_since == 1700000000.5
+    assert ui.screen.frame is True and ui.screen.loading_since == 1700000000.5
     import os
 
     assert ui.LOADING_SINCE_ENV not in os.environ  # commands the agent runs never see it
@@ -684,7 +684,7 @@ def test_header_bar_shortens_a_long_path_from_the_left():
 
 
 def test_header_bottom_border_is_a_thin_underline_in_the_box_border_blue(tty, capsys):
-    ui.console.print(ui.header_bar("Software Engineering", "/w", 60))
+    ui.screen.console.print(ui.header_bar("Software Engineering", "/w", 60))
     err = capsys.readouterr().err
     assert err.count("\n") == 1  # a single row: no gap between text and border
     assert f"\x1b[58;2;{rgb('border')}m" in err  # underline colour = the boxes' border colour
@@ -718,7 +718,7 @@ def test_box_title_box_is_joined_on_top(tmp_path):
 
 
 def test_box_title_is_white_with_no_background(tty, capsys):
-    ui.console.print(ui.Boxed(Text("hello"), "Session"))
+    ui.screen.console.print(ui.Boxed(Text("hello"), "Session"))
     lines = capsys.readouterr().err.splitlines()
     assert f"38;2;{rgb('strong')}m╭" in lines[0]  # title border in the strong colour
     assert f"1;38;2;{rgb('strong')}m Session " in lines[1]
@@ -764,7 +764,7 @@ def test_header_bar_without_a_profile_shows_just_the_title():
 
 
 def test_header_text_is_white(tty, capsys):
-    ui.console.print(ui.header_bar("Software Engineering", "/w", 60))
+    ui.screen.console.print(ui.header_bar("Software Engineering", "/w", 60))
     err = capsys.readouterr().err
     assert f"38;2;{rgb('strong')}m QA Harness: Software Engineering" in err and f"38;2;{rgb('strong')}mPath: /w" in err
 
@@ -781,7 +781,7 @@ def test_full_screen_picker_follows_the_window_size(tty, no_raw_mode, monkeypatc
     sizes = []
     real = ui.header_bar
     monkeypatch.setattr(ui, "header_bar", lambda p, path, width: sizes.append(width) or real(p, path, width))
-    monkeypatch.setattr(type(ui.console), "size", property(lambda self: __import__("rich.console").console.ConsoleDimensions(70 if len(sizes) < 2 else 50, 20)))
+    monkeypatch.setattr(type(ui.screen.console), "size", property(lambda self: __import__("rich.console").console.ConsoleDimensions(70 if len(sizes) < 2 else 50, 20)))
     ui.pick(OPTIONS, read=keys("down", "enter"), header_path="/w")
     assert 70 in sizes and 50 in sizes  # each redraw uses the current width
 
@@ -886,7 +886,7 @@ def test_plain_exit_does_not_clear(monkeypatch, capsys):
 
 
 def test_plain_header_has_no_underline_colour_code(capsys):
-    ui.console.print(ui.header_bar("Software Engineering", "/w", 60))
+    ui.screen.console.print(ui.header_bar("Software Engineering", "/w", 60))
     assert "\x1b[58" not in capsys.readouterr().err
 
 
@@ -974,7 +974,7 @@ def test_logging_off_reads_its_wording_from_the_theme(terminal, monkeypatch, cap
     path = tmp_path / "t.yaml"
     path.write_text("text:\n  logging_off: 'See you soon...'\n", encoding="utf-8")
     ui.use_theme(themes.load(str(path), env={}))
-    ui.console = ui.make_console(force_terminal=True)
+    ui.screen.console = ui.make_console(force_terminal=True)
     slept = []
     monkeypatch.setattr(ui.time, "sleep", lambda s: slept.append(s))
     with ui.logging_off() as step:
@@ -1178,7 +1178,7 @@ def test_reply_tables_have_column_dividers_and_the_paragraph_stays_outside():
 
 
 def test_reply_table_colours_come_from_the_theme(tty, capsys):
-    ui.console.print(ui.ReplyMarkdown("| A | B |\n|---|---|\n| 1 | 2 |"))
+    ui.screen.console.print(ui.ReplyMarkdown("| A | B |\n|---|---|\n| 1 | 2 |"))
     err = capsys.readouterr().err
     assert f"38;2;{rgb('border')}m┌" in err  # border: markdown.table.border
     assert f"1;38;2;{rgb('strong')}mA" in err  # header: bold strong
@@ -1304,7 +1304,7 @@ def test_yes_no_answers_stay_out_of_the_history(tty, monkeypatch):
 def wide_out(tty, monkeypatch):
     console = ui.make_console(force_terminal=True, stderr=False)
     console.size = (100, 40)
-    monkeypatch.setattr(ui, "out", console)
+    monkeypatch.setattr(ui.screen, "out", console)
     return console
 
 
@@ -1549,7 +1549,7 @@ def test_bubble_icons_can_be_turned_off(tmp_path, tty, capsys):
     path = tmp_path / "t.yaml"
     path.write_text("symbols:\n  bubble_user_icon: ''\n  bubble_agent_icon: ''\n", encoding="utf-8")
     ui.use_theme(themes.load(str(path), env={}))
-    ui.console = ui.make_console(force_terminal=True)
+    ui.screen.console = ui.make_console(force_terminal=True)
     ui.show_user_message("hi")
     assert "┌─ You ─" in plain_lines(capsys.readouterr().err)[1]
     assert ui.Reply("Quality Assurance")._bubble_title() == "Quality Assurance"
