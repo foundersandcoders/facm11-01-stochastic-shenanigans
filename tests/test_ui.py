@@ -870,3 +870,71 @@ def test_plain_exit_does_not_clear(monkeypatch, capsys):
 def test_plain_header_has_no_underline_colour_code(capsys):
     ui.console.print(ui.header_bar("Software Engineering", "/w", 60))
     assert "\x1b[58" not in capsys.readouterr().err
+
+
+
+# --- confirm before leaving ------------------------------------------------------------
+
+
+class Chatty:
+    def __init__(self, messages):
+        self.messages = messages
+
+
+def run_converse(monkeypatch, agent, *lines):
+    queue = list(lines)
+
+    def ask():
+        if not queue:
+            raise AssertionError("asked for more input than expected")
+        line = queue.pop(0)
+        if isinstance(line, BaseException):
+            raise line
+        return line
+
+    monkeypatch.setattr(ui, "ask_prompt", ask)
+    cli.converse(agent, make_agent=lambda p: agent, path="/w")
+    return queue
+
+
+def test_exit_without_a_conversation_leaves_straight_away(monkeypatch):
+    monkeypatch.setattr(ui, "confirm_exit", lambda: pytest.fail("nothing to lose: don't ask"))
+    run_converse(monkeypatch, Chatty([]), "/exit")
+
+
+@pytest.mark.parametrize("answer, stays", [("y", False), ("yes", False), ("n", True), ("", True)])
+def test_exit_with_a_conversation_asks_first(monkeypatch, answer, stays):
+    asked = []
+    queue = [answer, "y"]  # if it stays, the second /exit is confirmed
+    monkeypatch.setattr("builtins.input", lambda prompt="": asked.append(prompt) or queue.pop(0))
+    leftover = run_converse(monkeypatch, Chatty(["hi"]), "/exit", *(["/exit"] if stays else []))
+    assert leftover == []  # left only after a yes
+    assert asked[0] == "Exit and lose this conversation's history? [y/N] "
+    assert len(asked) == (2 if stays else 1)
+
+
+def test_ctrl_d_at_the_prompt_asks_too(monkeypatch):
+    asked = []
+    monkeypatch.setattr(ui, "confirm_exit", lambda: asked.append(1) or True)
+    run_converse(monkeypatch, Chatty(["hi"]), EOFError())
+    assert asked == [1]
+
+
+def test_styled_exit_confirmation_warns_about_history(tty, monkeypatch, capsys):
+    answers(monkeypatch, "n")
+    assert ui.confirm_exit() is False
+    err = capsys.readouterr().err
+    assert "Leave QA Harness?" in err and "Your conversation history will be lost." in err and "Exit?" in err
+
+
+def test_exit_confirmation_ctrl_d_leaves_ctrl_c_stays(monkeypatch):
+    def eof(_p=""):
+        raise EOFError
+
+    def interrupt(_p=""):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr("builtins.input", eof)
+    assert ui.confirm_exit() is True
+    monkeypatch.setattr("builtins.input", interrupt)
+    assert ui.confirm_exit() is False

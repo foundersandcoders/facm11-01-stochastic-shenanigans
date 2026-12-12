@@ -327,9 +327,12 @@ def converse(agent, make_agent, path=None):
         try:
             prompt = ui.ask_prompt().strip()
         except (EOFError, KeyboardInterrupt):
-            return
+            prompt = "/exit"
+            ui.blank()
         if prompt == "/exit":
-            return
+            if wants_to_leave(agent):
+                return
+            continue
         if prompt.startswith("/use"):
             persona = prompt.removeprefix("/use").strip()
             if not persona:
@@ -354,6 +357,13 @@ def converse(agent, make_agent, path=None):
             except anthropic.APIError as exc:  # bad key, rate limit, network...
                 ui.blank()
                 ui.status("error", f"{type(exc).__name__}: {exc}")
+
+
+def wants_to_leave(agent):
+    """Leaving loses the conversation, so ask first when there is one."""
+    if not getattr(agent, "messages", None):
+        return True  # nothing said yet: nothing to lose
+    return ui.confirm_exit()
 
 
 def run_once(agent, prompt, as_json):

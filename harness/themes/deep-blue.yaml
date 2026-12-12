@@ -150,3 +150,7 @@ text:
   approval_danger_hint:   "this can't be undone · type yes to confirm · d details"
   approval_danger_prompt: "Type yes to confirm: "
   approval_declined:      "Cancelled. Nothing was changed."
+  exit_title:             "Leave QA Harness?"                      # asked on /exit or Ctrl-D,
+  exit_warning:           "Your conversation history will be lost." # only when there is a conversation
+  exit_hint:              "y yes · n no"
+  exit_prompt:            "Exit? "

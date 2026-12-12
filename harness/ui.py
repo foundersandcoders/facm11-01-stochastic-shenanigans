@@ -803,6 +803,38 @@ def approve(description, name, arguments):
         return _accepted(answer, description.dangerous)
 
 
+def confirm_exit():
+    """Ask before leaving, because the conversation history will be lost.
+    True to leave: y/yes, or Ctrl-D again. Ctrl-C or anything else stays."""
+    yes = {"y", "yes"}
+    if is_plain():
+        try:
+            return input("Exit and lose this conversation's history? [y/N] ").strip().lower() in yes
+        except EOFError:
+            return True
+        except KeyboardInterrupt:
+            blank()
+            return False
+    console.print()
+    console.print(Boxed(
+        Group(
+            Text(_text("exit_warning", "Your conversation history will be lost."), style="approval.action"),
+            Text(""),
+            Text(_text("exit_hint", "y yes · n no"), style="approval.hint"),
+        ),
+        _text("exit_title", "Leave QA Harness?"),
+        border="approval.danger.border", label="box.label.danger", tab="box.tab.danger",
+    ))
+    try:
+        answer = console.input(Text(_text("exit_prompt", "Exit? "), style="approval.prompt"))
+    except EOFError:
+        return True
+    except KeyboardInterrupt:
+        blank()
+        return False
+    return answer.strip().lower() in yes
+
+
 def _accepted(answer, dangerous):
     answer = answer.strip().lower()
     return answer == "yes" if dangerous else answer in {"y", "yes"}
