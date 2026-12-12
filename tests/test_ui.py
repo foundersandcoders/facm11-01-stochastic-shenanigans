@@ -275,10 +275,12 @@ def test_choose_persona_uses_the_picker_when_possible(monkeypatch):
 
 
 def test_styled_prompt_tells_the_user_what_to_do(tty, monkeypatch, capsys):
-    answers(monkeypatch, "hello")
+    prompts = []
+    monkeypatch.setattr("builtins.input", lambda prompt="": prompts.append(prompt) or "hello")
     assert ui.ask_prompt() == "hello"
     err = capsys.readouterr().err
-    assert "Type your request and press Enter" in err and "You ❯" in err
+    assert "Type your request and press Enter" in err
+    assert "You ❯" in prompts[0]  # the prompt goes to input() itself, so line editing knows its width
 
 
 def test_plain_prompt_is_unchanged(monkeypatch):
@@ -932,7 +934,7 @@ def test_styled_exit_confirmation_warns_about_history(tty, monkeypatch, capsys):
     answers(monkeypatch, "n")
     assert ui.confirm_exit() is False
     err = capsys.readouterr().err
-    assert "Leave QA Harness?" in err and "Your conversation history will be lost." in err and "Exit?" in err
+    assert "Leave QA Harness?" in err and "Your conversation history will be lost." in err
     assert "Type y to confirm, or n to cancel." in err
 
 
@@ -1232,3 +1234,46 @@ def test_finished_blocks_print_once_in_order_while_streaming(styled_out, monkeyp
     assert lines.count("") == 4  # one blank line before each block
     for part in ("First paragraph.", "Second paragraph."):
         assert sum(part in l for l in lines) == 1  # printed once, never redrawn
+
+
+
+# --- line editing ---------------------------------------------------------------------------
+
+
+def test_line_editing_is_available():
+    assert ui.readline is not None  # Linux/macOS: arrow keys and history work in input()
+
+
+def test_styled_prompt_marks_colour_codes_as_zero_width(tty, monkeypatch):
+    seen = []
+    monkeypatch.setattr("builtins.input", lambda prompt="": seen.append(prompt) or "x")
+    assert ui.styled_input(Text("You ❯ ", style="prompt.label")) == "x"
+    prompt = seen[0]
+    assert "You ❯ " in prompt
+    codes = re.findall(r"\x1b\[[0-9;]*m", prompt)
+    assert codes and all(f"\x01{code}\x02" in prompt for code in codes)  # readline counts them as zero width
+
+
+def test_plain_prompt_has_no_codes(monkeypatch):
+    seen = []
+    monkeypatch.setattr("builtins.input", lambda prompt="": seen.append(prompt) or "x")
+    ui.styled_input(Text("Exit? ", style="approval.prompt"))
+    assert seen == ["Exit? "]
+
+
+
+def test_yes_no_answers_stay_out_of_the_history(tty, monkeypatch):
+    def typed(answer):
+        def fake_input(prompt=""):
+            ui.readline.add_history(answer)  # what readline does for a real input() line
+            return answer
+        return fake_input
+
+    ui.readline.clear_history()
+    monkeypatch.setattr("builtins.input", typed("find tickets ready for refinement"))
+    ui.styled_input(Text("You ❯ "))
+    monkeypatch.setattr("builtins.input", typed("n"))
+    ui.styled_input(Text("Allow this? "), history=False)
+    length = ui.readline.get_current_history_length()
+    assert ui.readline.get_history_item(length) == "find tickets ready for refinement"
+    ui.readline.clear_history()
