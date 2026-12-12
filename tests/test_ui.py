@@ -53,7 +53,7 @@ class Stdout:
 def terminal(monkeypatch, capsys):
     """Pretend stdout and stderr are both terminals. (Patching sys.stdout itself
     doesn't work: pytest's capture swaps it back between setup and the test.)"""
-    monkeypatch.setattr(ui, "_isatty", lambda stream: True)
+    monkeypatch.setattr(ui.term, "_isatty", lambda stream: True)
     monkeypatch.setattr(ui.screen, "console", ui.make_console(force_terminal=True))
     return Stdout(capsys)
 
@@ -229,7 +229,7 @@ def no_raw_mode(monkeypatch):
     def fake():
         yield lambda: "cancel"
 
-    monkeypatch.setattr(ui, "_single_keys", fake)
+    monkeypatch.setattr(ui.keys, "_single_keys", fake)
 
 
 OPTIONS = [("qa", "Quality Assurance"), ("dev", "Software Engineering")]
@@ -477,7 +477,7 @@ def test_loading_screen_detail_is_centred_under_the_message():
 
 
 def test_loading_uses_the_alternate_screen_and_updates_the_detail(terminal, monkeypatch, capsys):
-    monkeypatch.setattr(ui, "LOADING_MIN_SECONDS", 0)
+    monkeypatch.setattr(ui.components.loading, "LOADING_MIN_SECONDS", 0)
     with ui.loading() as step:
         step("Connecting to your tools")
         import time
@@ -494,7 +494,7 @@ def test_loading_is_a_no_op_when_not_interactive(setup, monkeypatch, capsys):
         ui.set_plain()
     enabled = setup != "disabled"
     if setup == "disabled":
-        monkeypatch.setattr(ui, "_isatty", lambda stream: True)
+        monkeypatch.setattr(ui.term, "_isatty", lambda stream: True)
         ui.screen.console = ui.make_console(force_terminal=True)
     with ui.loading(enabled=enabled) as step:
         step("anything")
@@ -604,7 +604,7 @@ def test_qa_harness_adopts_the_hook_frame_and_hides_the_variable(monkeypatch, no
 
 def test_minimum_loading_time_counts_from_terminal_open(terminal, monkeypatch, no_frame):
     slept = []
-    monkeypatch.setattr(ui.time, "sleep", lambda s: slept.append(s))
+    monkeypatch.setattr(ui.components.loading.time, "sleep", lambda s: slept.append(s))
     monkeypatch.setenv(ui.LOADING_SINCE_ENV, str(_time.time() - 1.5))  # terminal opened 1.5 s ago
     ui.adopt_terminal_frame()
     with ui.loading():
@@ -780,7 +780,7 @@ def test_persona_selection_is_a_full_screen_with_the_header(tty, no_raw_mode, ca
 def test_full_screen_picker_follows_the_window_size(tty, no_raw_mode, monkeypatch):
     sizes = []
     real = ui.header_bar
-    monkeypatch.setattr(ui, "header_bar", lambda p, path, width: sizes.append(width) or real(p, path, width))
+    monkeypatch.setattr(ui.components.header, "header_bar", lambda p, path, width: sizes.append(width) or real(p, path, width))
     monkeypatch.setattr(type(ui.screen.console), "size", property(lambda self: __import__("rich.console").console.ConsoleDimensions(70 if len(sizes) < 2 else 50, 20)))
     ui.pick(OPTIONS, read=keys("down", "enter"), header_path="/w")
     assert 70 in sizes and 50 in sizes  # each redraw uses the current width
@@ -976,7 +976,7 @@ def test_logging_off_reads_its_wording_from_the_theme(terminal, monkeypatch, cap
     ui.use_theme(themes.load(str(path), env={}))
     ui.screen.console = ui.make_console(force_terminal=True)
     slept = []
-    monkeypatch.setattr(ui.time, "sleep", lambda s: slept.append(s))
+    monkeypatch.setattr(ui.components.loading.time, "sleep", lambda s: slept.append(s))
     with ui.logging_off() as step:
         step("Closing your tools")
     err = capsys.readouterr().err
@@ -986,7 +986,7 @@ def test_logging_off_reads_its_wording_from_the_theme(terminal, monkeypatch, cap
 
 def test_later_loading_screens_dont_count_from_terminal_open(terminal, monkeypatch, no_frame):
     slept = []
-    monkeypatch.setattr(ui.time, "sleep", lambda s: slept.append(s))
+    monkeypatch.setattr(ui.components.loading.time, "sleep", lambda s: slept.append(s))
     monkeypatch.setenv(ui.LOADING_SINCE_ENV, str(_time.time() - 10))  # terminal opened long ago
     ui.adopt_terminal_frame()
     with ui.loading():
@@ -1109,6 +1109,7 @@ def test_interactive_missing_settings_show_the_box_and_wait(monkeypatch):
 
     monkeypatch.setattr(ui, "loading", fake_loading)
     monkeypatch.setattr(ui, "is_plain", lambda: False)
+    monkeypatch.setattr(ui.state, "is_plain", lambda: False)
     monkeypatch.setattr(ui, "show_env_problems", lambda report: calls.append(("box", report.missing_names)))
     monkeypatch.setattr(ui, "wait_for_exit_key", lambda: calls.append("waited"))
     monkeypatch.setattr(cli, "start_tools", lambda args: pytest.fail("don't start tools without the settings"))
@@ -1127,6 +1128,7 @@ def test_incomplete_integration_shows_in_the_session_box(tty, monkeypatch, capsy
     monkeypatch.setenv("ANTHROPIC_API_KEY", "k")
     monkeypatch.setattr(cli, "load_dotenv", lambda: None)
     monkeypatch.setattr(ui, "is_plain", lambda: False)
+    monkeypatch.setattr(ui.state, "is_plain", lambda: False)
     monkeypatch.setattr(cli, "start_tools", lambda args: (None, None, None))
     monkeypatch.setattr(cli, "start_session", lambda *a, **k: ui.show_info())
     for modes in env_check.INTEGRATIONS.values():  # only the half-filled Jira api-token mode
@@ -1495,7 +1497,7 @@ def test_input_box_uses_the_theme_colours():
 
 
 def test_ask_prompt_uses_the_input_box(tty, monkeypatch):
-    monkeypatch.setattr(ui, "read_in_box", lambda: "hello")
+    monkeypatch.setattr(ui.components.input_box, "read_in_box", lambda: "hello")
     assert ui.ask_prompt() == "hello"
 
 
