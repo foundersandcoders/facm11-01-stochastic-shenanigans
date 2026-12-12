@@ -201,24 +201,70 @@ def info(tag, message, label, value, technical=False):
     _info.append((label, value))
 
 
+class Boxed:
+    """A box with its title in a small label above the border (white by
+    default) instead of in the border line. Box shape comes from the theme's
+    `box:` (square by default)."""
+
+    def __init__(self, content, title="", border="box.border", label="box.label", padding=(1, 2)):
+        self.label = Text(f" {title} ", style=label) if title else None
+        self.panel = Panel(
+            content, box=current_theme().box, border_style=border, expand=False, padding=padding
+        )
+
+    def __rich_console__(self, console, options):
+        if self.label is not None:
+            yield self.label
+        yield self.panel
+
+
+_header = None  # (profile, path) waiting for show_info()
+_screen_cleared = False
+
+
+def set_header(profile, path):
+    """The header bar printed by the next show_info(): QA Harness: <profile> | Path: <path>."""
+    global _header
+    _header = (profile, str(path))
+
+
+def header_bar(profile, path, width):
+    """Full-width bar, title on the left and the path on the right (the path is
+    shortened from the left if it doesn't fit), plus a thin line under it."""
+    left = f" {_text('header_title', 'QA Harness')}: {profile} "
+    label = f"{_text('header_path', 'Path')}: "
+    room = width - len(left) - len(label) - 2
+    shown = path if len(path) <= room else ("…" + path[-(room - 1):] if room > 1 else "")
+    right = f"{label}{shown} "
+    gap = max(1, width - len(left) - len(right))
+    bar = Text.assemble((left, "header.title"), (" " * gap, "header"), (right, "header.path"))
+    bar.truncate(width)
+    line = Text(_symbol("header_border", "▔") * width, style="header.border")
+    return Group(bar, line)
+
+
 def show_info():
-    """Print the waiting info rows as one panel."""
+    """Print the header bar (if set) and the waiting info rows as one box. The
+    first time, the screen is cleared so the header sits at the top."""
+    global _header, _screen_cleared
     rows, _info[:] = list(_info), []
-    if not rows or is_plain():
+    pending, _header = _header, None
+    if is_plain():
+        return
+    if pending:
+        if not _screen_cleared:
+            console.clear()
+            _screen_cleared = True
+        else:
+            console.print()
+        console.print(header_bar(*pending, console.size.width))
+        console.print()
+    if not rows:
         return
     table = Table.grid(padding=(0, 3))
     for label, value in rows:
         table.add_row(Text(label, style="welcome.label"), Text(str(value), style="welcome.value"))
-    console.print(
-        Panel(
-            table,
-            title=Text(f" {_text('banner_title', 'QA Harness')} ", style="banner.title"),
-            title_align="left",
-            border_style="banner.border",
-            expand=False,
-            padding=(1, 2),
-        )
-    )
+    console.print(Boxed(table, _text("welcome_title", "Session"), border="banner.border"))
 
 
 def blank():
@@ -370,13 +416,9 @@ def pick(options, title=None, hint=None, read=None):
                 Text(label, style="picker.selected" if chosen else "picker.option"),
                 Text(key, style="picker.key"),
             )
-        return Panel(
+        return Boxed(
             Group(table, Text(""), Text(hint, style="picker.hint")),  # inside, so never cut off
-            title=Text(f" {title} ", style="picker.title"),
-            title_align="left",
-            border_style="picker.border",
-            expand=False,
-            padding=(1, 2),
+            title, border="picker.border",
         )
 
     with _single_keys() as keys:
@@ -410,6 +452,24 @@ def decode_key(data):
     return data if data.isdigit() and len(data) == 1 else ""
 
 
+def split_keys(data):
+    """Raw input that may hold several keys -> one string per key, e.g.
+    "\x1b[B\r" -> ["\x1b[B", "\r"]. Arrow keys are 3-character escape
+    sequences; a lone Esc stays one key."""
+    keys, i = [], 0
+    while i < len(data):
+        if data[i] == "\x1b" and data[i + 1:i + 2] in ("[", "O") and i + 2 < len(data):
+            keys.append(data[i:i + 3])
+            i += 3
+        elif data[i:i + 2] == "\r\n":
+            keys.append("\r")
+            i += 2
+        else:
+            keys.append(data[i])
+            i += 1
+    return keys
+
+
 def decode_windows_key(first, second=""):
     """msvcrt.getwch() result(s) -> key name. Arrows are "\\xe0" or "\\x00" + "H"/"P"."""
     if first in ("\x00", "\xe0"):
@@ -435,12 +495,15 @@ def _single_keys():
 
     fd = sys.stdin.fileno()
     saved = termios.tcgetattr(fd)
+    pending = []  # keys that arrived together (fast typing, a laggy SSH link)
 
     def read():
-        try:
-            return decode_key(os.read(fd, 8).decode(errors="ignore"))
-        except KeyboardInterrupt:
-            return "cancel"
+        if not pending:
+            try:
+                pending.extend(split_keys(os.read(fd, 64).decode(errors="ignore")))
+            except KeyboardInterrupt:
+                return "cancel"
+        return decode_key(pending.pop(0)) if pending else ""
 
     try:
         tty.setcbreak(fd)
@@ -636,25 +699,20 @@ def _approval_box(description):
         "yes to confirm · anything else cancels · d details" if description.dangerous else "y yes · n no · d details",
     )
     parts += [Text(""), Text(hint, style="approval.hint")]  # inside, so never cut off
-    return Panel(
+    return Boxed(
         Group(*parts),
-        title=Text(f" {description.system or _text('approval_title', 'Approval needed')} ", style=f"{prefix}.title"),
-        title_align="left",
-        border_style=f"{prefix}.border",
-        expand=False,
-        padding=(1, 2),
+        description.system or _text("approval_title", "Approval needed"),
+        border=f"{prefix}.border",
+        label="box.label.danger" if description.dangerous else "box.label",
     )
 
 
 def _show_details(name, arguments):
     body = json.dumps(arguments, indent=2, ensure_ascii=False)
     console.print(
-        Panel(
+        Boxed(
             Syntax(body, "json", theme=current_theme().code_theme, background_color="default"),
-            title=Text(f" {name} ", style="approval.label"),
-            title_align="left",
-            border_style="approval.label",
-            expand=False,
+            name, border="approval.label", padding=(0, 1),
         )
     )
 

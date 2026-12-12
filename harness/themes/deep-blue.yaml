@@ -20,6 +20,8 @@ palette:
   warning: "#ffcc66"
   error:   "#ff7a7a"
   pointer: "#ffffff"   # picker pointer (❯) and text cursor: must stand out on the background
+  banner:  "#a9d6ff"   # header bar background (light blue)
+  ink:     "#0a1f44"   # dark text on light backgrounds (header bar, box labels)
 
 # Rich style strings: colours, palette names, bold, dim, italic, underline,
 # blink, "on <colour>" for a background. https://rich.readthedocs.io/en/stable/style.html
@@ -33,6 +35,17 @@ styles:
   status.stopped:    "bold warning"
   status.theme:      "bold warning"
   status.approve:    "bold accent"
+
+  # Header bar at the top after loading: "QA Harness: <profile>"  …  "Path: <path>"
+  header:            "on banner"
+  header.title:      "bold ink on banner"
+  header.path:       "ink on banner"
+  header.border:     "strong"          # the thin white line under the bar
+
+  # Box titles: a small label above each box's border (white box, dark text)
+  box.border:        "accent"
+  box.label:         "bold ink on strong"
+  box.label.danger:  "bold error on strong"
 
   # Welcome panel (who you're working with, skills, connections)
   banner.title:      "bold accent"
@@ -100,16 +113,23 @@ styles:
 # Pygments theme for code and JSON. ansi_dark uses the terminal's own palette.
 code_theme: ansi_dark
 
+# Shape of every box: square, rounded, heavy, double, ascii, minimal, ...
+box: square
+
 # Spinner shown while the agent works: any name from `python -m rich.spinner`.
 spinner: dots
 
 symbols:
   pointer: "❯"       # in the persona picker
+  header_border: "▔" # thin line under the header bar (one-eighth block, the closest to 1px)
   prompt:  "You ❯"   # before your request
 
 # Wording shown to the user.
 text:
   banner_title:           "QA Harness"
+  header_title:           "QA Harness"   # header bar: "<header_title>: <profile>"
+  header_path:            "Path"         # header bar: "<header_path>: <folder>"
+  welcome_title:          "Session"      # label above the welcome box
   loading:                "Loading QA Harness..."
   loading_tools:          "Connecting to your tools"
   picker_title:           "Who would you like to work with?"

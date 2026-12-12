@@ -190,7 +190,8 @@ def test_plain_approval_keeps_the_json(monkeypatch, capsys):
 
 def test_dangerous_box_uses_the_danger_style(tty):
     box = ui._approval_box(describe("jira__jira_delete_issue", {"issue_key": "A-1"}))
-    assert box.border_style == "approval.danger.border"
+    assert box.panel.border_style == "approval.danger.border"
+    assert box.label.style == "box.label.danger"
 
 
 # --- persona picker ------------------------------------------------------------------
@@ -298,7 +299,7 @@ def test_styled_info_is_one_panel_without_technical_rows(tty, capsys):
     ui.info("mcp", "server logs: /logs", "Server logs", "/logs", technical=True)
     ui.show_info()
     err = capsys.readouterr().err
-    assert "QA Harness" in err and "Working with" in err and "QA Refinement Agent" in err
+    assert "Session" in err and "Working with" in err and "QA Refinement Agent" in err
     assert "/logs" not in err
 
 
@@ -432,6 +433,7 @@ def test_show_progress_keeps_optional_provider_methods_optional():
 
 from rich.console import Console  # noqa: E402
 from rich.screen import Screen  # noqa: E402
+from rich.text import Text  # noqa: E402
 
 
 def screen_lines(renderable, width, height):
@@ -642,3 +644,81 @@ def test_hook_does_nothing_in_non_interactive_shells():
         capture_output=True, text=True, cwd=REPO, timeout=30,
     )
     assert result.stdout == "done\n" and result.stderr == ""
+
+
+
+# --- header bar and boxes ------------------------------------------------------------
+
+
+def test_header_bar_has_profile_left_and_path_right():
+    rows = screen_lines(ui.header_bar("Developer Agent", "/workspace", 80), 80, 2)
+    assert rows[0].startswith(" QA Harness: Developer Agent ")
+    assert rows[0].rstrip().endswith("Path: /workspace") and len(rows[0]) == 80
+    assert rows[1] == "▔" * 80  # thin line under the bar
+
+
+def test_header_bar_shortens_a_long_path_from_the_left():
+    path = "/workspace/.claude/worktrees/" + "x" * 80
+    row = screen_lines(ui.header_bar("QA Refinement Agent", path, 70), 70, 2)[0]
+    assert len(row) == 70 and "Path: …" in row and row.rstrip().endswith("x")
+
+
+def test_header_bar_colours_come_from_the_theme(tty, capsys):
+    ui.console.print(ui.header_bar("Developer Agent", "/w", 40))
+    err = capsys.readouterr().err
+    assert "48;2;169;214;255" in err  # light-blue background (palette.banner)
+    assert "38;2;255;255;255m▔" in err  # white line (header.border)
+
+
+def test_show_info_clears_once_and_puts_the_header_first(tty, monkeypatch, capsys):
+    monkeypatch.setattr(ui, "_screen_cleared", False)
+    ui.set_header("Developer Agent", "/workspace")
+    ui.info("persona", "x", "Working with", "Developer Agent")
+    ui.show_info()
+    err = capsys.readouterr().err
+    assert err.index("QA Harness: Developer Agent") < err.index("Session") < err.index("Working with")
+    assert "\x1b[2J" in err  # cleared so the header sits at the top
+    ui.set_header("QA Refinement Agent", "/workspace")  # e.g. after /use
+    ui.show_info()
+    err = capsys.readouterr().err
+    assert "QA Harness: QA Refinement Agent" in err and "\x1b[2J" not in err
+
+
+def test_boxes_are_square_with_the_title_in_a_white_label_above(tty, capsys):
+    ui.console.print(ui.Boxed(Text("hello"), "Session"))
+    err = capsys.readouterr().err
+    lines = err.splitlines()
+    assert "Session" in lines[0] and "48;2;255;255;255" in lines[0]  # white label on its own line
+    assert "┌" in lines[1] and "╭" not in err  # square corners
+    assert "Session" not in lines[1]  # title isn't in the border
+
+
+def test_box_shape_is_configurable(tmp_path):
+    path = tmp_path / "t.yaml"
+    path.write_text("box: rounded\n", encoding="utf-8")
+    assert themes.load(str(path), env={}).box is __import__("rich.box").box.ROUNDED
+    path.write_text("box: wobbly\n", encoding="utf-8")
+    warnings = []
+    assert themes.load(str(path), env={}, warn=warnings.append).box is __import__("rich.box").box.SQUARE
+    assert "isn't a box style" in warnings[0]
+
+
+def test_plain_mode_has_no_header(capsys):
+    ui.set_header("Developer Agent", "/workspace")
+    ui.show_info()
+    assert capsys.readouterr().err == ""
+
+
+
+@pytest.mark.parametrize(
+    "raw, keys",
+    [
+        ("\x1b[B\r", ["\x1b[B", "\r"]),  # down + Enter in one burst
+        ("\x1b[A\x1b[A", ["\x1b[A", "\x1b[A"]),
+        ("j2", ["j", "2"]),
+        ("\x1b", ["\x1b"]),  # lone Esc
+        ("\r\n", ["\r"]),
+    ],
+)
+def test_split_keys(raw, keys):
+    assert ui.split_keys(raw) == keys

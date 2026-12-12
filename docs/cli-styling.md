@@ -10,6 +10,7 @@ For the design and what's coming next, see [specs/stos-11-cli-theme.md](specs/st
 | Moment | Styled (a terminal) | Plain (`--plain`, pipes, CI) |
 |---|---|---|
 | Starting up | A full-screen **"Loading QA Harness..."** with a spinner, centred horizontally and vertically for the current window size. It shows what's happening ("Connecting to your tools") while Jira/Discord start, stays at least 2 seconds, then the persona picker appears | Nothing |
+| After loading | The screen clears to a **header bar** at the top: light-blue, full width, `QA Harness: <profile>` on the left and `Path: <folder>` on the right, with a thin white line under it. Below it is the **Session** box. A `/use` switch prints a new header bar | Nothing |
 | Start | Deep-blue window and a **welcome panel**: who you're working with, skills, what's connected, project folder | `[persona]`, `[skills]`, `[mcp]`, `[files]` lines |
 | Choosing a persona | A **box with a blinking `❯`**: ↑/↓ (or `j`/`k`), Enter, or `1`/`2`. Esc cancels | Numbered list and `Persona [1-2]:` |
 | Waiting for you | A hint line, then `You ❯` | `> ` |
@@ -96,6 +97,8 @@ The text is the same in every mode (`[tag] message`). The agent's answer on stdo
 
 ## What's in a theme
 
+**Layout is fixed; the theme only changes the look.** Where things sit is the same for every theme: the centred loading screen, the header bar at the top, titles above boxes, and the prompt at the bottom. A theme sets the colours and text styles, the wording, a few symbols, the spinner and the box corners.
+
 See `harness/themes/deep-blue.yaml` for the full, commented default.
 
 ### `terminal`: the whole window
@@ -135,6 +138,8 @@ palette:
   warning: "#ffcc66"
   error:  "#ff7a7a"
   pointer: "#ffffff"   # picker ❯ and text cursor
+  banner:  "#a9d6ff"   # header bar background (light blue)
+  ink:     "#0a1f44"   # dark text on light backgrounds (header bar, box labels)
 ```
 
 Values can be hex colours (`#ff8800`), names (`red`, `bright_cyan`), `color(208)` or `rgb(255,136,0)`.
@@ -150,7 +155,9 @@ Values are [Rich style strings](https://rich.readthedocs.io/en/stable/style.html
 | `status.tag`, `status.message` | `[tag]` and the rest of a status line |
 | `status.<tag>` | One tag only, e.g. `status.error`, `status.stopped`, `status.mcp` |
 | `picker.title`, `picker.key`, `picker.option` | The persona menu |
-| `banner.*`, `welcome.label`, `welcome.value` | The welcome panel |
+| `header`, `header.title`, `header.path`, `header.border` | The header bar: its background, the `QA Harness: <profile>` text, the `Path: …` text, and the thin line under it (white by default) |
+| `box.border`, `box.label`, `box.label.danger` | Every box's title label (white box with dark text by default; red text for delete-style approvals) |
+| `banner.border`, `welcome.label`, `welcome.value` | The Session box |
 | `loading.text`, `loading.detail` | The loading screen's message and the detail line under it |
 | `picker.border`, `picker.pointer`, `picker.selected`, `picker.hint` | The persona picker box. `picker.pointer` is `blink bold pointer` by default, so changing `palette.pointer` recolours it |
 | `prompt.label`, `prompt.hint` | `You ❯` and the hint line above it |
@@ -169,8 +176,9 @@ Rich's own styles, such as `markdown.h1`, `markdown.code` and `repr.number`, can
 |---|---|
 | `code_theme` | Pygments theme for code blocks in answers and for approval details. `ansi_dark` follows the terminal's colours; others include `monokai` and `github-dark` |
 | `spinner` | Spinner animation. Preview them all with `python -m rich.spinner` |
-| `symbols.pointer`, `symbols.prompt` | The picker's `❯` and the `You ❯` prompt |
-| `text.*` | All wording: `loading`, `loading_tools`, `banner_title`, `picker_title`, `picker_hint`, `prompt_hint`, `thinking`, `approval_*` |
+| `symbols.pointer`, `symbols.prompt`, `symbols.header_border` | The picker's `❯`, the `You ❯` prompt, and the character for the line under the header bar (`▔`, the thinnest a terminal can draw) |
+| `box` | Corner shape of every box: `square` (default), `rounded`, `heavy`, `double`, `ascii`, `minimal`, ... |
+| `text.*` | All wording: `header_title`, `header_path`, `welcome_title`, `loading`, `loading_tools`, `banner_title`, `picker_title`, `picker_hint`, `prompt_hint`, `thinking`, `approval_*` |
 
 ## Approval wording (`harness/approvals.yaml`)
 

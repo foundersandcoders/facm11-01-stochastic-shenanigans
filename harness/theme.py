@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
+from rich import box as rich_box
 from rich.color import Color, ColorParseError
 from rich.errors import StyleSyntaxError
 from rich.spinner import SPINNERS
@@ -29,8 +30,9 @@ from rich.theme import Theme as RichTheme
 THEMES_DIR = Path(__file__).parent / "themes"
 DEFAULT = "deep-blue"
 ENV_VAR = "QA_HARNESS_THEME"
-KEYS = {"name", "terminal", "palette", "styles", "symbols", "spinner", "code_theme", "text"}
+KEYS = {"name", "terminal", "palette", "styles", "symbols", "spinner", "code_theme", "text", "box"}
 TERMINAL_KEYS = {"background", "foreground", "cursor"}
+BOX_STYLES = ("square", "rounded", "heavy", "double", "ascii", "minimal")  # common choices; any Rich box works
 
 
 class ThemeError(ValueError):
@@ -48,6 +50,7 @@ class Theme:
     text: dict = field(default_factory=dict)
     spinner: str = "dots"
     code_theme: str = "ansi_dark"
+    box: object = rich_box.SQUARE  # shape of every box (Rich box style)
 
     def rich(self):
         return RichTheme(self.styles)
@@ -127,6 +130,11 @@ def build(raw, source=""):
     if spinner not in SPINNERS:
         raise ThemeError(f"{source}: spinner {spinner!r} doesn't exist; see `python -m rich.spinner`")
 
+    box_name = str(raw.get("box") or "square")
+    shape = getattr(rich_box, box_name.upper(), None)
+    if not isinstance(shape, rich_box.Box):
+        raise ThemeError(f"{source}: box {box_name!r} isn't a box style; try {', '.join(BOX_STYLES)}")
+
     return Theme(
         name=str(raw.get("name") or Path(source).stem),
         source=source,
@@ -136,6 +144,7 @@ def build(raw, source=""):
         symbols=dict(_mapping(raw, "symbols", source)),
         text=dict(_mapping(raw, "text", source)),
         spinner=spinner,
+        box=shape,
         code_theme=str(raw.get("code_theme") or "ansi_dark"),
     )
 

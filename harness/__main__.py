@@ -84,6 +84,7 @@ def new_agent(persona, toolbox=None, gate=GatedTools, files=None, tracer=NullTra
     /use switch (or a restart) picks up the persona's current skills. The agent's
     tools are load_skill / load_template (if the persona has skills), then the
     file tools, then bash, then the MCP tools, all behind the approval gate."""
+    ui.set_header(PERSONAS[persona], files.root if files is not None else Path.cwd())
     ui.info("persona", f"{PERSONAS[persona]} ({persona})", "Working with", PERSONAS[persona])
     skills = load_skills(persona, SKILLS_DIR)
     names = [s.name for s in skills]
