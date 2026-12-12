@@ -656,7 +656,7 @@ def test_header_bar_has_profile_left_and_path_right():
     rows = screen_lines(ui.header_bar("Developer Agent", "/workspace", 80), 80, 2)
     assert rows[0].startswith(" QA Harness: Developer Agent ") and rows[0].endswith("Path: /workspace ")
     assert len(rows[0]) == 80
-    assert rows[1] == "▀" * 80  # straight band underneath
+    assert rows[1] == "─" * 80  # thin bottom border
 
 
 def test_header_bar_shortens_a_long_path_from_the_left():
@@ -665,11 +665,12 @@ def test_header_bar_shortens_a_long_path_from_the_left():
     assert len(row) == 70 and "Path: …" in row and row.endswith("x ")
 
 
-def test_header_bar_has_no_background_and_a_light_blue_band(tty, capsys):
+def test_header_bottom_border_matches_the_box_border_blue(tty, capsys):
     ui.console.print(ui.header_bar("Developer Agent", "/w", 60))
     lines = capsys.readouterr().err.splitlines()
     assert "48;2" not in lines[0]  # no background behind the text
-    assert "38;2;52;120;198m▀" in lines[1]  # light-blue band (palette.banner)
+    assert "38;2;95;215;255m─" in lines[1]  # thin line, same blue as the boxes' borders
+    assert ui.current_theme().styles["header.border"] == ui.current_theme().styles["box.border"]
 
 
 def test_show_info_clears_screen_and_scrollback_every_time(tty, capsys):

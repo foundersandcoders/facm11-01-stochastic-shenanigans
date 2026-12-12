@@ -10,7 +10,7 @@ For the design and what's coming next, see [specs/stos-11-cli-theme.md](specs/st
 | Moment | Styled (a terminal) | Plain (`--plain`, pipes, CI) |
 |---|---|---|
 | Starting up | A full-screen **"Loading QA Harness..."** with a spinner, centred horizontally and vertically for the current window size. It shows what's happening ("Connecting to your tools") while Jira/Discord start, stays at least 2 seconds, then the persona picker appears | Nothing |
-| After loading | A **header bar** at the top of the screen: full width, white text, with a straight light-blue band underneath. While you choose a persona it shows `QA Harness` on the left and `Path: <folder>` on the right; once chosen, `QA Harness: <profile>`. The persona-selection screen is full screen and adapts when you resize the window | Nothing |
+| After loading | A **header bar** at the top of the screen: full width, white text, with a thin bottom border in the same blue as the boxes. While you choose a persona it shows `QA Harness` on the left and `Path: <folder>` on the right; once chosen, `QA Harness: <profile>`. The persona-selection screen is full screen and adapts when you resize the window | Nothing |
 | Switching role | `/use` on its own opens the persona picker (`/use dev` switches directly). The loading screen shows "Switching to the Developer Agent", then the screen *and* scrollback are cleared and drawn fresh: one banner, one Session box | `/use dev`; `/use` asks with the numbered list |
 | Leaving | `/exit` or Ctrl-D clears the screen and scrollback, leaving a clean prompt | Nothing is cleared |
 | Start | Deep-blue window and a **welcome panel**: who you're working with, skills, what's connected, project folder | `[persona]`, `[skills]`, `[mcp]`, `[files]` lines |
@@ -157,7 +157,7 @@ Values are [Rich style strings](https://rich.readthedocs.io/en/stable/style.html
 | `status.tag`, `status.message` | `[tag]` and the rest of a status line |
 | `status.<tag>` | One tag only, e.g. `status.error`, `status.stopped`, `status.mcp` |
 | `picker.title`, `picker.key`, `picker.option` | The persona menu |
-| `header`, `header.title`, `header.path`, `header.border` | The header bar: white text on the window's own background (no fill), and the colour of the straight band underneath (`palette.banner`). `symbols.header_border` draws the band: `▀` half a row (default), `█` a full row, `▔` a thin line |
+| `header`, `header.title`, `header.path`, `header.border` | The header bar: white text on the window's own background (no fill), and its thin bottom border, in the same blue as the boxes' borders by default (keep `header.border` in step with `box.border`). `symbols.header_border` draws it: `─` thin line (default), `▀` a half-row band |
 | `box.border`, `box.tab`, `box.label` | Every box: its border, the border of the title's own small box (white by default, rounded top corners, flush with the left edge, joined on top of the box so they share the top edge), and the title inside it (white, no background) |
 | `box.tab.danger`, `box.label.danger` | The title box of delete-style approvals (red by default) |
 | `banner.border`, `welcome.label`, `welcome.value` | The Session box |

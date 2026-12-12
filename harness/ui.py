@@ -268,14 +268,14 @@ def set_header(profile, path):
 
 def header_bar(profile, path, width):
     """The header: a full-width row of white text on the window's own
-    background, with a straight light-blue band underneath:
+    background, with a thin bottom border in the boxes' border blue:
 
          QA Harness: Developer Agent                 Path: /workspace
-        ▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀▀
+        ─────────────────────────────────────────────────────────────
 
     Title on the left, path on the right (shortened from the left if it
     doesn't fit). Before a profile is chosen (profile None) the left side is
-    just the title. The band's character and colour are theme settings
+    just the title. The border's character and colour are theme settings
     (symbols.header_border, styles.header.border)."""
     title = _text("header_title", "QA Harness")
     left = f" {title}: {profile} " if profile else f" {title} "
@@ -286,8 +286,8 @@ def header_bar(profile, path, width):
     gap = max(1, width - len(left) - len(right))
     bar = Text.assemble((left, "header.title"), (" " * gap, "header"), (right, "header.path"))
     bar.truncate(width)
-    band = Text((_symbol("header_border", "▀") or "▀") * width, style="header.border")
-    return Group(bar, band)
+    border = Text((_symbol("header_border", "─") or "─") * width, style="header.border")
+    return Group(bar, border)
 
 
 def clear_screen():
