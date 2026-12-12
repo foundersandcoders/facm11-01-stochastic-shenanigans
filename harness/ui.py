@@ -675,41 +675,23 @@ def styled_input(prompt, history=True):
     return answer
 
 
-class TipBox:
-    """A one-row alert in a box with rounded corners, with a filled "💡 Tip"
-    cell on the left:
-
-        ╭▄▄▄▄▄▄▄▄▄───────────────────────────────╮
-        │ 💡 Tip   Type your request and ...     │
-        ╰▀▀▀▀▀▀▀▀▀───────────────────────────────╯
-
-    Box lines run through the middle of their rows, so a background colour on
-    the label's row alone would stop half a row short of them. Half blocks
-    (▄ above, ▀ below) fill exactly up to those lines, so the light blue fills
-    the label cell to the top and bottom lines. (A filled area can't have
-    rounded corners itself, so the rounded corners are the border's.)
-    Colours: tip.fill / tip.label (the cell), tip.text, tip.border."""
-
-    def __init__(self, text):
-        self.label = f" {_symbol('tip_icon', '💡')} {_text('tip_label', 'Tip')} "
-        self.text = f"  {text} "
-
-    def _width(self):
-        return 1 + Text(self.label).cell_len + Text(self.text).cell_len + 1
-
-    def __rich_console__(self, console, options):
-        cell = Text(self.label).cell_len
-        rest = Text(self.text).cell_len
-        yield Text.assemble(("╭", "tip.border"), ("▄" * cell, "tip.fill"), ("─" * rest + "╮", "tip.border"))
-        yield Text.assemble(("│", "tip.border"), (self.label, "tip.label"), (self.text, "tip.text"), ("│", "tip.border"))
-        yield Text.assemble(("╰", "tip.border"), ("▀" * cell, "tip.fill"), ("─" * rest + "╯", "tip.border"))
-
-    def __rich_measure__(self, console, options):
-        return Measurement(self._width(), self._width())
-
-
 def tip_box(text):
-    return TipBox(text)
+    """A one-row alert: a rounded box with a 💡 cell, a dividing line, then the
+    tip text. No background colours. (text.tip_label adds a word after the icon.)
+
+        ╭────┬──────────────────────────────────────────╮
+        │ 💡 │ Type your request and press Enter ...    │
+        ╰────┴──────────────────────────────────────────╯
+
+    Colours: tip.label, tip.text, tip.border."""
+    table = Table(
+        box=rich_box.ROUNDED, show_header=False, border_style="tip.border", padding=(0, 1), expand=False,
+    )
+    table.add_column(no_wrap=True)
+    table.add_column()
+    label = " ".join(part for part in (_symbol("tip_icon", "💡"), _text("tip_label", "")) if part)
+    table.add_row(Text(label, style="tip.label"), Text(text, style="tip.text"))
+    return table
 
 
 def ask_prompt():

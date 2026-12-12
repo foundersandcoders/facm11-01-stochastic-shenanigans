@@ -1283,31 +1283,28 @@ def test_yes_no_answers_stay_out_of_the_history(tty, monkeypatch):
 # --- tip box ----------------------------------------------------------------------------------
 
 
-def test_tip_box_is_one_row_with_a_filled_label_cell():
+def test_tip_box_is_one_row_with_a_dividing_line():
     ui.use_theme(themes.default())
     rows = [r.rstrip() for r in screen_lines(ui.tip_box("Type your request and press Enter · /exit to quit"), 90, 3) if r.strip()]
     from rich.cells import cell_len
 
     assert len(rows) == 3
-    label = " 💡 Tip "
-    assert rows[0].startswith("╭" + "▄" * cell_len(label)) and rows[0].endswith("─╮")  # rounded; fill reaches the top line
-    assert rows[1].startswith("│" + label) and rows[1].endswith("/exit to quit │")
-    assert rows[2].startswith("╰" + "▀" * cell_len(label)) and rows[2].endswith("─╯")  # and the bottom line
-    assert cell_len(rows[0]) == cell_len(rows[1]) == cell_len(rows[2])  # edges line up (the emoji is 2 cells)
+    assert rows[0].startswith("╭") and "┬" in rows[0] and rows[0].endswith("╮")  # rounded, divider joins the top
+    assert rows[1].startswith("│ 💡 │ Type your request") and rows[1].endswith("│")  # just the icon
+    assert rows[2].startswith("╰") and "┴" in rows[2] and rows[2].endswith("╯")
+    assert cell_len(rows[0]) == cell_len(rows[1]) == cell_len(rows[2])
 
 
-def test_tip_label_has_a_light_blue_background_and_the_text_none(tty, capsys):
+def test_tip_box_has_no_background_colours(tty, capsys):
     ui.console.print(ui.tip_box("Type your request"))
-    lines = capsys.readouterr().err.splitlines()
-    assert "38;2;169;214;255m▄" in lines[0] and "38;2;169;214;255m▀" in lines[2]  # fill in the same light blue
-    row = lines[1]
-    assert "1;38;2;10;31;68;48;2;169;214;255m" in row  # bold dark text on light blue (the label)
-    after_label = row.split("Tip", 1)[1]
-    assert "Type your request" in after_label and "48;2" not in after_label  # tip text: no background
+    err = capsys.readouterr().err
+    assert "48;2" not in err  # no background anywhere
+    assert "1;38;2;169;214;255m💡" in err and "Tip" not in err  # light-blue icon, no word
+    assert "38;2;95;215;255m╭────┬" in err  # the dividing line, joined to the border, in the border blue
 
 
 def test_prompt_shows_the_tip_without_the_use_note(tty, monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda prompt="": "hi")
     ui.ask_prompt()
     err = capsys.readouterr().err
-    assert "Tip" in err and "Type your request and press Enter · /exit to quit" in err and "/use" not in err
+    assert "💡" in err and "Type your request and press Enter · /exit to quit" in err and "/use" not in err
