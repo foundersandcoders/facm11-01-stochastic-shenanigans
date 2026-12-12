@@ -18,7 +18,7 @@ For the design and what's coming next, see [specs/stos-11-cli-theme.md](specs/st
 | Choosing a persona | A **box with a blinking `❯`**: ↑/↓ (or `j`/`k`), Enter, or `1`/`2`. Esc cancels | Numbered list and `Persona [1-2]:` |
 | Waiting for you | A hint line, then `You ❯` | `> ` |
 | Agent working | **Spinner**: "Thinking…", or what's running ("Updating STOS-9 in Jira…") | Nothing |
-| Answer | Formatted **Markdown** (headings, lists, bold, code) | The raw text, streamed |
+| Answer | Formatted **Markdown** (headings, lists, bold, code, tables), one blank line between blocks. Each paragraph, list or table is printed for good as soon as it's finished; only the one being written is redrawn, so text never jumps | The raw text, streamed |
 | Approval | A **box in plain English**: `y` yes, `n` no, `d` shows the raw call. Delete-style actions get a red box and need `yes` typed in full | `[approve] Update STOS-9 in Jira` plus the JSON. Delete-style actions need `yes` |
 
 The Session box shows what's connected, terminal commands, the role, its skills, and how to switch role (`/use`); those session rows stay after a switch. `--verbose` adds the project folder (also shown in the header bar), the MCP log folder, the protected files and the trace file.

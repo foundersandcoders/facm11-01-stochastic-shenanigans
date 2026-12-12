@@ -722,17 +722,55 @@ class _LastLines:
             yield Segment.line()
 
 
-class Reply:
-    """Shows one agent turn: a spinner until text arrives, then the answer as
-    Markdown while it streams; a spinner again while tools run. The final text
-    is printed once, in full, so scrollback has the whole formatted answer.
+def split_finished_blocks(text):
+    """Split streamed Markdown into (finished, in_progress). A block (paragraph,
+    list, table, ...) is finished once a blank line follows it, except inside
+    a code block, which can contain blank lines of its own."""
+    cut, in_code, position = 0, False, 0
+    lines = text.split("\n")
+    for index, line in enumerate(lines[:-1]):  # the last line may still be growing
+        position += len(line) + 1
+        if line.strip().startswith(("```", "~~~")):
+            in_code = not in_code
+        elif not in_code and not line.strip() and index > 0 and lines[index - 1].strip():
+            cut = position  # just after a blank line that ends a block
+    return text[:cut], text[cut:]
 
-    When stdout isn't a terminal (or with --plain) it streams plain text exactly
-    as before and the spinner calls do nothing."""
+
+class _Trimmed:
+    """Render something without blank lines at its start or end. Rich adds one
+    before a list or table that starts a piece of Markdown; trimming keeps the
+    spacing between blocks at exactly one line, live and printed alike."""
+
+    def __init__(self, renderable):
+        self.renderable = renderable
+
+    def __rich_console__(self, console, options):
+        lines = console.render_lines(self.renderable, options.update(height=None), pad=False)
+        blank = [not "".join(segment.text for segment in line).strip() for line in lines]
+        start = next((i for i, b in enumerate(blank) if not b), len(lines))
+        end = len(lines) - next((i for i, b in enumerate(reversed(blank)) if not b), len(lines))
+        for line in lines[start:end]:
+            yield from line
+            yield Segment.line()
+
+
+class Reply:
+    """Shows one agent turn without anything jumping:
+
+    - finished blocks (paragraphs, lists, tables) are printed for good as soon
+      as they're complete, and never redrawn;
+    - only the block being written is live, below what's already printed;
+    - the live block and the spinner reserve the same blank line above them
+      that the final print uses, so finishing a block doesn't move it.
+
+    A spinner shows until text arrives and while tools run. When stdout isn't a
+    terminal (or with --plain) it streams plain text exactly as before and the
+    spinner calls do nothing."""
 
     def __init__(self):
         self.styled = not is_plain() and out.is_terminal
-        self._buffer = ""
+        self._buffer = ""  # text not printed for good yet (the block being written)
         self._live = None
         self._wrote = False
 
@@ -757,7 +795,11 @@ class Reply:
             print(text, end="", flush=True)
             return
         self._buffer += text
-        self._show(_LastLines(self._markdown(self._tail()), out.size.height - 2))
+        finished, self._buffer = split_finished_blocks(self._buffer)
+        if finished.strip():
+            self._print(finished)
+        if self._buffer.strip():
+            self._show(self._spaced(_LastLines(self._markdown(self._buffer), out.size.height - 3)))
 
     def thinking(self):
         self.working(_text("thinking", "Thinking…"))
@@ -767,7 +809,7 @@ class Reply:
             return
         self._flush()
         theme = current_theme()
-        self._show(Spinner(theme.spinner, text=Text(f" {label}", style="spinner.text"), style="spinner"))
+        self._show(self._spaced(Spinner(theme.spinner, text=Text(f" {label}", style="spinner.text"), style="spinner")))
 
     def pause(self):
         """Stop drawing (keeping what was said), e.g. while asking for approval."""
@@ -787,19 +829,23 @@ class Reply:
             self._live = None
 
     def _flush(self):
+        """Print whatever is left of the current block for good."""
         if self.styled and self._buffer.strip():
-            self._stop()
-            out.print()  # a blank line before each part: after your question, and between updates
-            out.print(self._markdown(self._buffer.strip("\n")))
+            self._print(self._buffer)
         self._buffer = ""
 
-    def _tail(self):
-        """While streaming, show only what fits on screen (avoids Rich redraw glitches)."""
-        lines = self._buffer.splitlines()
-        return "\n".join(lines[-max(out.size.height - 3, 3):])
+    def _print(self, text):
+        """Print finished text for good: a blank line, then the Markdown. That's
+        the same layout as the live view (_spaced), so nothing moves."""
+        self._stop()
+        out.print(self._spaced(self._markdown(text.strip("\n"))))
+
+    @staticmethod
+    def _spaced(renderable):
+        return Group(Text(""), renderable)  # a blank line above every block and the spinner
 
     def _markdown(self, text):
-        return ReplyMarkdown(separate_tables(text), code_theme=current_theme().code_theme)
+        return _Trimmed(ReplyMarkdown(separate_tables(text), code_theme=current_theme().code_theme))
 
 
 def reply():

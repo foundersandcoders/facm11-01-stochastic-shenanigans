@@ -1197,3 +1197,38 @@ def test_live_preview_never_exceeds_the_window(styled_out, monkeypatch):
     preview = ui._LastLines(ui.ReplyMarkdown(long_table), 20)
     lines = console.render_lines(preview, console.options.update(width=60), pad=False)
     assert len(lines) == 20  # capped by rendered lines, even though each row wraps
+
+
+
+# --- streaming without jumps ------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "text, finished, rest",
+    [
+        ("Para one.\n\nPara tw", "Para one.\n\n", "Para tw"),
+        ("Para one.\n\nPara two.\n\n- a\n- b", "Para one.\n\nPara two.\n\n", "- a\n- b"),
+        ("Still writing", "", "Still writing"),
+        ("```\ncode\n\nmore code\n", "", "```\ncode\n\nmore code\n"),  # no split inside code
+        ("```\ncode\n\nx\n```\n\nAfter", "```\ncode\n\nx\n```\n\n", "After"),
+        ("| a | b |\n|---|---|\n| 1 | 2 |\n", "", "| a | b |\n|---|---|\n| 1 | 2 |\n"),  # table still open
+    ],
+)
+def test_split_finished_blocks(text, finished, rest):
+    assert ui.split_finished_blocks(text) == (finished, rest)
+
+
+def test_finished_blocks_print_once_in_order_while_streaming(styled_out, monkeypatch, capsys):
+    shown = []
+    monkeypatch.setattr(ui.Reply, "_show", lambda self, renderable: shown.append(renderable))
+    monkeypatch.setattr(ui.Reply, "_stop", lambda self: None)
+    answer = "First paragraph.\n\nSecond paragraph.\n\n1. one\n2. two\n\nLast line."
+    with ui.reply() as reply:
+        for i in range(0, len(answer), 5):
+            reply.write(answer[i:i + 5])
+    lines = [re.sub(r"\x1b\[[0-9;]*m", "", l).rstrip() for l in capsys.readouterr().out.splitlines()]
+    text = [l for l in lines if l.strip()]
+    assert text == ["First paragraph.", "Second paragraph.", " 1 one", " 2 two", "Last line."]
+    assert lines.count("") == 4  # one blank line before each block
+    for part in ("First paragraph.", "Second paragraph."):
+        assert sum(part in l for l in lines) == 1  # printed once, never redrawn
