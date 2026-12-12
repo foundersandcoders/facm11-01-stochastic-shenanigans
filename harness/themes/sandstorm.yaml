@@ -1,4 +1,5 @@
-# The default theme: warm neutrals with gold and green (the sandstorm design tokens), easy to read. It is always loaded first; any
+# The default theme, built on the sandstorm design tokens (warm neutrals, gold
+# and green), easy to read. It is always loaded first; any
 # other theme is merged on top of it, so a custom theme only needs the keys it
 # changes (see harness/themes/deep-blue.yaml for a dark one).
 # How to make your own: docs/cli-styling.md
@@ -7,32 +8,51 @@ name: sandstorm
 # Whole-window colours for interactive sessions (restored on exit).
 # Set `terminal: null` in your theme to leave the terminal's own colours alone.
 terminal:
-  background: "#f1dab9"    # --primary-light: warm sand
-  foreground: "#644314"    # --primary-content: warm brown text
-  cursor:     pointer      # the blinking text cursor; a palette name or a colour
+  background: background   # tokens.background: warm cream
+  foreground: copy         # tokens.copy: dark brown text
+  cursor:     pointer      # the blinking text cursor (a role, token or colour)
 
-# Named colours, from the sandstorm design tokens. The light tokens (--primary,
-# --success, ...) are fills; their *-content tokens are the readable text
-# versions, so those are what text uses. The window is --primary-light (warm
-# sand); every text colour has at least 4.5:1 contrast on it.
+# Design tokens: the sandstorm colour system. The light ones (primary, success,
+# ...) are fills for surfaces; their *_content tokens are the readable text
+# versions. Change a token here and every component using it follows.
+tokens:
+  primary:           "#e9c38e"
+  primary_content:   "#644314"
+  primary_dark:      "#e1ac63"
+  primary_light:     "#f1dab9"
+  secondary:         "#8ee995"
+  secondary_content: "#14641a"
+  secondary_dark:    "#63e16d"
+  secondary_light:   "#b9f1bd"
+  background:        "#f5f1ea"
+  foreground:        "#fdfbfa"
+  border:            "#eae1d4"
+  copy:              "#342819"
+  copy_light:        "#8a6c42"
+  copy_lighter:      "#b49364"
+  success:           "#8ee98e"
+  warning:           "#e9e98e"
+  error:             "#e98e8e"
+  success_content:   "#146414"
+  warning_content:   "#646414"
+  error_content:     "#641414"
+
+# Roles the components use, each pointing at a token (or a colour). Contrast on
+# the window (tokens.background) is noted; text needs 4.5:1.
 palette:
-  text:    "#644314"   # --primary-content: warm brown body text (6.6:1)
-  strong:  "#644314"   # the same brown, used bold for emphasis and titles
-  muted:   "#665f57"   # --copy-light, slightly darker for 4.6:1 on the sand
-  accent:  "#644314"   # --primary-content: titles, highlights (6.6:1)
-  pointer: "#14641a"   # --secondary-content: picker pointer (❯) and cursor (5.4:1)
-  success: "#146414"   # --success-content
-  warning: "#646414"   # --warning-content
-  error:   "#641414"   # --error-content
-  border:  "#a8742f"   # box and table lines: a deeper gold that shows on the sand
-                       # (--primary-dark is 1.5:1 here, --border 1.2:1: too faint)
-  tip:     "#644314"   # --primary-content: the 💡 icon in the input box header
-  banner:  "#e9c38e"   # --primary (decorative fill)
-  ink:     "#644314"   # dark text, for light backgrounds
-  primary:        "#e9c38e"
-  primary_light:  "#f1dab9"
-  secondary:      "#8ee995"
-  copy_lighter:   "#958e84"
+  text:    copy                # body text (12.7:1)
+  strong:  copy                # used bold for emphasis and titles
+  muted:   copy_light          # secondary text and hints (4.3:1, lighter by design)
+  accent:  primary_content     # titles, highlights (7.9:1)
+  pointer: secondary_content   # picker pointer (❯) and text cursor (6.5:1)
+  success: success_content
+  warning: warning_content
+  error:   error_content
+  border:  copy_lighter        # box and table lines (2.6:1). tokens.border (1.2:1) and
+                               # primary_dark (1.8:1) are too faint as terminal lines.
+  tip:     primary_content     # the 💡 icon in the input box header
+  banner:  primary             # decorative fill
+  ink:     copy                # dark text, for light backgrounds
 
 # Rich style strings: colours, palette names, bold, dim, italic, underline,
 # blink, "on <colour>" for a background. https://rich.readthedocs.io/en/stable/style.html

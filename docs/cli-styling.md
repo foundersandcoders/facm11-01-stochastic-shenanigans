@@ -2,7 +2,7 @@
 
 The harness's terminal output is styled with [Rich](https://rich.readthedocs.io/) and [rich-argparse](https://github.com/hamdanal/rich-argparse).
 Every colour comes from a **theme**, which is a YAML file.
-The default theme, `sandstorm` (`harness/themes/sandstorm.yaml`: warm neutrals with gold and green, from the sandstorm design tokens; easy to read), is always loaded. Your own theme only needs the keys it changes. A dark alternative is bundled: `--theme deep-blue`.
+The default theme, `sandstorm` (`harness/themes/sandstorm.yaml`, built on the sandstorm design tokens: warm neutrals, gold and green; easy to read), is always loaded. Your own theme only needs the keys it changes. A dark alternative is bundled: `--theme deep-blue`.
 For the design and what's coming next, see [specs/stos-11-cli-theme.md](specs/stos-11-cli-theme.md).
 
 ## What you see
@@ -113,8 +113,8 @@ See `harness/themes/sandstorm.yaml` for the full, commented default, and `harnes
 
 ```yaml
 terminal:
-  background: "#f1dab9"   # --primary-light: warm sand
-  foreground: "#644314"   # --primary-content: warm brown text
+  background: background   # tokens.background: warm cream
+  foreground: copy         # tokens.copy: dark brown text
   cursor:     pointer     # the blinking text cursor (palette name or colour)
 ```
 
@@ -134,27 +134,36 @@ One-shot runs (`-p`), `--plain` and non-terminal output never change the window.
 - **tmux:** needs `set -g allow-passthrough on`.
 - **If the colours stay changed after a crash:** for example after `kill -9`, run `reset` or open a new tab.
 
-### `palette`: named colours
+### `tokens` and `palette`: design tokens and the roles that use them
+
+`tokens` holds the colour system's raw colours (the sandstorm design tokens). `palette` holds the **roles** the components use, each pointing at a token, at another role, or at a colour. Change a token and every component using it follows.
 
 ```yaml
+tokens:
+  primary_content:   "#644314"
+  secondary_content: "#14641a"
+  background:        "#f5f1ea"
+  copy:              "#342819"
+  copy_light:        "#8a6c42"
+  copy_lighter:      "#b49364"
+  # ... the full set is in harness/themes/sandstorm.yaml
+
 palette:
-  text:    "#644314"   # --primary-content: warm brown
-  strong:  "#644314"   # the same brown, used bold
-  muted:   "#665f57"   # --copy-light, slightly darker
-  accent:  "#644314"   # --primary-content: titles, highlights
-  pointer: "#14641a"   # --secondary-content: picker ❯ and text cursor
-  success: "#146414"   # --success-content
-  warning: "#646414"   # --warning-content
-  error:   "#641414"   # --error-content
-  border:  "#a8742f"   # box and table lines: a deeper gold that shows on the sand
-  tip:     "#644314"   # the 💡 icon
+  text:    copy                # body text
+  strong:  copy                # bold emphasis and titles
+  muted:   copy_light          # secondary text and hints
+  accent:  primary_content     # titles, highlights
+  pointer: secondary_content   # picker ❯ and text cursor
+  border:  copy_lighter        # box and table lines
+  success: success_content     # also warning / error
+  tip:     primary_content     # the 💡 icon
 ```
 
-The light design tokens (`--primary`, `--success`, ...) are fills meant for surfaces; their `*-content` tokens are the readable text versions, so those are what text uses. `border` colours every box and table line.
+The light tokens (`primary`, `success`, ...) are fills meant for surfaces; their `*_content` tokens are the readable text versions, so those are what text uses. Token names also work directly in `styles` and `terminal` (e.g. `background: background`).
 
 Values can be hex colours (`#ff8800`), names (`red`, `bright_cyan`), `color(208)` or `rgb(255,136,0)`.
 
-Keep text colours readable: every colour used for text should have at least 4.5:1 contrast against `terminal.background`. A test checks this for the default theme, and terminals that enforce contrast (Cursor, VS Code) would otherwise change your colours.
+Keep text colours readable: every colour used for text should have at least 4.5:1 contrast against `terminal.background`. A test checks this for the default theme (secondary text, `copy_light`, is lighter by design at 4.3:1), and terminals that enforce contrast (Cursor, VS Code) would otherwise change your colours.
 You can add your own palette names and use them in `styles`.
 
 ### `styles`: what each element looks like

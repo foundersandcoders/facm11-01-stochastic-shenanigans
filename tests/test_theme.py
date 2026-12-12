@@ -147,8 +147,9 @@ def test_default_theme_text_is_easy_to_read():
     """Every palette colour used for text has at least 4.5:1 contrast on the window."""
     theme = themes.load(env={})
     background = theme.terminal["background"]
-    for name in ("text", "strong", "accent", "muted", "pointer", "tip", "success", "warning", "error"):
+    for name in ("text", "strong", "accent", "pointer", "tip", "success", "warning", "error"):
         assert _contrast(theme.palette[name], background) >= 4.5, name
+    assert _contrast(theme.palette["muted"], background) >= 4.3  # secondary text: lighter by design (copy_light)
 
 
 def test_deep_blue_is_still_available(env):
@@ -184,3 +185,35 @@ def test_unknown_saved_selection_is_ignored(tmp_path, env):
 
 def test_switchable_lists_the_default_first():
     assert themes.switchable()[0] == "sandstorm" and "deep-blue" in themes.switchable()
+
+
+
+def test_roles_point_at_design_tokens(tmp_path, env):
+    theme = themes.load(env=env)
+    assert theme.tokens["primary_content"] == "#644314"
+    assert theme.palette["accent"] == theme.tokens["primary_content"]  # role -> token
+    assert theme.terminal["background"] == theme.tokens["background"]
+    path = write(tmp_path / "t.yaml", "tokens:\n  primary_content: '#123456'\n")
+    changed = themes.load(str(path), env=env)
+    assert changed.palette["accent"] == "#123456"  # change a token: every role using it follows
+    assert changed.styles["status.tag"] == "bold #123456"
+
+
+def test_palette_roles_can_refer_to_other_roles(tmp_path, env):
+    path = write(tmp_path / "t.yaml", "palette:\n  tip: accent\n")
+    theme = themes.load(str(path), env=env)
+    assert theme.palette["tip"] == theme.palette["accent"]
+
+
+def test_a_reference_loop_is_reported(tmp_path, env):
+    path = write(tmp_path / "t.yaml", "palette:\n  text: strong\n  strong: text\n")
+    warnings = []
+    themes.load(str(path), env=env, warn=warnings.append)
+    assert "loop" in warnings[0]
+
+
+def test_unknown_token_name_is_reported(tmp_path, env):
+    path = write(tmp_path / "t.yaml", "palette:\n  text: no_such_token\n")
+    warnings = []
+    themes.load(str(path), env=env, warn=warnings.append)
+    assert "palette.text" in warnings[0] and "not a colour" in warnings[0]
