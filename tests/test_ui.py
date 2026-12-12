@@ -654,7 +654,7 @@ def test_header_bar_has_profile_left_and_path_right():
     rows = screen_lines(ui.header_bar("Developer Agent", "/workspace", 80), 80, 2)
     assert rows[0].startswith(" QA Harness: Developer Agent ")
     assert rows[0].rstrip().endswith("Path: /workspace") and len(rows[0]) == 80
-    assert rows[1] == "▔" * 80  # thin line under the bar
+    assert rows[1] == "╰" + "─" * 78 + "╯"  # white line under the bar, rounded bottom corners
 
 
 def test_header_bar_shortens_a_long_path_from_the_left():
@@ -667,7 +667,7 @@ def test_header_bar_colours_come_from_the_theme(tty, capsys):
     ui.console.print(ui.header_bar("Developer Agent", "/w", 40))
     err = capsys.readouterr().err
     assert "48;2;169;214;255" in err  # light-blue background (palette.banner)
-    assert "38;2;255;255;255m▔" in err  # white line (header.border)
+    assert "38;2;255;255;255m╰─" in err  # white line (header.border)
 
 
 def test_show_info_clears_once_and_puts_the_header_first(tty, monkeypatch, capsys):
@@ -689,7 +689,8 @@ def test_boxes_are_square_with_the_title_in_a_white_label_above(tty, capsys):
     err = capsys.readouterr().err
     lines = err.splitlines()
     assert "Session" in lines[0] and "48;2;255;255;255" in lines[0]  # white label on its own line
-    assert "┌" in lines[1] and "╭" not in err  # square corners
+    assert "┌" in lines[1] and "╭" not in err  # square top corners
+    assert "╰" in lines[-1] and "╯" in lines[-1]  # rounded bottom corners
     assert "Session" not in lines[1]  # title isn't in the border
 
 
@@ -699,7 +700,7 @@ def test_box_shape_is_configurable(tmp_path):
     assert themes.load(str(path), env={}).box is __import__("rich.box").box.ROUNDED
     path.write_text("box: wobbly\n", encoding="utf-8")
     warnings = []
-    assert themes.load(str(path), env={}, warn=warnings.append).box is __import__("rich.box").box.SQUARE
+    assert themes.load(str(path), env={}, warn=warnings.append).box is themes.ROUNDED_BOTTOM  # default
     assert "isn't a box style" in warnings[0]
 
 
@@ -751,3 +752,11 @@ def test_plain_persona_selection_has_no_header(monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda _p="": "1")
     assert cli.choose_persona("/workspace") == "qa"
     assert "QA Harness" not in capsys.readouterr().err
+
+
+
+def test_straight_header_line_is_still_possible(tmp_path):
+    path = tmp_path / "t.yaml"
+    path.write_text("symbols:\n  header_border: '▔'\n  header_border_left: ''\n  header_border_right: ''\n", encoding="utf-8")
+    ui.use_theme(themes.load(str(path), env={}))
+    assert screen_lines(ui.header_bar("Dev", "/w", 30), 30, 2)[1] == "▔" * 30

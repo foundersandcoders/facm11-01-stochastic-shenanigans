@@ -32,7 +32,10 @@ DEFAULT = "deep-blue"
 ENV_VAR = "QA_HARNESS_THEME"
 KEYS = {"name", "terminal", "palette", "styles", "symbols", "spinner", "code_theme", "text", "box"}
 TERMINAL_KEYS = {"background", "foreground", "cursor"}
-BOX_STYLES = ("square", "rounded", "heavy", "double", "ascii", "minimal")  # common choices; any Rich box works
+# Square top corners, rounded bottom corners (the default).
+ROUNDED_BOTTOM = rich_box.Box("┌─┬┐\n│ ││\n├─┼┤\n│ ││\n├─┼┤\n├─┼┤\n│ ││\n╰─┴╯\n")
+CUSTOM_BOXES = {"rounded_bottom": ROUNDED_BOTTOM}
+BOX_STYLES = ("rounded_bottom", "square", "rounded", "heavy", "double", "ascii", "minimal")  # any Rich box works
 
 
 class ThemeError(ValueError):
@@ -50,7 +53,7 @@ class Theme:
     text: dict = field(default_factory=dict)
     spinner: str = "dots"
     code_theme: str = "ansi_dark"
-    box: object = rich_box.SQUARE  # shape of every box (Rich box style)
+    box: object = ROUNDED_BOTTOM  # shape of every box (Rich box style)
 
     def rich(self):
         return RichTheme(self.styles)
@@ -130,8 +133,8 @@ def build(raw, source=""):
     if spinner not in SPINNERS:
         raise ThemeError(f"{source}: spinner {spinner!r} doesn't exist; see `python -m rich.spinner`")
 
-    box_name = str(raw.get("box") or "square")
-    shape = getattr(rich_box, box_name.upper(), None)
+    box_name = str(raw.get("box") or "rounded_bottom")
+    shape = CUSTOM_BOXES.get(box_name.lower()) or getattr(rich_box, box_name.upper(), None)
     if not isinstance(shape, rich_box.Box):
         raise ThemeError(f"{source}: box {box_name!r} isn't a box style; try {', '.join(BOX_STYLES)}")
 

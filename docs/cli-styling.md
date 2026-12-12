@@ -176,8 +176,9 @@ Rich's own styles, such as `markdown.h1`, `markdown.code` and `repr.number`, can
 |---|---|
 | `code_theme` | Pygments theme for code blocks in answers and for approval details. `ansi_dark` follows the terminal's colours; others include `monokai` and `github-dark` |
 | `spinner` | Spinner animation. Preview them all with `python -m rich.spinner` |
-| `symbols.pointer`, `symbols.prompt`, `symbols.header_border` | The picker's `❯`, the `You ❯` prompt, and the character for the line under the header bar (`▔`, the thinnest a terminal can draw) |
-| `box` | Corner shape of every box: `square` (default), `rounded`, `heavy`, `double`, `ascii`, `minimal`, ... |
+| `symbols.pointer`, `symbols.prompt` | The picker's `❯` and the `You ❯` prompt |
+| `symbols.header_border`, `header_border_left`, `header_border_right` | The white line under the header bar: `─` with `╰` and `╯` ends that curve up into the bar, giving it rounded bottom corners. For a straight line hugging the bar, use `▔` with empty ends |
+| `box` | Corner shape of every box: `rounded_bottom` (default: square top, rounded bottom corners), `square`, `rounded`, `heavy`, `double`, `ascii`, `minimal`, ... |
 | `text.*` | All wording: `header_title`, `header_path`, `welcome_title`, `loading`, `loading_tools`, `banner_title`, `picker_title`, `picker_hint`, `prompt_hint`, `thinking`, `approval_*` |
 
 ## Approval wording (`harness/approvals.yaml`)

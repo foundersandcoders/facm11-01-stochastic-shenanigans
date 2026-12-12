@@ -241,7 +241,10 @@ def header_bar(profile, path, width):
     gap = max(1, width - len(left) - len(right))
     bar = Text.assemble((left, "header.title"), (" " * gap, "header"), (right, "header.path"))
     bar.truncate(width)
-    line = Text(_symbol("header_border", "▔") * width, style="header.border")
+    left_end, right_end = _symbol("header_border_left", "╰"), _symbol("header_border_right", "╯")
+    middle = _symbol("header_border", "─") or " "
+    inner = max(0, width - len(left_end) - len(right_end))
+    line = Text(f"{left_end}{middle * inner}{right_end}"[:width], style="header.border")
     return Group(bar, line)
 
 
