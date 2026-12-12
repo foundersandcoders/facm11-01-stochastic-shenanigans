@@ -23,7 +23,7 @@ from contextlib import contextmanager
 from rich.align import Align
 from rich.console import Console, Group
 from rich.live import Live
-from rich.markdown import Markdown
+from rich.markdown import Markdown, TableElement
 from rich.panel import Panel
 from rich.control import ControlType
 from rich.measure import Measurement
@@ -663,6 +663,48 @@ def ask_prompt():
 # --- answers and the spinner --------------------------------------------------
 
 
+class _ReplyTable(TableElement):
+    """Tables in the agent's replies: the theme's box shape with column
+    dividers and a line under the header, so columns are easy to tell apart.
+    Colours: markdown.table.border, markdown.table.header."""
+
+    def __rich_console__(self, console, options):
+        table = Table(
+            box=current_theme().box, border_style="markdown.table.border",
+            header_style="markdown.table.header", show_edge=True, padding=(0, 1),
+        )
+        if self.header is not None and self.header.row is not None:
+            for column in self.header.row.cells:
+                table.add_column(column.content.copy())
+        if self.body is not None:
+            for row in self.body.rows:
+                table.add_row(*[cell.content for cell in row.cells])
+        yield table
+
+
+class ReplyMarkdown(Markdown):
+    """Markdown for the agent's replies, with themed tables."""
+
+    elements = {**Markdown.elements, "table_open": _ReplyTable}
+
+
+def separate_tables(text):
+    """Put a blank line between a table and a line written straight under it.
+    In Markdown that line would otherwise become another table row, so the
+    paragraph after a table ends up inside it. Code blocks are left alone."""
+    out, in_code, previous_is_table = [], False, False
+    for line in text.split("\n"):
+        stripped = line.strip()
+        if stripped.startswith(("```", "~~~")):
+            in_code = not in_code
+        is_table = not in_code and stripped.startswith("|")
+        if previous_is_table and not is_table and stripped and not in_code:
+            out.append("")
+        out.append(line)
+        previous_is_table = is_table
+    return "\n".join(out)
+
+
 class Reply:
     """Shows one agent turn: a spinner until text arrives, then the answer as
     Markdown while it streams; a spinner again while tools run. The final text
@@ -739,7 +781,7 @@ class Reply:
         return "\n".join(lines[-max(out.size.height - 3, 3):])
 
     def _markdown(self, text):
-        return Markdown(text, code_theme=current_theme().code_theme)
+        return ReplyMarkdown(separate_tables(text), code_theme=current_theme().code_theme)
 
 
 def reply():

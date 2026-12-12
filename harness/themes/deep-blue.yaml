@@ -107,6 +107,8 @@ styles:
   markdown.item.number: "bold accent"
   markdown.block_quote: "italic muted"
   markdown.hr:          "muted"
+  markdown.table.border: "accent"      # tables in replies: borders and column dividers
+  markdown.table.header: "bold strong"
 
   # --help (rich-argparse)
   argparse.args:     "accent"

@@ -171,6 +171,7 @@ Values are [Rich style strings](https://rich.readthedocs.io/en/stable/style.html
 | `approval.danger.border`, `approval.danger.title` | The box for delete-style actions |
 | `note` | Short notes such as "Cancelled. Nothing was changed." |
 | `markdown.h1` … `markdown.hr` | The agent's formatted answers |
+| `markdown.table.border`, `markdown.table.header` | Tables in answers: drawn in the theme's box shape with column dividers and a line under the header. A line written straight under a table is kept out of it (in plain Markdown it would become another row) |
 | `argparse.args`, `.groups`, `.metavar`, `.prog`, `.help`, `.text`, `.default` | `--help` |
 
 Rich's own styles, such as `markdown.h1`, `markdown.code` and `repr.number`, can be set here too.

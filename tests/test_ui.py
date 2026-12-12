@@ -1126,3 +1126,48 @@ def test_incomplete_integration_shows_in_the_session_box(tty, monkeypatch, capsy
     cli.main(["dev"])
     err = capsys.readouterr().err
     assert "Jira" in err and "not connected (missing JIRA_API_TOKEN)" in err
+
+
+
+# --- tables in replies -------------------------------------------------------------------
+
+TABLE_THEN_TEXT = """Intro.
+
+| Role | Shorthand |
+|---|---|
+| Quality Assurance | qa |
+| Software Engineering | dev |
+Paragraph straight after the table.
+
+Next paragraph."""
+
+
+def test_separate_tables_adds_a_blank_line_after_a_table():
+    out = ui.separate_tables(TABLE_THEN_TEXT)
+    assert "| Software Engineering | dev |\n\nParagraph straight after the table." in out
+
+
+def test_separate_tables_leaves_code_and_spaced_tables_alone():
+    code = "```\n| not | a table |\ntext\n```"
+    assert ui.separate_tables(code) == code
+    spaced = "| a | b |\n|---|---|\n| 1 | 2 |\n\nText."
+    assert ui.separate_tables(spaced) == spaced
+
+
+def test_reply_tables_have_column_dividers_and_the_paragraph_stays_outside():
+    ui.use_theme(themes.default())
+    rows = [r.rstrip() for r in screen_lines(ui.ReplyMarkdown(ui.separate_tables(TABLE_THEN_TEXT)), 70, 20)]
+    table = [r for r in rows if r.startswith(("┌", "│", "├", "╰"))]
+    assert table[0].startswith("┌") and "┬" in table[0]  # top edge with column joins
+    assert any("│ Role" in r and "│ Shorthand" in r for r in table)  # dividers between columns
+    assert any(r.startswith("├") and "┼" in r for r in table)  # line under the header
+    assert table[-1].startswith("╰") and "┴" in table[-1]  # rounded bottom, like the other boxes
+    after = rows[rows.index(table[-1]) + 1:]
+    assert any(r.strip() == "Paragraph straight after the table." for r in after)  # not inside the table
+
+
+def test_reply_table_colours_come_from_the_theme(tty, capsys):
+    ui.console.print(ui.ReplyMarkdown("| A | B |\n|---|---|\n| 1 | 2 |"))
+    err = capsys.readouterr().err
+    assert "38;2;95;215;255m┌" in err  # border: markdown.table.border (accent)
+    assert "1;38;2;255;255;255mA" in err  # header: bold white
