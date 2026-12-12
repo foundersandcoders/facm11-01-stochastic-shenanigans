@@ -271,7 +271,7 @@ def header_bar(profile, path, width):
     background, with a thin bottom border in the boxes' border blue:
 
          QA Harness: Developer Agent                 Path: /workspace
-        ─────────────────────────────────────────────────────────────
+        ▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔
 
     Title on the left, path on the right (shortened from the left if it
     doesn't fit). Before a profile is chosen (profile None) the left side is
@@ -286,7 +286,7 @@ def header_bar(profile, path, width):
     gap = max(1, width - len(left) - len(right))
     bar = Text.assemble((left, "header.title"), (" " * gap, "header"), (right, "header.path"))
     bar.truncate(width)
-    border = Text((_symbol("header_border", "─") or "─") * width, style="header.border")
+    border = Text((_symbol("header_border", "▔") or "▔") * width, style="header.border")
     return Group(bar, border)
 
 

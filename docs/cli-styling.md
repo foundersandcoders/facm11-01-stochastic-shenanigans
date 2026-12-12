@@ -157,7 +157,7 @@ Values are [Rich style strings](https://rich.readthedocs.io/en/stable/style.html
 | `status.tag`, `status.message` | `[tag]` and the rest of a status line |
 | `status.<tag>` | One tag only, e.g. `status.error`, `status.stopped`, `status.mcp` |
 | `picker.title`, `picker.key`, `picker.option` | The persona menu |
-| `header`, `header.title`, `header.path`, `header.border` | The header bar: white text on the window's own background (no fill), and its thin bottom border, in the same blue as the boxes' borders by default (keep `header.border` in step with `box.border`). `symbols.header_border` draws it: `─` thin line (default), `▀` a half-row band |
+| `header`, `header.title`, `header.path`, `header.border` | The header bar: white text on the window's own background (no fill), and its thin bottom border, in the same blue as the boxes' borders by default (keep `header.border` in step with `box.border`). `symbols.header_border` draws it: `▔` (default) sits flush against the text with no gap; `─` matches the boxes' line but sits mid-row, leaving a gap |
 | `box.border`, `box.tab`, `box.label` | Every box: its border, the border of the title's own small box (white by default, rounded top corners, flush with the left edge, joined on top of the box so they share the top edge), and the title inside it (white, no background) |
 | `box.tab.danger`, `box.label.danger` | The title box of delete-style approvals (red by default) |
 | `banner.border`, `welcome.label`, `welcome.value` | The Session box |

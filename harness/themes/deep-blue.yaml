@@ -130,7 +130,9 @@ spinner: dots
 symbols:
   pointer: "❯"       # in the persona picker
   prompt:  "You ❯"   # before your request
-  header_border: "─" # the header's bottom border: ─ thin line (same as the boxes), ▀ half-row band
+  # The header's bottom border. ▔ is drawn at the top of its row, flush against the
+  # text above (no gap). ─ is the boxes' line but sits mid-row, leaving a gap.
+  header_border: "▔"
 
 # Wording shown to the user.
 text:
