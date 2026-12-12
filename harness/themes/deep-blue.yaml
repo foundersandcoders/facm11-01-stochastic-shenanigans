@@ -78,6 +78,7 @@ styles:
   prompt.label:      "bold accent"
   tip.border:        "accent"          # rounded box around the tip
   tip.label:         "bold ink on tip" # "💡 Tip": dark text on light blue (white would be low contrast)
+  tip.fill:          "tip"             # the half blocks that fill the label cell up to the box lines
   tip.text:          "text"            # the tip itself: no background
 
   # Spinner while the agent thinks or runs a tool

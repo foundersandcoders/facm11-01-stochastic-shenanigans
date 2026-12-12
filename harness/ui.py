@@ -675,19 +675,39 @@ def styled_input(prompt, history=True):
     return answer
 
 
-def tip_box(text):
-    """A one-row alert: rounded box, a "💡 Tip" label on a light-blue background,
-    then the tip text with no background.
+class TipBox:
+    """A one-row alert with a filled "💡 Tip" cell on the left:
 
-        ╭──────────────────────────────────────────────────╮
-        │  💡 Tip   Type your request and press Enter ...  │
-        ╰──────────────────────────────────────────────────╯
-    """
-    label = f" {_symbol('tip_icon', '💡')} {_text('tip_label', 'Tip')} "
-    return Panel(
-        Text.assemble((label, "tip.label"), "  ", (text, "tip.text")),
-        box=rich_box.ROUNDED, border_style="tip.border", expand=False, padding=(0, 1),
-    )
+        ▗▄▄▄▄▄▄▄▄▄───────────────────────────────╮
+        ▐ 💡 Tip   Type your request and ...     │
+        ▝▀▀▀▀▀▀▀▀▀───────────────────────────────╯
+
+    Box lines run through the middle of their rows, so a background colour on
+    the label's row alone would stop half a row short of them. Half blocks
+    (▄ ▀ ▐) and quarter blocks (▗ ▝) fill exactly up to those lines, so the
+    light blue fills the whole label cell, flush with the border. Colours:
+    tip.fill / tip.label (the cell), tip.text, tip.border."""
+
+    def __init__(self, text):
+        self.label = f" {_symbol('tip_icon', '💡')} {_text('tip_label', 'Tip')} "
+        self.text = f"  {text} "
+
+    def _width(self):
+        return 1 + Text(self.label).cell_len + Text(self.text).cell_len + 1
+
+    def __rich_console__(self, console, options):
+        cell = Text(self.label).cell_len
+        rest = Text(self.text).cell_len
+        yield Text.assemble(("▗" + "▄" * cell, "tip.fill"), ("─" * rest + "╮", "tip.border"))
+        yield Text.assemble(("▐", "tip.fill"), (self.label, "tip.label"), (self.text, "tip.text"), ("│", "tip.border"))
+        yield Text.assemble(("▝" + "▀" * cell, "tip.fill"), ("─" * rest + "╯", "tip.border"))
+
+    def __rich_measure__(self, console, options):
+        return Measurement(self._width(), self._width())
+
+
+def tip_box(text):
+    return TipBox(text)
 
 
 def ask_prompt():
