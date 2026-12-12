@@ -63,6 +63,9 @@ class MCPServer:
     # Tools whose results may be cached: {tool name: days to keep}. Only read-only,
     # pure lookups (docs); never trackers or anything that must be fresh.
     cache: dict[str, int] = field(default_factory=dict)
+    # Docs to look up for the service this server wraps (Context7 library ids or
+    # names), used when the server is new (harness/adapters/dependencies.py).
+    docs: list[str] = field(default_factory=list)
 
 
 class MCPToolbox:

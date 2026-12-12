@@ -32,7 +32,7 @@ INTEGRATIONS = {
 OPTIONAL = {
     "JIRA_MCP_COMMAND": "command that starts the Jira MCP server (default: uvx mcp-atlassian)",
     "DISCORD_MCP_COMMAND": "command that starts the Discord MCP server (default: npx -y mcp-discord)",
-    "CONTEXT7_MCP_COMMAND": "command that starts the Context7 MCP server (default: npx -y @upstash/context7-mcp)",
+    "CONTEXT7_MCP_COMMAND": "command that starts the Context7 MCP server (default: npx -y @upstash/context7-mcp@4.9.9)",
     "QA_HARNESS_CACHE_DIR": "where tool results are cached (default: $XDG_CACHE_HOME/qa_harness/cache)",
     "QA_HARNESS_CACHE": "off: don't cache tool results",
     "QA_HARNESS_REFERENCE_SOURCE": "where skills' reference documents come from (default: local, docs/reference/)",

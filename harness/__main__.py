@@ -293,8 +293,8 @@ def start_tools(args):
     toolbox = build_toolbox()  # None when no MCP server is configured
     if toolbox is None:
         ui.info(
-            "mcp", "no integrations configured; set JIRA_* / DISCORD_TOKEN in .env",
-            "Connected to", "nothing yet (add Jira or Discord keys to .env)", keep=True,
+            "mcp", "no integrations configured; set JIRA_* / DISCORD_TOKEN / CONTEXT7_API_KEY in .env",
+            "Connected to", "nothing yet (add Jira, Discord or Context7 keys to .env)", keep=True,
         )
     else:
         ui.info("mcp", None, "Connected to", connected_systems(toolbox), keep=True)

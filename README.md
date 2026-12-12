@@ -141,12 +141,13 @@ The refusals stop mistakes, but they **are not a security boundary**. An approve
 
 ## MCP integrations
 
-The harness is an MCP client. Each integration is one module in `harness/mcp/` that defines `server()` and returns an `MCPServer` (or `None` when unconfigured). Modules are discovered automatically, so adding one means adding one file. Tools reach the model namespaced as `<server>__<tool>`.
+The harness is an MCP client. Each integration is one module in `harness/mcp/` that defines `server()` and returns an `MCPServer` (or `None` when unconfigured). Modules are discovered automatically, so adding one means adding one file. Tools reach the model namespaced as `<server>__<tool>`. A server can also declare `cache` (tools whose results may be cached, and for how many days) and `docs` (Context7 ids for the service it wraps).
 
 | Module | Server (default) | Enabled by (set in `.env`) | Launch override |
 |---|---|---|---|
 | `jira.py` | `uvx mcp-atlassian` | OAuth (`ATLASSIAN_OAUTH_*`) or API token (`JIRA_URL`, `JIRA_USERNAME`, `JIRA_API_TOKEN`); see the module docstring | `JIRA_MCP_COMMAND` |
 | `discord.py` | `npx -y mcp-discord` | `DISCORD_TOKEN` | `DISCORD_MCP_COMMAND` |
+| `context7.py` | `npx -y @upstash/context7-mcp@4.9.9` | `CONTEXT7_API_KEY` ([free account](https://context7.com/dashboard)) | `CONTEXT7_MCP_COMMAND` |
 
 ## Skills
 
