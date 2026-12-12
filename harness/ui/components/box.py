@@ -1,10 +1,9 @@
 """Boxes with a title tab on top (Session, picker, approvals, details)."""
 
 from rich.panel import Panel
-from rich.segment import Segment
 from rich.text import Text
 
-from harness.ui import state
+from harness.ui import render, state
 
 
 class Boxed:
@@ -51,7 +50,4 @@ class Boxed:
             ("├", self.tab_style), ("─" * inner, self.tab_style), ("┴", self.tab_style),
             (shape.top * rest + shape.top_right, self.border),
         )
-        lines = console.render_lines(self.panel, options.update(width=width, height=None), pad=False)
-        for line in lines[1:]:  # the rest of the box, below its own top edge
-            yield from line
-            yield Segment.line()
+        yield from render.emit(render.lines_of(console, self.panel, options, width=width)[1:])  # below its own top edge

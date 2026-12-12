@@ -4,7 +4,7 @@ from rich.panel import Panel
 from rich.segment import Segment
 from rich.text import Text
 
-from harness.ui import state
+from harness.ui import render, state
 
 
 def show_user_message(text):
@@ -41,17 +41,15 @@ class BubbleFrame:
 
     def top(self):
         label = f" {self.title} "
-        rest = max(0, self.width - 3 - Text(label).cell_len)
+        edge = render.edge_top(self.box, self.width, label)
+        corner = len(self.box.top_left + self.box.top)
         return Text.assemble(
-            " " * self.indent, (self.box.top_left + self.box.top, self.border), (label, self.title_style),
-            (self.box.top * rest + self.box.top_right, self.border),
+            " " * self.indent, (edge[:corner], self.border), (label, self.title_style),
+            (edge[corner + len(label):], self.border),
         )
 
     def bottom(self):
-        return Text.assemble(
-            " " * self.indent,
-            (self.box.bottom_left + self.box.bottom * (self.width - 2) + self.box.bottom_right, self.border),
-        )
+        return Text.assemble(" " * self.indent, (render.edge_bottom(self.box, self.width), self.border))
 
     def rows(self, renderable):
         return _BubbleRows(renderable, self)
@@ -71,8 +69,7 @@ class _BubbleRows:
         frame = self.frame
         inner = frame.width - 4
         border = console.get_style(frame.border)
-        lines = console.render_lines(self.renderable, options.update(width=inner, height=None), pad=True)
-        for line in lines:
+        for line in render.lines_of(console, self.renderable, options, width=inner, pad=True):
             if frame.indent:
                 yield Segment(" " * frame.indent)
             yield Segment(frame.box.mid_left + " ", border)

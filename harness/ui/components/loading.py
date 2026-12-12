@@ -8,11 +8,10 @@ from contextlib import contextmanager
 
 from rich.align import Align
 from rich.console import Console, Group
-from rich.live import Live
 from rich.spinner import Spinner
 from rich.text import Text
 
-from harness.ui import state, term
+from harness.ui import render, state, term
 
 LOADING_MIN_SECONDS = 2.0  # shown at least this long, so a fast start doesn't just flash the screen
 
@@ -99,12 +98,11 @@ def loading(enabled=True, message=None, min_seconds=LOADING_MIN_SECONDS):
     started = state.screen.loading_since or time.time()  # from when the terminal opened, if the hook drew it
     state.screen.loading_since = None  # only the first loading screen counts from the terminal opening
     state.screen.frame = False  # Live takes over the alternate screen, and leaves it on exit
-    with Live(
-        console=state.screen.console, screen=True, transient=True, refresh_per_second=12,
+    with render.live_screen(
         # console.size is read on every refresh, so resizing the window re-centres it
-        get_renderable=lambda: loading_screen(shown["detail"], height=state.screen.console.size.height, message=message),
+        lambda: loading_screen(shown["detail"], height=state.screen.console.size.height, message=message),
+        state.screen.console, screen=True,
     ) as live:
-        live.refresh()  # draw straight away (Live skips the first draw with get_renderable)
         yield lambda detail: (shown.update(detail=detail), live.refresh())
         time.sleep(max(0.0, min_seconds - (time.time() - started)))
 

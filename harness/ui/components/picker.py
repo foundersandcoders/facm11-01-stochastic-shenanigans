@@ -4,12 +4,12 @@ import os
 import sys
 
 from rich.console import Group
-from rich.live import Live
 from rich.table import Table
 from rich.text import Text
 
 from harness import theme as themes
 from harness.ui import keys, state, term
+from harness.ui import render as ui_render  # pick() has its own inner `render`
 from harness.ui.components import box, header
 
 
@@ -94,11 +94,10 @@ def pick(options, title=None, hint=None, read=None, header_path=None, theme_name
     full_screen = header_path is not None
     with keys._single_keys() as read_keys:
         read = read or read_keys
-        with Live(
-            get_renderable=render, console=state.screen.console, transient=True, screen=full_screen,
+        with ui_render.live_screen(
+            render, state.screen.console, screen=full_screen,
             auto_refresh=full_screen, refresh_per_second=8,  # full screen: follows window resizes
         ) as live:
-            live.refresh()  # draw straight away (Live skips the first draw with get_renderable)
             while True:
                 key = read()
                 if key == "enter":

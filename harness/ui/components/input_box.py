@@ -6,7 +6,7 @@ import re
 from rich.style import Style
 from rich.text import Text
 
-from harness.ui import state
+from harness.ui import render, state
 from harness.ui.components import bubbles
 
 INPUT_MIN_WIDTH = 60  # the input box: at least this wide, at most BUBBLE_WIDTH of the window
@@ -29,7 +29,7 @@ def input_box(width):
     shape = state.current_theme().box
     inner = width - 2
     border = "input.border"
-    above = [Text.assemble((shape.top_left + shape.top * inner + shape.top_right, border))]
+    above = [Text(render.edge_top(shape, width), style=border)]
     hint = state._text("prompt_hint")
     if hint:
         tip = Text.assemble(" ", (state._symbol("tip_icon", "💡"), "tip.label"), " ", (hint, "tip.text"))
@@ -37,10 +37,10 @@ def input_box(width):
         tip.pad_right(inner - tip.cell_len)
         above += [
             Text.assemble((shape.mid_left, border), tip, (shape.mid_right, border)),
-            Text.assemble((shape.head_row_left + shape.head_row_horizontal * inner + shape.head_row_right, border)),
+            Text(render.edge_divider(shape, width), style=border),
         ]
     row = Text.assemble(" " * (width - 1), (shape.mid_right, border))
-    below = [Text.assemble((shape.bottom_left + shape.bottom * inner + shape.bottom_right, border))]
+    below = [Text(render.edge_bottom(shape, width), style=border)]
     return above, row, below
 
 
