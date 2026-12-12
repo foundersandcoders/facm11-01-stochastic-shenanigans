@@ -1,0 +1,14 @@
+{
+  "name": "qa-harness-evals",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "^22.22.2 || ^24.15.0 || >=26" },
+  "scripts": {
+    "evals": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_SHARING=1 PROMPTFOO_DISABLE_REMOTE_GENERATION=1 promptfoo eval --no-cache",
+    "validate": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_SHARING=1 PROMPTFOO_DISABLE_REMOTE_GENERATION=1 promptfoo validate",
+    "view": "PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_SHARING=1 promptfoo view"
+  },
+  "devDependencies": {
+    "promptfoo": "0.127.0"
+  }
+}

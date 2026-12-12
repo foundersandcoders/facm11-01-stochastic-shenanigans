@@ -3,3 +3,7 @@ dist/
 coverage/
 playwright-report/
 test-results/
+.vitest/
+__screenshots__/
+reports/
+.stryker-tmp/

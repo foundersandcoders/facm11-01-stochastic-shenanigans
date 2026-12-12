@@ -36,7 +36,9 @@ def test_no_color_env_drops_colour(monkeypatch, capsys):
     ui.screen.console = ui.make_console(force_terminal=True)
     ui.status("error", "boom")
     err = capsys.readouterr().err
-    assert "38;" not in err and "[error]" in err and "boom" in err  # bold may stay: no-color.org allows it
+    assert "38;" not in err
+    assert "[error]" in err
+    assert "boom" in err
 
 
 def test_brackets_in_messages_are_not_rich_markup(tty, capsys):

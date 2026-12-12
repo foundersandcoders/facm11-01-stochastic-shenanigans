@@ -89,6 +89,16 @@ jq -r 'select(.event == "error") | .traceback' <file>.jsonl   # why did it crash
 
 Like Claude Code's `cleanupPeriodDays`, traces older than `QA_HARNESS_TRACE_RETENTION_DAYS` (default 30) are deleted at startup. Traces hold prompts, tool results and Jira content; they stay on your machine.
 
+### Cache
+
+Slow or rate-limited lookups are cached on disk, so asking again costs nothing: read-only docs tools that an MCP server marks as cacheable (its `cache` field, e.g. Context7), and adapter results such as pairwise tables and mutation runs. Entries are JSON files in `~/.cache/qa_harness/cache/` (or `QA_HARNESS_CACHE_DIR`), each recording what produced it; any of them can be deleted by hand. Tracker reads and writes, evals and errors are never cached. Expired entries are deleted at startup, and a trace's `tool_call` events say `cached: true` when the result came from the cache.
+
+```bash
+uv run python -m harness.cache seed    # reuse lookups from earlier sessions' traces
+uv run python -m harness.cache clear   # delete every entry
+QA_HARNESS_CACHE=off uv run qa_harness # run without the cache
+```
+
 Run the unit tests (no API key or network needed):
 
 ```bash
@@ -131,16 +141,21 @@ The refusals stop mistakes, but they **are not a security boundary**. An approve
 
 ## MCP integrations
 
-The harness is an MCP client. Each integration is one module in `harness/mcp/` that defines `server()` and returns an `MCPServer` (or `None` when unconfigured). Modules are discovered automatically, so adding one means adding one file. Tools reach the model namespaced as `<server>__<tool>`.
+The harness is an MCP client. Each integration is one module in `harness/mcp/` that defines `server()` and returns an `MCPServer` (or `None` when unconfigured). Modules are discovered automatically, so adding one means adding one file. Tools reach the model namespaced as `<server>__<tool>`. A server can also declare `cache` (tools whose results may be cached, and for how many days) and `docs` (Context7 ids for the service it wraps).
 
 | Module | Server (default) | Enabled by (set in `.env`) | Launch override |
 |---|---|---|---|
 | `jira.py` | `uvx mcp-atlassian` | OAuth (`ATLASSIAN_OAUTH_*`) or API token (`JIRA_URL`, `JIRA_USERNAME`, `JIRA_API_TOKEN`); see the module docstring | `JIRA_MCP_COMMAND` |
 | `discord.py` | `npx -y mcp-discord` | `DISCORD_TOKEN` | `DISCORD_MCP_COMMAND` |
+| `context7.py` | `npx -y @upstash/context7-mcp@4.9.9` | `CONTEXT7_API_KEY` ([free account](https://context7.com/dashboard)) | `CONTEXT7_MCP_COMMAND` |
+
+### New integrations
+
+When a persona starts (or after `/use`), the harness compares `package.json` and `pyproject.toml` with the base branch (`main`), along with the project's MCP configs (`.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`) and its own MCP servers. Anything new (an added package, a major upgrade, a new server) is listed in the Session box and in a short note with the first prompt, asking the agent to check its docs with the `docs-lookup` skill. Packages go to the developer persona only; MCP servers to both. Each item is announced once per project, then remembered in `~/.local/state/qa_harness/seen-integrations.json`. `QA_HARNESS_DOCS_PREWARM=1` also resolves their Context7 library ids at start-up (this spends Context7 calls).
 
 ## Skills
 
-Skills are task instructions the agent loads on demand. The system prompt lists each skill available to the persona (name and description only). The agent decides when a skill fits and calls the **`load_skill`** tool for its instructions, and **`load_template`** for a template the skill names. Both tools are read-only, so they run without approval.
+Skills are task instructions the agent loads on demand. The system prompt lists each skill available to the persona (name and description only). The agent decides when a skill fits and calls the **`load_skill`** tool for its instructions, **`load_template`** for a template the skill names, and **`load_reference`** for a reference document the skill names (only after loading that skill). All three are read-only, so they run without approval.
 
 Skills use the open [Agent Skills format](https://agentskills.io/specification). Each skill is a folder in `harness/skills/`, found automatically:
 
@@ -160,6 +175,7 @@ metadata:
   assigned_roles: qa, dev          # optional; missing or empty = every persona
   assigned_scripts: check_markers  # optional; scripts/check_markers.py, in this order
   template: tickets                # optional; ONE folder under docs/templates/
+  references: gherkin/rule, invest # optional; names under docs/reference/
 ---
 <instructions>
 ```
@@ -170,6 +186,7 @@ The spec's other optional fields (`license`, `compatibility`, `allowed-tools`, a
 - **Lists**: items separated by a comma and one space (`qa, dev`).
 - **Roles**: a skill is available when one of its roles exactly matches the chosen persona. Skills are re-read from disk whenever an agent is created (at start-up and on every `/use`).
 - **Template**: names one folder under `docs/templates/`. Each `template.md` in it, directly or one sub-folder down, can be loaded by name, e.g. `tickets/story`. A missing folder triggers a warning; the skill still loads without it.
+- **References**: names under `docs/reference/` without `.md`: a folder (`gherkin`, every file in it) or one file (`gherkin/rule`). See [docs/reference/README.md](docs/reference/README.md) for the sources and their licences. A name that matches nothing triggers a warning; the skill still loads without it.
 - **Scripts**: names without `.py`, from the skill's `scripts/` folder. A script that is missing or does not compile triggers a warning when the skill loads; the skill still loads without it.
 - **Size**: at most 1,000 words per skill body, or `SKILLS_MAX_WORDS_SIZE` in `.env`.
 

@@ -12,7 +12,7 @@ from harness import (
 
 
 @pytest.mark.parametrize(
-    "pressed, chosen",
+    ("pressed", "chosen"),
     [
         (["enter"], "qa"),
         (["down", "enter"], "dev"),
@@ -31,11 +31,13 @@ def test_picker_keys(tty, no_raw_mode, pressed, chosen):
 def test_picker_shows_a_box_with_a_blinking_pointer(tty, no_raw_mode, capsys):
     ui.pick(OPTIONS, read=keys("enter"))
     err = capsys.readouterr().err
-    assert "What is your role?" in err and "❯" in err and f"\x1b[1;5;38;2;{rgb('pointer')}m❯" in err  # bold + blink (5) + the pointer colour
+    assert "What is your role?" in err
+    assert "❯" in err
+    assert f"\x1b[1;5;38;2;{rgb('pointer')}m❯" in err
 
 
 @pytest.mark.parametrize(
-    "raw, key",
+    ("raw", "key"),
     [("\x1b[A", "up"), ("\x1bOB", "down"), ("k", "up"), ("j", "down"), ("\r", "enter"), ("\n", "enter"),
      ("\x1b", "cancel"), ("\x03", "cancel"), ("\x04", "cancel"), ("2", "2"), ("x", ""), ("12", "")],
 )
@@ -44,7 +46,7 @@ def test_decode_key(raw, key):
 
 
 @pytest.mark.parametrize(
-    "first, second, key",
+    ("first", "second", "key"),
     [("\xe0", "H", "up"), ("\xe0", "P", "down"), ("\x00", "H", "up"), ("\xe0", "K", "left"), ("\xe0", "M", "right"),
      ("\r", "", "enter"), ("\x03", "", "cancel"), ("\x1b", "", "cancel"), ("1", "", "1")],
 )
@@ -62,7 +64,7 @@ def test_choose_persona_uses_the_picker_when_possible(monkeypatch):
     assert cli.choose_persona("/workspace") == "dev"
 
 
-@pytest.mark.parametrize("raw, key", [("\x1b[C", "right"), ("\x1b[D", "left"), ("l", "right"), ("h", "left")])
+@pytest.mark.parametrize(("raw", "key"), [("\x1b[C", "right"), ("\x1b[D", "left"), ("l", "right"), ("h", "left")])
 def test_decode_left_right(raw, key):
     assert ui.decode_key(raw) == key
 
@@ -70,7 +72,10 @@ def test_decode_left_right(raw, key):
 def test_picker_shows_the_theme_row(tty, no_raw_mode, capsys):
     ui.pick(OPTIONS, read=keys("enter"), theme_names=["sandstorm", "deep-blue"])
     err = capsys.readouterr().err
-    assert "Theme" in err and "◀" in err and "sandstorm" in err and "▶" in err
+    assert "Theme" in err
+    assert "◀" in err
+    assert "sandstorm" in err
+    assert "▶" in err
     assert "←/→ theme" in err
 
 
@@ -83,7 +88,8 @@ def test_switching_previews_and_saves_the_theme(tty, no_raw_mode):
 
 def test_cancelling_goes_back_to_the_starting_theme(tty, no_raw_mode):
     assert ui.pick(OPTIONS, read=keys("right", "cancel"), theme_names=["sandstorm", "deep-blue"]) is None
-    assert ui.current_theme().name == "sandstorm" and themes.selected_theme() is None
+    assert ui.current_theme().name == "sandstorm"
+    assert themes.selected_theme() is None
 
 
 def test_switching_recolours_a_painted_window(terminal, no_raw_mode):
@@ -96,7 +102,8 @@ def test_switching_recolours_a_painted_window(terminal, no_raw_mode):
 def test_without_theme_names_there_is_no_theme_row(tty, no_raw_mode, capsys):
     ui.pick(OPTIONS, read=keys("right", "enter"))
     err = capsys.readouterr().err
-    assert "◀" not in err and ui.current_theme().name == "sandstorm"
+    assert "◀" not in err
+    assert ui.current_theme().name == "sandstorm"
 
 
 def test_theme_flag_hides_the_switcher(monkeypatch):

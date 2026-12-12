@@ -21,6 +21,10 @@ class Agent:
         self.tools = tools
         self.system = system  # persona prompt (+ skills); fixed for the agent's lifetime
         self.tracer = tracer or NullTracer()  # see harness/trace.py
+        # A one-off note for the first prompt (e.g. new integrations), then a
+        # callback once it has reached the model.
+        self.note = None
+        self.on_note_sent = None
 
     def run(self, prompt, on_text):
         """Run one user turn and return why it stopped: the API's stop_reason
@@ -36,7 +40,15 @@ class Agent:
             raise
 
     def _run(self, prompt, on_text):
-        self.messages.append({"role": "user", "content": prompt})
+        note = self.note
+        if note:
+            content = [
+                {"type": "text", "text": f"<harness-note>\n{note}\n</harness-note>"},
+                {"type": "text", "text": prompt},
+            ]
+        else:
+            content = prompt
+        self.messages.append({"role": "user", "content": content})
         definitions = self.tools.definitions() if self.tools else []
         extra = {"tools": definitions} if definitions else {}
         if self.system:
@@ -65,6 +77,10 @@ class Agent:
             # Keep the whole content (thinking blocks included), not just the text.
             self.messages.append({"role": "assistant", "content": response.content})
 
+            if note:  # the model has seen it: don't repeat it, even if the turn fails later
+                self.note, note = None, None
+                if self.on_note_sent:
+                    self.on_note_sent()
             if response.stop_reason != "tool_use":
                 return response.stop_reason
             self.messages.append({"role": "user", "content": self._run_tools(response)})
@@ -82,12 +98,13 @@ class Agent:
                 arguments=block.input,
                 result=text,
                 is_error=is_error,
+                cached=getattr(text, "cached", False),  # served by harness/cache.py
             )
             results.append(
                 {
                     "type": "tool_result",
                     "tool_use_id": block.id,
-                    "content": text,
+                    "content": str(text),
                     "is_error": is_error,
                 }
             )

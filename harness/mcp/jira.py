@@ -26,6 +26,9 @@ from harness.mcp.base import MCPServer
 
 log = logging.getLogger(__name__)
 
+# Context7 ids for the Jira APIs behind this server (MCPServer.docs).
+DOCS = ("/websites/developer_atlassian_cloud_jira_platform_rest_v3", "/websites/atlassian_jira-software")
+
 _OAUTH = "ATLASSIAN_OAUTH_"
 AUTH_MODES = {
     "oauth-token": (_OAUTH + "CLOUD_ID", _OAUTH + "ACCESS_TOKEN"),
@@ -56,7 +59,7 @@ def server():
 
 def _server(env):
     command, *args = shlex.split(_command())
-    return MCPServer(name="jira", command=command, args=args, env=env)
+    return MCPServer(name="jira", command=command, args=args, env=env, docs=list(DOCS))
 
 
 def _command():

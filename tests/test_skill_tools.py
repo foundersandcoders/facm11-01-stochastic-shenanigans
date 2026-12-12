@@ -71,7 +71,8 @@ def test_definitions_are_strict_and_stable(skills):
 def test_both_tools_are_read_only(skills):
     tools = SkillTools(skills("qa"))
 
-    assert tools.is_read_only("load_skill") and tools.is_read_only("load_template")
+    assert tools.is_read_only("load_skill")
+    assert tools.is_read_only("load_template")
     assert not tools.is_read_only("jira__create_issue")
 
 

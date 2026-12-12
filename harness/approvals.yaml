@@ -8,6 +8,7 @@
 systems:
   jira: Jira
   discord: Discord
+  context7: Context7
   confluence: Confluence
 
 # Tool name (without the server prefix) -> sentence. {placeholders} are argument
@@ -20,7 +21,10 @@ tools:
   edit_file:             "Change {path}"
   load_skill:            "Use the “{name}” skill"
   load_template:         "Open the “{name}” template"
+  load_reference:        "Read the “{name}” reference"
   bash:                  "Run a terminal command"
+  mutation_report:       "Run mutation tests on {files}"
+  generate_pairwise:     "Work out pairwise combinations"
   jira_get_issue:        "Look up {issue_key}"
   jira_search:           "Search for issues"
   jira_create_issue:     "Create a new {issue_type} in {project_key}"
@@ -31,6 +35,8 @@ tools:
   jira_create_issue_link: "Link two issues"
   discord_send:          "Send a message"
   discord_read_messages: "Read recent messages"
+  resolve-library-id:    "Find the docs for {libraryName}"
+  query-docs:            "Look up {libraryId} in the docs"
 
 # Argument name -> label. Others are made readable automatically
 # ("issue_type" -> "Issue type", "channelId" -> "Channel id").

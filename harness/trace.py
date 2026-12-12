@@ -6,7 +6,7 @@ one JSON object per line: "ts" (UTC), "event", then the event's fields:
     agent_start    persona, model, skills, tools (again after /use)
     turn_start     prompt
     model_response stop_reason, usage, content
-    tool_call      name, arguments, result, is_error
+    tool_call      name, arguments, result, is_error, cached
     error          where, type, message, traceback
 
 Files go in $QA_HARNESS_TRACE_DIR, else ~/.local/state/qa_harness/traces. Like
@@ -15,18 +15,16 @@ Claude Code's cleanupPeriodDays, traces older than $QA_HARNESS_TRACE_RETENTION_D
 """
 
 import json
-import os
 import time
 import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 
+from harness import paths
+
 
 def default_trace_dir():
-    if os.environ.get("QA_HARNESS_TRACE_DIR"):
-        return Path(os.environ["QA_HARNESS_TRACE_DIR"]).expanduser()
-    state = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
-    return Path(state) / "qa_harness" / "traces"
+    return paths.trace_dir()
 
 
 def cleanup(directory, days):

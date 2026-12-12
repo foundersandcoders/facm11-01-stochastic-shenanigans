@@ -41,7 +41,7 @@ def test_read_only_comes_from_annotations_or_is_assumed_false(toolbox):
 
 
 @pytest.mark.parametrize(
-    "name, read_only",
+    ("name", "read_only"),
     [
         ("jira_get_issue", True),
         ("jira_search", True),
@@ -87,7 +87,8 @@ def test_calls_a_tool(toolbox):
 
 def test_tool_failure_is_reported_not_raised(toolbox):
     text, is_error = toolbox.call("fake__boom", {})
-    assert is_error and "boom" in text
+    assert is_error
+    assert "boom" in text
 
 
 def test_unknown_tool_is_an_error(toolbox):
@@ -96,7 +97,7 @@ def test_unknown_tool_is_an_error(toolbox):
 
 def clear_env(monkeypatch):
     for key in list(os.environ):
-        if key.startswith(("JIRA_", "ATLASSIAN_", "DISCORD_")):
+        if key.startswith(("JIRA_", "ATLASSIAN_", "DISCORD_", "CONTEXT7_")):
             monkeypatch.delenv(key)
 
 
@@ -161,7 +162,8 @@ def test_incomplete_oauth_warns_naming_what_is_missing(monkeypatch, caplog):
     monkeypatch.setenv("ATLASSIAN_OAUTH_CLIENT_ID", "id")
 
     assert discover() == []
-    assert "oauth auth incomplete" in caplog.text and "ATLASSIAN_OAUTH_CLOUD_ID" in caplog.text
+    assert "oauth auth incomplete" in caplog.text
+    assert "ATLASSIAN_OAUTH_CLOUD_ID" in caplog.text
 
 
 def test_jira_service_account_exchanges_credentials_for_a_token(monkeypatch):
@@ -198,4 +200,68 @@ def test_jira_service_account_failure_is_a_warning_not_a_crash(monkeypatch, capl
     monkeypatch.setenv("ATLASSIAN_SERVICE_CLIENT_SECRET", "secret")
 
     assert discover() == []  # no cloud id and no JIRA_URL
-    assert "service-account auth failed" in caplog.text and "JIRA_URL" in caplog.text
+    assert "service-account auth failed" in caplog.text
+    assert "JIRA_URL" in caplog.text
+
+
+# --- Context7 (never started here: no real calls, no quota spent) ---------------
+
+def test_context7_is_off_without_a_key(monkeypatch):
+    clear_env(monkeypatch)
+    monkeypatch.setenv("CONTEXT7_API_KEY", "   ")
+    assert discover() == []
+
+
+def test_context7_gets_its_key_by_env_not_argv_and_declares_its_cache(monkeypatch):
+    clear_env(monkeypatch)
+    monkeypatch.setenv("CONTEXT7_API_KEY", "ctx7sk-secret")
+    [server] = discover()
+    assert server.name == "context7"
+    assert (server.command, server.args) == ("npx", ["-y", "@upstash/context7-mcp@4.9.9"])
+    assert server.env == {"CONTEXT7_API_KEY": "ctx7sk-secret"}
+    assert "ctx7sk-secret" not in " ".join(server.args)
+    assert server.cache == {"resolve-library-id": 30, "query-docs": 7}
+
+
+def test_context7_command_can_be_overridden(monkeypatch):
+    clear_env(monkeypatch)
+    monkeypatch.setenv("CONTEXT7_API_KEY", "k")
+    monkeypatch.setenv("CONTEXT7_MCP_COMMAND", "node local/context7.js")
+    [server] = discover()
+    assert (server.command, server.args) == ("node", ["local/context7.js"])
+
+
+def test_jira_lists_the_docs_for_its_apis(monkeypatch):
+    clear_env(monkeypatch)
+    monkeypatch.setenv("JIRA_URL", "https://x.atlassian.net")
+    monkeypatch.setenv("JIRA_USERNAME", "me@example.com")
+    monkeypatch.setenv("JIRA_API_TOKEN", "tok")
+    [server] = discover()
+    assert "/websites/developer_atlassian_cloud_jira_platform_rest_v3" in server.docs
+
+
+def test_a_cacheable_mcp_tool_is_answered_from_the_cache_the_second_time(tmp_path):
+    """End to end over a real stdio server: the second identical call never reaches it."""
+    from harness.cache import CachedText, CachedTools, DiskCache, tool_policy
+
+    servers = [MCPServer("fake", sys.executable, [FAKE], cache={"echo": 7})]
+    box = MCPToolbox(servers, log_dir=tmp_path).start()
+    try:
+        calls = []
+
+        class Counting:
+            def definitions(self):
+                return box.definitions()
+
+            def call(self, name, arguments):
+                calls.append(name)
+                return box.call(name, arguments)
+
+        tools = CachedTools(Counting(), DiskCache(tmp_path / "cache"), tool_policy(box.servers))
+        assert tools.call("fake__echo", {"text": "hi"}) == ("echo:hi", False)
+        text, is_error = tools.call("fake__echo", {"text": "hi"})
+        assert (text, is_error) == ("echo:hi", False)
+        assert isinstance(text, CachedText)
+        assert calls == ["fake__echo"]
+    finally:
+        box.close()

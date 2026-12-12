@@ -14,7 +14,8 @@ from harness import ui
 def test_qa_harness_adopts_the_hook_frame_and_hides_the_variable(monkeypatch, no_frame):
     monkeypatch.setenv(ui.LOADING_SINCE_ENV, "1700000000.5")
     ui.adopt_terminal_frame()
-    assert ui.screen.frame is True and ui.screen.loading_since == 1700000000.5
+    assert ui.screen.frame is True
+    assert ui.screen.loading_since == 1700000000.5
     import os
 
     assert ui.LOADING_SINCE_ENV not in os.environ  # commands the agent runs never see it
@@ -51,7 +52,8 @@ def test_plain_mode_leaves_the_hook_frame(monkeypatch, capsys, no_frame):
 
 def test_loading_lines_match_the_loading_screen():
     (w1, line1), (w2, line2) = ui.loading_lines()
-    assert "Loading QA Harness..." in line1 and "\x1b[" in line1
+    assert "Loading QA Harness..." in line1
+    assert "\x1b[" in line1
     assert "Connecting to your tools" in line2
     rows = screen_lines(Screen(ui.loading_screen("Connecting to your tools", height=30)), 100, 30)
     message_row = next(r for r in rows if "Loading QA Harness..." in r)
@@ -65,8 +67,10 @@ def test_terminal_frame_prints_codes_and_two_lines(capsys, monkeypatch):
     assert terminal_cli.main(["frame"]) == 0
     codes, w1, l1, w2, l2 = capsys.readouterr().out.rstrip("\n").split("\n")
     assert codes == ui.terminal_codes(themes.default())
-    assert int(w1) > 0 and "Loading QA Harness..." in l1
-    assert int(w2) == len("Connecting to your tools") and "Connecting" in l2
+    assert int(w1) > 0
+    assert "Loading QA Harness..." in l1
+    assert int(w2) == len("Connecting to your tools")
+    assert "Connecting" in l2
 
 
 def test_terminal_reset_and_bad_mode(capsys):
@@ -81,4 +85,5 @@ def test_hook_does_nothing_in_non_interactive_shells():
         ["bash", "-c", f". {REPO}/scripts/terminal-theme.sh; echo done"],
         capture_output=True, text=True, cwd=REPO, timeout=30,
     )
-    assert result.stdout == "done\n" and result.stderr == ""
+    assert result.stdout == "done\n"
+    assert result.stderr == ""

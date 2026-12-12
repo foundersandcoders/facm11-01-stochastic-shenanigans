@@ -15,8 +15,12 @@ def test_styled_approval_reads_naturally(tty, monkeypatch, capsys):
     answers(monkeypatch, "y")
     assert ask_in_terminal(*STOS_9) is True
     err = capsys.readouterr().err
-    assert "Update STOS-9" in err and "Issue type" in err and "Bug" in err and "Jira" in err
-    assert "issue_key" not in err and "{" not in err  # no raw JSON unless asked
+    assert "Update STOS-9" in err
+    assert "Issue type" in err
+    assert "Bug" in err
+    assert "Jira" in err
+    assert "issue_key" not in err
+    assert "{" not in err
 
 
 def test_details_show_the_raw_call_then_ask_again(tty, monkeypatch, capsys):
@@ -25,7 +29,7 @@ def test_details_show_the_raw_call_then_ask_again(tty, monkeypatch, capsys):
     assert "issue_key" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("typed, expected", [("y", False), ("Y", False), ("yes", True), (" YES ", True), ("", False)])
+@pytest.mark.parametrize(("typed", "expected"), [("y", False), ("Y", False), ("yes", True), (" YES ", True), ("", False)])
 def test_dangerous_actions_need_yes_in_full(tty, monkeypatch, typed, expected):
     answers(monkeypatch, typed)
     assert ask_in_terminal("jira__jira_delete_issue", {"issue_key": "A-1"}) is expected
@@ -41,13 +45,15 @@ def test_plain_approval_keeps_the_json(monkeypatch, capsys):
     answers(monkeypatch, "y")
     assert ask_in_terminal(*STOS_9) is True
     err = capsys.readouterr().err
-    assert "[approve] Update STOS-9 in Jira" in err and '"issue_key": "STOS-9"' in err
+    assert "[approve] Update STOS-9 in Jira" in err
+    assert '"issue_key": "STOS-9"' in err
 
 
 def test_dangerous_box_uses_the_danger_style(tty):
     box = ui._approval_box(describe("jira__jira_delete_issue", {"issue_key": "A-1"}))
     assert box.panel.border_style == "approval.danger.border"
-    assert box.label_style == "box.label.danger" and box.tab_style == "box.tab.danger"
+    assert box.label_style == "box.label.danger"
+    assert box.tab_style == "box.tab.danger"
 
 
 def test_exit_without_a_conversation_leaves_straight_away(monkeypatch):
@@ -55,7 +61,7 @@ def test_exit_without_a_conversation_leaves_straight_away(monkeypatch):
     run_converse(monkeypatch, Chatty([]), "/exit")
 
 
-@pytest.mark.parametrize("answer, stays", [("y", False), ("yes", False), ("n", True), ("", True)])
+@pytest.mark.parametrize(("answer", "stays"), [("y", False), ("yes", False), ("n", True), ("", True)])
 def test_exit_with_a_conversation_asks_first(monkeypatch, answer, stays):
     asked = []
     queue = [answer, "y"]  # if it stays, the second /exit is confirmed
@@ -77,7 +83,8 @@ def test_styled_exit_confirmation_warns_about_history(tty, monkeypatch, capsys):
     answers(monkeypatch, "n")
     assert ui.confirm_exit() is False
     err = capsys.readouterr().err
-    assert "Leave QA Harness?" in err and "Your conversation history will be lost." in err
+    assert "Leave QA Harness?" in err
+    assert "Your conversation history will be lost." in err
     assert "Type y to confirm, or n to cancel." in err
 
 

@@ -24,13 +24,17 @@ import anthropic
 from dotenv import dotenv_values, find_dotenv, load_dotenv
 from rich_argparse import RichHelpFormatter
 
-from harness import env_check, ui
+from harness import adapters, env_check, ui
+from harness.adapters.dependencies import SeenStore, startup_note
 from harness import theme as themes
 from harness.agent import MODEL, Agent
 from harness.approval import GatedTools, ask_in_terminal
+from harness.cache import CachedTools, DiskCache, cache_enabled, tool_policy
 from harness.describe import describe
 from harness.files import FileTools
 from harness.mcp import build_toolbox
+from harness.mutation_tools import MutationTools
+from harness.pairwise_tools import PAIRWISE_SKILL, PairwiseTools
 from harness.shell import ShellTools
 from harness.skills import SKILLS_DIR, SkillTools, render_index
 from harness.skills import load as load_skills
@@ -91,7 +95,12 @@ def new_agent(persona, toolbox=None, gate=GatedTools, files=None, tracer=NullTra
     ui.info("skills", f"available: {names or 'none'}", "Skills", ", ".join(names) or "none")
     others = ", ".join(key for key in PERSONAS if key != persona)
     ui.info("persona", None, "Switch role", f"type /use  (or /use {others})")
-    provider = CombinedTools(SkillTools(skills), files, shell, toolbox)
+    mutation = MutationTools(files.root) if persona == "dev" and files is not None else None
+    pairwise = PairwiseTools() if any(s.name == PAIRWISE_SKILL for s in skills) else None  # comes with its skill
+    provider = CombinedTools(SkillTools(skills), files, shell, pairwise, mutation, toolbox)
+    policy = tool_policy(getattr(toolbox, "servers", ()))
+    if policy and cache_enabled():  # read-only lookups (docs) come from the cache when they can
+        provider = CachedTools(provider, DiskCache(), policy)
     # ShowProgress sits inside the gate: the spinner names a tool only once it's approved.
     tools = gate(ui.ShowProgress(provider)) if provider.definitions() else None
     tracer.event(
@@ -101,7 +110,39 @@ def new_agent(persona, toolbox=None, gate=GatedTools, files=None, tracer=NullTra
         skills=names,
         tools=[d["name"] for d in tools.definitions()] if tools else [],
     )
-    return Agent(tools=tools, system=build_system(persona, skills), tracer=tracer)
+    agent = Agent(tools=tools, system=build_system(persona, skills), tracer=tracer)
+    add_integrations_note(agent, persona, files.root if files is not None else Path.cwd(), toolbox, provider)
+    return agent
+
+
+def add_integrations_note(agent, persona, repo, toolbox, provider):
+    """Tell the persona about packages and MCP servers that are new since the base
+    branch (harness/adapters/dependencies.py), once: they are marked as seen when
+    the note reaches the model."""
+    seen = SeenStore()
+    note = startup_note(
+        persona, repo, adapters.get("dependencies"), seen, servers=getattr(toolbox, "servers", ())
+    )
+    if note is None:
+        return
+    ui.info("deps", note.text, "New integrations", ", ".join(i.name for i in note.integrations))
+    agent.note = note.text
+    agent.on_note_sent = lambda: seen.add(repo, [i.key for i in note.integrations])
+    if os.environ.get("QA_HARNESS_DOCS_PREWARM") == "1":
+        prewarm_docs(note, provider)
+
+
+RESOLVE_TOOL = "context7__resolve-library-id"
+
+
+def prewarm_docs(note, provider):
+    """QA_HARNESS_DOCS_PREWARM=1: resolve the new integrations' library ids now,
+    through the cache, so the agent's first lookups are free. Spends Context7
+    calls on a miss, so it is off by default."""
+    if not any(d["name"] == RESOLVE_TOOL for d in provider.definitions()):
+        return
+    for library in note.docs_to_resolve():
+        provider.call(RESOLVE_TOOL, {"libraryName": library, "query": f"{library} documentation"})
 
 
 def parse_args(argv):
@@ -245,6 +286,8 @@ def start_tracer(args, persona):
     file can't be opened."""
     directory = default_trace_dir()
     cleanup(directory, int(os.environ.get("QA_HARNESS_TRACE_RETENTION_DAYS", 30)))
+    if cache_enabled():
+        DiskCache().cleanup()  # expired cache entries go at the same time
     if not args.trace:
         return NullTracer()
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
@@ -287,8 +330,8 @@ def start_tools(args):
     toolbox = build_toolbox()  # None when no MCP server is configured
     if toolbox is None:
         ui.info(
-            "mcp", "no integrations configured; set JIRA_* / DISCORD_TOKEN in .env",
-            "Connected to", "nothing yet (add Jira or Discord keys to .env)", keep=True,
+            "mcp", "no integrations configured; set JIRA_* / DISCORD_TOKEN / CONTEXT7_API_KEY in .env",
+            "Connected to", "nothing yet (add Jira, Discord or Context7 keys to .env)", keep=True,
         )
     else:
         ui.info("mcp", None, "Connected to", connected_systems(toolbox), keep=True)

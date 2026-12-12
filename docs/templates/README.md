@@ -41,6 +41,21 @@ Rules:
 - If a tracker strips HTML comments, the adapter must use an equivalent invisible delimiter (e.g. a Jira panel or a fixed heading) and the read-after-write check must confirm it survived.
 - Placeholders in `<angle brackets>` are replaced; guidance in `_italics_` is removed once filled.
 
+## Stable IDs
+
+Acceptance criteria, edge cases and open questions are numbered so tests, reviews and evals can refer to them:
+
+| Section | ID | Example |
+|---|---|---|
+| Acceptance Criteria | AC-n | `- **AC-1** Given ... when ... then ...` |
+| Edge Cases & Risks | EC-n | `- **EC-1** Basket of exactly £150.00 (source: codebase)` |
+| Open Questions | Q-n | `- **Q-1** Is £150.00 "more than £150"?` |
+
+Rules:
+- Numbers start at 1 in each section and are never reused or renumbered, across versions and re-runs. A new item takes the next free number.
+- A dropped item keeps its line, struck through with the reason: `- ~~**AC-3**~~ removed in version 2: covered by AC-1`.
+- Testing Strategy, test titles and test comments refer to items by ID (`AC-2`, `EC-4`), so the AC-to-test mapping stays visible.
+
 ## Which sections apply per type
 
 | Section | bug | story | task | chore |

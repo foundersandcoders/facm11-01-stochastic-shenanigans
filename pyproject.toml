@@ -2,9 +2,10 @@
 name = "harness"
 version = "0.1.0"
 description = "A minimal agent harness built on the Claude API"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 dependencies = [
     "anthropic",
+    "covertable>=3.2",
     "mcp>=2.3.0",
     "prompt-toolkit>=3.0.53",
     "python-dotenv>=1.2.4",
@@ -22,5 +23,15 @@ build-backend = "hatchling.build"
 
 [dependency-groups]
 dev = [
+    "hypothesis>=6.173",
     "pytest>=9.2.0",
+    "ruff>=0.17.7",
 ]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+# PT: pytest style (the maintained Python counterpart of the JS test-smell
+# plugins). Widen the selection later.
+select = ["PT"]

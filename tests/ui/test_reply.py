@@ -29,8 +29,10 @@ def test_styled_reply_renders_markdown_once(styled_out, capsys):
     with ui.reply() as reply:
         reply.write("# Title\n\nSome **bold** text")
     out = capsys.readouterr().out
-    assert "**" not in out and "#" not in out.replace("\x1b[", "")  # rendered, not raw markdown
-    assert out.count("Some") >= 1 and "bold" in out
+    assert "**" not in out
+    assert "#" not in out.replace("\x1b[", "")
+    assert out.count("Some") >= 1
+    assert "bold" in out
 
 
 def test_tool_progress_flushes_text_and_shows_what_runs(styled_out, monkeypatch):
@@ -59,7 +61,8 @@ def test_show_progress_passes_through_read_only():
             return name == "read_file"
 
     progress = ui.ShowProgress(Tools())
-    assert progress.is_read_only("read_file") and not progress.is_read_only("write_file")
+    assert progress.is_read_only("read_file")
+    assert not progress.is_read_only("write_file")
 
 
 def test_approval_pauses_the_spinner(styled_out, monkeypatch):
@@ -101,7 +104,8 @@ def test_text_after_a_refused_tool_starts_a_new_block(styled_out, capsys):
         gate.call(*STOS_9)
         reply.write("Done.")
     out = capsys.readouterr().out
-    assert "update its type Done" not in out and "Done." in out
+    assert "update its type Done" not in out
+    assert "Done." in out
 
 
 def test_show_progress_keeps_optional_provider_methods_optional():
@@ -137,10 +141,12 @@ def test_reply_tables_have_column_dividers_and_the_paragraph_stays_outside():
     ui.use_theme(themes.default())
     rows = [r.rstrip() for r in screen_lines(ui.ReplyMarkdown(ui.separate_tables(TABLE_THEN_TEXT)), 70, 20)]
     table = [r for r in rows if r.startswith(("┌", "│", "├", "╰"))]
-    assert table[0].startswith("┌") and "┬" in table[0]  # top edge with column joins
+    assert table[0].startswith("┌")
+    assert "┬" in table[0]
     assert any("│ Role" in r and "│ Shorthand" in r for r in table)  # dividers between columns
     assert any(r.startswith("├") and "┼" in r for r in table)  # line under the header
-    assert table[-1].startswith("╰") and "┴" in table[-1]  # rounded bottom, like the other boxes
+    assert table[-1].startswith("╰")
+    assert "┴" in table[-1]
     after = rows[rows.index(table[-1]) + 1:]
     assert any(r.strip() == "Paragraph straight after the table." for r in after)  # not inside the table
 
@@ -174,7 +180,7 @@ def test_live_preview_never_exceeds_the_window(styled_out, monkeypatch):
 
 
 @pytest.mark.parametrize(
-    "text, finished, rest",
+    ("text", "finished", "rest"),
     [
         ("Para one.\n\nPara tw", "Para one.\n\n", "Para tw"),
         ("Para one.\n\nPara two.\n\n- a\n- b", "Para one.\n\nPara two.\n\n", "- a\n- b"),

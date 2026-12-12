@@ -11,7 +11,7 @@ from harness import theme as themes
 from harness import ui
 
 
-@pytest.mark.parametrize("width, height", [(80, 24), (120, 40), (50, 11)])
+@pytest.mark.parametrize(("width", "height"), [(80, 24), (120, 40), (50, 11)])
 def test_loading_screen_is_centred_both_ways(width, height):
     rows = screen_lines(Screen(ui.loading_screen(height=height)), width, height)  # as Live shows it
     assert len(rows) == height
@@ -39,8 +39,10 @@ def test_loading_uses_the_alternate_screen_and_updates_the_detail(terminal, monk
 
         time.sleep(0.2)  # let Live refresh once with the new detail
     err = capsys.readouterr().err
-    assert "\x1b[?1049h" in err and "\x1b[?1049l" in err  # entered and left the alternate screen
-    assert "Loading QA Harness..." in err and "Connecting to your tools" in err
+    assert "\x1b[?1049h" in err
+    assert "\x1b[?1049l" in err
+    assert "Loading QA Harness..." in err
+    assert "Connecting to your tools" in err
 
 
 @pytest.mark.parametrize("setup", ["plain", "not_a_terminal", "disabled"])
@@ -54,7 +56,8 @@ def test_loading_is_a_no_op_when_not_interactive(setup, monkeypatch, capsys):
     with ui.loading(enabled=enabled) as step:
         step("anything")
     captured = capsys.readouterr()
-    assert captured.err == "" and captured.out == ""
+    assert captured.err == ""
+    assert captured.out == ""
 
 
 def test_loading_wording_comes_from_the_theme(tmp_path):
@@ -115,7 +118,7 @@ def test_without_a_height_rich_screen_would_not_centre_vertically():
 
 
 @pytest.mark.parametrize(
-    "template, expected",
+    ("template", "expected"),
     [
         ("Getting the {persona} ready", "Getting the Software Engineering ready"),
         ("Briefing {persona} for {project}", "Briefing Software Engineering for {project}"),  # unknown kept
@@ -134,7 +137,8 @@ def test_wording_placeholders_never_crash(tmp_path, template, expected):
 def test_loading_screen_takes_any_message():
     rows = screen_lines(Screen(ui.loading_screen("Closing your tools", height=20, message="Logging off...")), 80, 20)
     [index] = [i for i, r in enumerate(rows) if "Logging off..." in r]
-    assert index == (20 - 3) // 2 and "Loading QA Harness" not in "".join(rows)  # centred, like the start screen
+    assert index == (20 - 3) // 2
+    assert "Loading QA Harness" not in "".join(rows)
     assert any("Closing your tools" in r for r in rows)
 
 
@@ -148,7 +152,8 @@ def test_logging_off_reads_its_wording_from_the_theme(terminal, monkeypatch, cap
     with ui.logging_off() as step:
         step("Closing your tools")
     err = capsys.readouterr().err
-    assert "See you soon..." in err and "\x1b[?1049h" in err
+    assert "See you soon..." in err
+    assert "\x1b[?1049h" in err
     assert 1.4 < slept[-1] <= ui.LOGGING_OFF_MIN_SECONDS  # its own, shorter minimum
 
 
@@ -161,7 +166,8 @@ def test_later_loading_screens_dont_count_from_terminal_open(terminal, monkeypat
         pass
     with ui.logging_off():
         pass
-    assert slept[0] == 0.0 and slept[1] > 1.0  # the exit screen still shows for its minimum
+    assert slept[0] == 0.0
+    assert slept[1] > 1.0
 
 
 def test_normal_exit_shows_logging_off_while_closing_tools(monkeypatch):

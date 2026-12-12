@@ -37,7 +37,8 @@ def test_unknown_server_gets_a_title_cased_system_name():
 
 def test_local_tools_have_no_system():
     d = describe("write_file", {"path": "hello.txt", "content": "hi"})
-    assert d.sentence == "Write hello.txt" and d.details == [("Content", "hi")]
+    assert d.sentence == "Write hello.txt"
+    assert d.details == [("Content", "hi")]
 
 
 def test_long_values_are_cut():
@@ -59,7 +60,7 @@ def test_non_dict_arguments_do_not_crash():
 
 
 @pytest.mark.parametrize(
-    "name, dangerous",
+    ("name", "dangerous"),
     [
         ("jira__jira_delete_issue", True),
         ("discord__discord_delete_message", True),
@@ -74,7 +75,7 @@ def test_dangerous_actions(name, dangerous):
 
 
 @pytest.mark.parametrize(
-    "verb, expected",
+    ("verb", "expected"),
     [("Update", "Updating"), ("Get", "Getting"), ("Read", "Reading"), ("See", "Seeing"), ("move", "moving")],
 )
 def test_gerund(verb, expected):

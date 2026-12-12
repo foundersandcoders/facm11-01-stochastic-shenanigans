@@ -63,7 +63,8 @@ def test_declined_write_is_an_error_result_and_does_not_run(tools):
 
     text, is_error = gated.call("jira__jira_add_comment", {})
 
-    assert is_error and "declined" in text
+    assert is_error
+    assert "declined" in text
     assert tools.calls == []
 
 
@@ -72,7 +73,8 @@ def test_without_anyone_to_ask_writes_are_refused_with_a_hint(tools):
 
     text, is_error = gated.call("jira__jira_add_comment", {})
 
-    assert is_error and "--allow 'jira__jira_add_comment'" in text
+    assert is_error
+    assert "--allow 'jira__jira_add_comment'" in text
     assert tools.calls == []
 
 
@@ -102,7 +104,8 @@ def test_deny_hides_tools_and_refuses_calls_even_with_yolo(tools):
         "jira__jira_add_comment",
     ]
     text, is_error = gated.call("discord__send", {})
-    assert is_error and "--deny" in text
+    assert is_error
+    assert "--deny" in text
     assert tools.calls == []
 
 
@@ -116,7 +119,8 @@ def test_provider_without_is_read_only_gates_everything():
 
     text, is_error = GatedTools(Plain(), ask=None).call("anything", {})
 
-    assert is_error and text.startswith("Not run")
+    assert is_error
+    assert text.startswith("Not run")
 
 
 def test_history_records_every_requested_call(tools):
@@ -131,7 +135,7 @@ def test_history_records_every_requested_call(tools):
     ]
 
 
-@pytest.mark.parametrize("typed, expected", [("y", True), ("YES", True), ("", False), ("n", False)])
+@pytest.mark.parametrize(("typed", "expected"), [("y", True), ("YES", True), ("", False), ("n", False)])
 def test_terminal_prompt_needs_an_explicit_yes(monkeypatch, capsys, typed, expected):
     monkeypatch.setattr("builtins.input", lambda _p="": typed)
 
@@ -179,5 +183,6 @@ def test_refused_calls_are_never_asked_about_or_run(flags):
     gate = GatedTools(tools, ask=ask, **flags)
 
     assert gate.call("bash", {"command": "git push"}) == ("Refused: git push", True)
-    assert ask.asked == [] and tools.calls == []
+    assert ask.asked == []
+    assert tools.calls == []
     assert gate.history[-1]["ran"] is False

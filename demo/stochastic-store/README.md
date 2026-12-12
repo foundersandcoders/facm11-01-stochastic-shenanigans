@@ -76,3 +76,7 @@ src/               Express app, server entry, domain logic in lib/, catalogue in
 tests/             unit/, api/, e2e/, shared helpers
 vite.config.js     dev proxy (/api -> :3000) and build to dist/
 ```
+
+## React client and component tests
+
+The storefront UI is React 19 (`client/src/`): `App.jsx` routes the hash URLs, `pages/` holds one component per route (each with an async `load()`), `components/` the shared pieces, and `api.js` is the only module that calls `/api`. Vitest runs three projects: `unit` and `api` in Node, and `component` in Chromium (browser mode, `vitest-browser-react`, API stubbed with `vi.mock`). `npm run test:component` runs only the component tests; `npm run qa` runs lint, coverage for all three, then e2e.

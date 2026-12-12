@@ -14,8 +14,10 @@ def test_agent_bubble_is_on_the_right_at_80_percent(wide_out, monkeypatch, capsy
     with ui.reply("Quality Assurance") as reply:
         reply.write("First paragraph.\n\nSecond paragraph.")
     lines = [l for l in plain_lines(capsys.readouterr().out) if l.strip()]
-    assert lines[0].startswith(" " * 20 + "┌─ 🤖 Quality Assurance ─") and lines[0].endswith("┐")
-    assert lines[-1].startswith(" " * 20 + "╰") and lines[-1].endswith("╯")
+    assert lines[0].startswith(" " * 20 + "┌─ 🤖 Quality Assurance ─")
+    assert lines[0].endswith("┐")
+    assert lines[-1].startswith(" " * 20 + "╰")
+    assert lines[-1].endswith("╯")
     from rich.cells import cell_len
 
     assert all(cell_len(l) == 100 for l in lines)  # 20 columns of indent + an 80-column bubble (🤖 is 2 wide)
@@ -35,7 +37,8 @@ def test_live_view_lines_up_with_the_final_print(wide_out):
 
     live = render(reply._live_view(reply._markdown("A paragraph being written")))
     printed = render(Group(Text(""), reply._open().top(), reply._frame.rows(reply._markdown("A paragraph being written"))))
-    assert live[:-1] == printed and live[-1].strip().startswith("╰")
+    assert live[:-1] == printed
+    assert live[-1].strip().startswith("╰")
 
 
 def test_approval_closes_the_bubble_and_the_reply_continues(wide_out, monkeypatch, capsys):

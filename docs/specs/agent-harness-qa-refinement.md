@@ -362,7 +362,7 @@ Rules:
 13. **Test execution:** the harness cannot run commands yet. When it can, is a sandbox required? Which runner?
 14. **Ticket update:** should the agent comment on the ticket or move it (for example to In Review) after the specs are written?
 15. **Cost:** what is the default token budget for each session?
-16. **Stable IDs:** the assertions use AC-n and EC-n. The [ticket templates](../templates/README.md) must number criteria and edge cases (separate change).
+16. **Stable IDs:** the assertions use AC-n and EC-n. The [ticket templates](../templates/README.md) must number criteria and edge cases (separate change). **Resolved (STOS-19):** the templates number AC-n, EC-n and Q-n; see Stable IDs in the templates README.
 
 ## 14. Milestones
 

@@ -231,7 +231,7 @@ def test_traces_the_turn_model_responses_and_tool_calls(client):
 
     assert tracer.kinds() == ["turn_start", "model_response", "tool_call", "model_response"]
     assert tracer.events[2][1] == {
-        "name": "t", "arguments": {"a": 1}, "result": "tool says hi", "is_error": False
+        "name": "t", "arguments": {"a": 1}, "result": "tool says hi", "is_error": False, "cached": False
     }
 
 
@@ -245,8 +245,30 @@ def test_a_tool_crash_is_traced_once(client):
     client.replies[0]._final.content = [use]
     tracer = RecordingTracer()
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="bad tool"):
         Agent(tools=ExplodingTools(), tracer=tracer).run("go", on_text=lambda t: None)
 
     assert tracer.events[-1] == ("error", {"where": "agent.run", "type": "ValueError"})
     assert tracer.kinds().count("error") == 1
+
+
+def test_a_cached_tool_result_is_marked_in_the_trace(client):
+    from harness.cache import CachedText
+
+    class CachedFake(FakeTools):
+        def call(self, name, arguments):
+            return CachedText("from the cache"), False
+
+    use = SimpleNamespace(type="tool_use", id="tu1", name="t", input={})
+    client.replies.append(FakeStream([], "tool_use"))
+    client.replies[0]._final.content = [use]
+    client.reply("all done")
+    tracer = RecordingTracer()
+
+    agent = Agent(tools=CachedFake(), tracer=tracer)
+    agent.run("go", on_text=lambda t: None)
+
+    assert tracer.events[2][1]["cached"] is True
+    [result] = agent.messages[2]["content"]
+    assert type(result["content"]) is str
+    assert result["content"] == "from the cache"

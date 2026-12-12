@@ -16,7 +16,9 @@ def test_each_event_is_on_disk_before_close(tmp_path):
     tracer.event("turn_start", prompt="héllo")
 
     [event] = read(tmp_path / "t.jsonl")
-    assert event["event"] == "turn_start" and event["prompt"] == "héllo" and "ts" in event
+    assert event["event"] == "turn_start"
+    assert event["prompt"] == "héllo"
+    assert "ts" in event
 
 
 def test_errors_carry_the_traceback(tmp_path):
@@ -27,9 +29,11 @@ def test_errors_carry_the_traceback(tmp_path):
         tracer.error("somewhere", exc)
 
     [event] = read(tmp_path / "t.jsonl")
-    assert event["event"] == "error" and event["where"] == "somewhere"
+    assert event["event"] == "error"
+    assert event["where"] == "somewhere"
     assert event["type"] == "KeyError"
-    assert "Traceback" in event["traceback"] and "missing" in event["traceback"]
+    assert "Traceback" in event["traceback"]
+    assert "missing" in event["traceback"]
 
 
 def test_api_objects_are_serialised(tmp_path):
@@ -58,4 +62,5 @@ def test_cleanup_deletes_only_traces_older_than_the_retention(tmp_path):
     cleanup(tmp_path, 30)
 
     assert not old.exists()
-    assert recent.exists() and other.exists()
+    assert recent.exists()
+    assert other.exists()

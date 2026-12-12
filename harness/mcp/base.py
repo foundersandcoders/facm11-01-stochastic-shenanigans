@@ -6,7 +6,6 @@ only describes how to launch its server; everything else lives here.
 
 import asyncio
 import logging
-import os
 import re
 import threading
 from contextlib import AsyncExitStack
@@ -16,6 +15,8 @@ from pathlib import Path
 
 from mcp import ClientSession, StdioServerParameters
 from mcp.client.stdio import stdio_client
+
+from harness import paths
 
 log = logging.getLogger(__name__)
 
@@ -34,10 +35,12 @@ _WRITE_VERBS = {
 
 def default_log_dir():
     """Where MCP server stderr goes: $QA_HARNESS_LOG_DIR, else the XDG state dir."""
-    if os.environ.get("QA_HARNESS_LOG_DIR"):
-        return Path(os.environ["QA_HARNESS_LOG_DIR"]).expanduser()
-    state = os.environ.get("XDG_STATE_HOME") or Path.home() / ".local" / "state"
-    return Path(state) / "qa_harness" / "logs"
+    return paths.log_dir()
+
+
+def exposed_name(server_name, tool_name):
+    """The name the model sees: <server>__<tool>, in the Claude API's charset."""
+    return _BAD_CHARS.sub("_", f"{server_name}{SEPARATOR}{tool_name}")[:64]
 
 
 def is_read_only(tool):
@@ -57,6 +60,12 @@ class MCPServer:
     command: str
     args: list[str] = field(default_factory=list)
     env: dict[str, str] = field(default_factory=dict)
+    # Tools whose results may be cached: {tool name: days to keep}. Only read-only,
+    # pure lookups (docs); never trackers or anything that must be fresh.
+    cache: dict[str, int] = field(default_factory=dict)
+    # Docs to look up for the service this server wraps (Context7 library ids or
+    # names), used when the server is new (harness/adapters/dependencies.py).
+    docs: list[str] = field(default_factory=list)
 
 
 class MCPToolbox:
@@ -84,6 +93,10 @@ class MCPToolbox:
         self._main_future = asyncio.run_coroutine_threadsafe(self._main(), self._loop)
         self._ready.wait()
         return self
+
+    @property
+    def servers(self):
+        return list(self._servers)
 
     def definitions(self):
         return list(self._definitions)
@@ -146,7 +159,7 @@ class MCPToolbox:
         session = await stack.enter_async_context(ClientSession(read, write))
         await session.initialize()
         for tool in (await session.list_tools()).tools:
-            name = _BAD_CHARS.sub("_", f"{server.name}{SEPARATOR}{tool.name}")[:64]
+            name = exposed_name(server.name, tool.name)
             self._sessions[name] = (session, tool.name)
             self._read_only[name] = is_read_only(tool)
             self._definitions.append(

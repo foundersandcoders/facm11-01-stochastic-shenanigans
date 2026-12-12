@@ -18,6 +18,7 @@ A skill is a folder holding `SKILL.md`: YAML frontmatter, then Markdown instruct
       assigned_roles: qa, dev         harness: personas (missing or empty = every persona)
       assigned_scripts: check_markers harness: scripts/<name>.py, in this order
       template: tickets               harness: ONE folder under docs/templates/
+      references: gherkin, invest     harness: names under docs/reference/ (see its README)
     ---
     <instructions>
 
@@ -36,6 +37,8 @@ from pathlib import Path
 
 import yaml
 
+from harness.adapters.references import REFERENCES_DIR, LocalReferences
+
 log = logging.getLogger(__name__)
 
 SKILLS_DIR = Path(__file__).parent
@@ -53,7 +56,12 @@ MAX_WORDS_ENV = "SKILLS_MAX_WORDS_SIZE"
 DEFAULT_MAX_WORDS = 1000
 
 SPEC_FIELDS = ("name", "description", "license", "compatibility", "metadata", "allowed-tools")
-ROLES, SCRIPTS, TEMPLATE = "assigned_roles", "assigned_scripts", "template"  # metadata keys
+ROLES, SCRIPTS, TEMPLATE, REFERENCES = (  # metadata keys
+    "assigned_roles",
+    "assigned_scripts",
+    "template",
+    "references",
+)
 LIST_SEPARATOR = ", "
 
 
@@ -69,6 +77,8 @@ class Inspection:
     template: str = ""  # the template folder named in metadata ("" = none)
     templates: tuple = ()  # (name, path) of loadable templates, sorted, e.g. ("tickets/bug", ...)
     missing_template: str = ""  # why the named template folder is unavailable ("" = fine)
+    references: tuple = ()  # reference names the skill's ids cover, sorted, e.g. ("gherkin/rule",)
+    missing_references: tuple = ()  # declared ids that cover no file
     body: str = ""
     errors: list = field(default_factory=list)  # any error means the skill is skipped
 
@@ -102,7 +112,9 @@ def skill_dirs(root):
 
 def parse(text):
     """Split SKILL.md into (frontmatter dict, body). Raises ValueError if malformed."""
-    lines = text.splitlines()
+    # Split on newlines only: str.splitlines() also breaks on \x1e, \u2028 and
+    # friends, which would rewrite them inside the body (found by Hypothesis).
+    lines = [line.removesuffix("\r") for line in text.split("\n")]
     if not lines or lines[0].strip() != "---":
         raise ValueError("must start with '---' YAML frontmatter")
     try:
@@ -201,7 +213,7 @@ def _check_spec_fields(frontmatter, folder_name, errors):
         errors.append("'metadata' must be a mapping of string keys to string values")
         return {}
     for key, value in metadata.items():
-        if key in (ROLES, SCRIPTS, TEMPLATE) and value is None:
+        if key in (ROLES, SCRIPTS, TEMPLATE, REFERENCES) and value is None:
             continue  # "assigned_roles:" with nothing after it means empty
         if not isinstance(key, str) or not isinstance(value, str):
             errors.append(
@@ -210,7 +222,7 @@ def _check_spec_fields(frontmatter, folder_name, errors):
     return metadata
 
 
-def inspect_skill(folder, word_limit=None, templates_dir=TEMPLATES_DIR):
+def inspect_skill(folder, word_limit=None, templates_dir=TEMPLATES_DIR, references_dir=REFERENCES_DIR):
     """Read and check one skill folder. Never raises for a bad skill."""
     folder = Path(folder)
     found = Inspection(name=folder.name)
@@ -274,17 +286,34 @@ def inspect_skill(folder, word_limit=None, templates_dir=TEMPLATES_DIR):
         else:
             found.template = template
             found.templates, found.missing_template = find_templates(template, templates_dir)
+
+    ref_ids, problem = parse_list(harness_value(REFERENCES))
+    if problem:
+        found.errors.append(f"{REFERENCES}: {problem}")
+    source = LocalReferences(references_dir)
+    names, missing = set(), []
+    for ref_id in ref_ids:
+        covered = source.list([ref_id])
+        if covered:
+            names.update(covered)
+        else:
+            missing.append(ref_id)
+    found.references, found.missing_references = tuple(sorted(names)), tuple(missing)
     return found
 
 
-def check(root=SKILLS_DIR, templates_dir=TEMPLATES_DIR):
-    """Every problem under root, as '<skill>: <problem>' lines. Unavailable scripts and
-    templates count as problems here, so CI catches them."""
+def check(root=SKILLS_DIR, templates_dir=TEMPLATES_DIR, references_dir=REFERENCES_DIR):
+    """Every problem under root, as '<skill>: <problem>' lines. Unavailable scripts,
+    templates and references count as problems here, so CI catches them."""
     limit = max_words()
     problems = []
     for folder in skill_dirs(root):
-        found = inspect_skill(folder, limit, templates_dir)
+        found = inspect_skill(folder, limit, templates_dir, references_dir)
         problems += [f"{found.name}: {e}" for e in found.errors]
+        problems += [
+            f"{found.name}: reference {ref_id!r} not found under docs/reference/"
+            for ref_id in found.missing_references
+        ]
         problems += [
             f"{found.name}: assigned script {name!r} is not available ({reason})"
             for name, reason in found.missing_scripts

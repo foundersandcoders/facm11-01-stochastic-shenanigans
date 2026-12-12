@@ -25,8 +25,8 @@ jobs:
           cache-dependency-path: demo/stochastic-store/package-lock.json
       - run: npm ci
       - run: npm run lint
-      - run: npm run coverage # unit + API, enforces coverage thresholds
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium # component tests and e2e both need it
+      - run: npm run coverage # unit + API + component (browser), enforces coverage thresholds
       - run: npm run test:e2e # builds with Vite, then runs browser + axe + mobile suites
       - uses: actions/upload-artifact@v4
         if: always()

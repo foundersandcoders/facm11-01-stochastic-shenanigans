@@ -12,7 +12,8 @@ from harness import ui
 
 def test_header_bar_has_profile_left_and_path_right():
     rows = screen_lines(ui.header_bar("Software Engineering", "/workspace", 80), 80, 2)
-    assert rows[0].startswith(" QA Harness: Software Engineering ") and rows[0].endswith("Path: /workspace ")
+    assert rows[0].startswith(" QA Harness: Software Engineering ")
+    assert rows[0].endswith("Path: /workspace ")
     assert len(rows[0]) == 80
     assert rows[1].strip() == ""  # one row: the border is an underline on the text row itself
 
@@ -20,7 +21,9 @@ def test_header_bar_has_profile_left_and_path_right():
 def test_header_bar_shortens_a_long_path_from_the_left():
     path = "/workspace/.claude/worktrees/" + "x" * 80
     row = screen_lines(ui.header_bar("Quality Assurance", path, 70), 70, 1)[0]
-    assert len(row) == 70 and "Path: …" in row and row.endswith("x ")
+    assert len(row) == 70
+    assert "Path: …" in row
+    assert row.endswith("x ")
 
 
 def test_header_bottom_border_is_a_thin_underline_in_the_box_border_blue(tty, capsys):
@@ -43,7 +46,8 @@ def test_show_info_clears_screen_and_scrollback_every_time(tty, capsys):
     ui.info("persona", "x", "Working with", "Quality Assurance")
     ui.show_info()
     err = capsys.readouterr().err
-    assert err.startswith("\x1b[H\x1b[2J\x1b[3J") and err.count("QA Harness:") == 1  # one banner, not two
+    assert err.startswith("\x1b[H\x1b[2J\x1b[3J")
+    assert err.count("QA Harness:") == 1
     assert "Software Engineering" not in err
 
 
@@ -52,8 +56,10 @@ def test_box_title_box_is_joined_on_top(tmp_path):
     rows = [r.rstrip() for r in screen_lines(ui.Boxed(Text("hello world, a longer line"), "Session"), 60, 10) if r.strip()]
     assert rows[0] == "╭─────────╮"  # flush with the left edge
     assert rows[1] == "│ Session │"  # the title sits on top of the box
-    assert rows[2].startswith("├─────────┴─") and rows[2].endswith("┐")  # shared edge: no gap, no double line
-    assert rows[-1].startswith("╰") and rows[-1].endswith("╯")
+    assert rows[2].startswith("├─────────┴─")
+    assert rows[2].endswith("┐")
+    assert rows[-1].startswith("╰")
+    assert rows[-1].endswith("╯")
     assert len(rows[2]) == len(rows[-1])
 
 
@@ -83,7 +89,7 @@ def test_plain_mode_has_no_header(capsys):
 
 
 @pytest.mark.parametrize(
-    "raw, keys",
+    ("raw", "keys"),
     [
         ("\x1b[B\r", ["\x1b[B", "\r"]),  # down + Enter in one burst
         ("\x1b[A\x1b[A", ["\x1b[A", "\x1b[A"]),
@@ -98,20 +104,26 @@ def test_split_keys(raw, keys):
 
 def test_header_bar_without_a_profile_shows_just_the_title():
     row = screen_lines(ui.header_bar(None, "/workspace", 60), 60, 2)[0]
-    assert row.startswith(" QA Harness ") and "QA Harness:" not in row and row.endswith("Path: /workspace ")
+    assert row.startswith(" QA Harness ")
+    assert "QA Harness:" not in row
+    assert row.endswith("Path: /workspace ")
 
 
 def test_header_text_is_white(tty, capsys):
     ui.screen.console.print(ui.header_bar("Software Engineering", "/w", 60))
     err = capsys.readouterr().err
-    assert f"38;2;{rgb('strong')}m QA Harness: Software Engineering" in err and f"38;2;{rgb('strong')}mPath: /w" in err
+    assert f"38;2;{rgb('strong')}m QA Harness: Software Engineering" in err
+    assert f"38;2;{rgb('strong')}mPath: /w" in err
 
 
 def test_persona_selection_is_a_full_screen_with_the_header(tty, no_raw_mode, capsys):
     assert ui.pick(OPTIONS, read=keys("enter"), header_path="/workspace") == "qa"
     err = capsys.readouterr().err
-    assert "\x1b[?1049h" in err and "\x1b[?1049l" in err  # alternate screen: redrawn on resize, left cleanly
-    assert " QA Harness " in err and "Path: /workspace" in err and "QA Harness:" not in err
+    assert "\x1b[?1049h" in err
+    assert "\x1b[?1049l" in err
+    assert " QA Harness " in err
+    assert "Path: /workspace" in err
+    assert "QA Harness:" not in err
     assert "What is your role?" in err
 
 
@@ -121,7 +133,8 @@ def test_full_screen_picker_follows_the_window_size(tty, no_raw_mode, monkeypatc
     monkeypatch.setattr(ui.components.header, "header_bar", lambda p, path, width: sizes.append(width) or real(p, path, width))
     monkeypatch.setattr(type(ui.screen.console), "size", property(lambda self: __import__("rich.console").console.ConsoleDimensions(70 if len(sizes) < 2 else 50, 20)))
     ui.pick(OPTIONS, read=keys("down", "enter"), header_path="/w")
-    assert 70 in sizes and 50 in sizes  # each redraw uses the current width
+    assert 70 in sizes
+    assert 50 in sizes
 
 
 def test_plain_persona_selection_has_no_header(monkeypatch, capsys):
@@ -161,7 +174,8 @@ def test_use_switch_shows_the_loading_screen_then_one_fresh_view(monkeypatch):
 def test_box_content_follows_the_shared_edge():
     ui.use_theme(themes.default())
     rows = [r.rstrip() for r in screen_lines(ui.Boxed(Text("hello world, a longer line"), "Session"), 60, 10)]
-    assert rows[3].startswith("│") and rows[3].strip("│ ") == ""  # the box's top padding row
+    assert rows[3].startswith("│")
+    assert rows[3].strip("│ ") == ""
     assert "hello world" in rows[4]
 
 
@@ -176,7 +190,9 @@ def test_session_rows_survive_a_role_switch(tty, capsys):
     ui.set_header("Software Engineering", "/w")
     ui.show_info()
     err = capsys.readouterr().err
-    assert "Connected to" in err and "Terminal commands" in err and "Software Engineering" in err
+    assert "Connected to" in err
+    assert "Terminal commands" in err
+    assert "Software Engineering" in err
     assert "Quality Assurance" not in err
 
 
@@ -189,7 +205,9 @@ def test_session_box_has_switch_role_and_no_project_folder(tty, monkeypatch, cap
     cli.new_agent("dev", files=files)
     ui.show_info()
     err = capsys.readouterr().err
-    assert "Switch role" in err and "type /use" in err and "/use qa" in err
+    assert "Switch role" in err
+    assert "type /use" in err
+    assert "/use qa" in err
     assert "Project folder" not in err  # the folder is in the header bar
 
 
