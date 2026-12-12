@@ -10,7 +10,8 @@
    - **Edge cases and risks:** numbered EC-1, EC-2, ... Each has a source: codebase, related ticket, or inferred.
    - **Testing strategy:** for each criterion and edge case, the test level (unit, integration, end-to-end, other) and why. Use the lowest level that gives enough confidence. Do not default to end-to-end.
    - **Related tickets:** tickets that overlap, conflict, or must finish first. If none exist, say so.
-   - **Open questions:** points you cannot resolve.
+   - **Open questions:** points you cannot resolve, numbered Q-1, Q-2, ...
+   - Keep AC, EC and Q numbers stable across versions: never renumber or reuse one; strike a dropped item through and give the reason (see `docs/templates/README.md`, Stable IDs).
    - **Context and confidence:** the sources you used, and High / Medium / Low confidence for key claims.
 4. Present the draft as **version 1**. On feedback, change only what the feedback affects, list knock-on changes, and present the next numbered version with a summary of what changed. Ask clarifying questions in one batch.
 5. Write back only after the Requester approves one specific version. Any change after approval needs new approval.
