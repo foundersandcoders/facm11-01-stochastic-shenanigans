@@ -143,7 +143,9 @@ spinner: dots
 symbols:
   pointer: "❯"       # in the persona picker
   prompt:  "You ❯"   # before your request
-  tip_icon: "💡"     # before "Tip"; any emoji or symbol, e.g. "ℹ"
+  tip_icon: "💡"     # in the input box header; any emoji or symbol, e.g. "ℹ"
+  bubble_user_icon:  "💬"   # before "You" on your message bubbles ("" for none)
+  bubble_agent_icon: "🤖"   # before the role's name on the agent's reply bubbles
 
 # Wording shown to the user.
 text:

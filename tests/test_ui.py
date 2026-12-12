@@ -1303,9 +1303,11 @@ def test_agent_bubble_is_on_the_right_at_80_percent(wide_out, monkeypatch, capsy
     with ui.reply("Quality Assurance") as reply:
         reply.write("First paragraph.\n\nSecond paragraph.")
     lines = [l for l in plain_lines(capsys.readouterr().out) if l.strip()]
-    assert lines[0].startswith(" " * 20 + "┌─ Quality Assurance ─") and lines[0].endswith("┐")
+    assert lines[0].startswith(" " * 20 + "┌─ 🤖 Quality Assurance ─") and lines[0].endswith("┐")
     assert lines[-1].startswith(" " * 20 + "╰") and lines[-1].endswith("╯")
-    assert all(len(l) == 100 for l in lines)  # 20 columns of indent + an 80-column bubble
+    from rich.cells import cell_len
+
+    assert all(cell_len(l) == 100 for l in lines)  # 20 columns of indent + an 80-column bubble (🤖 is 2 wide)
     body = [l.strip() for l in lines[1:-1]]
     assert body == ["│ First paragraph." + " " * 61 + "│", "│" + " " * 78 + "│", "│ Second paragraph." + " " * 60 + "│"]
 
@@ -1334,9 +1336,9 @@ def test_approval_closes_the_bubble_and_the_reply_continues(wide_out, monkeypatc
         reply.thinking()
         reply.write("Done.")
     lines = [l.strip() for l in plain_lines(capsys.readouterr().out) if l.strip()]
-    assert lines[0].startswith("┌─ Quality Assurance ─")
+    assert lines[0].startswith("┌─ 🤖 Quality Assurance ─")
     assert lines[2].startswith("╰")  # closed before the approval
-    assert lines[3].startswith("┌─ Quality Assurance (continued) ─")
+    assert lines[3].startswith("┌─ 🤖 Quality Assurance (continued) ─")
     assert lines[-1].startswith("╰")
 
 
@@ -1485,7 +1487,7 @@ def test_user_message_bubble_after_the_box(tty, capsys):
     err = capsys.readouterr().err
     assert "\x1b[J" not in err  # the box erased itself: nothing to clear by hand
     lines = [l for l in plain_lines(err) if l.strip()]
-    assert lines[0].startswith("┌─ You ─") and lines[1] == "│ Can you find tickets? │"
+    assert lines[0].startswith("┌─ 💬 You ─") and lines[1] == "│ Can you find tickets? │"
 
 
 def test_tip_has_no_use_note():
@@ -1523,3 +1525,14 @@ def test_cursor_mapping_survives_the_padding():
     padding = ui.word_wrap_padding(text, 6, cwidth=lambda ch: 1)
     assert padding  # some words moved to the next line
     assert run_box(text + "\x1b[D" * 5 + "X\r", width=16) == "aaaa bbbbX cccc"  # editing lands in the right place
+
+
+
+def test_bubble_icons_can_be_turned_off(tmp_path, tty, capsys):
+    path = tmp_path / "t.yaml"
+    path.write_text("symbols:\n  bubble_user_icon: ''\n  bubble_agent_icon: ''\n", encoding="utf-8")
+    ui.use_theme(themes.load(str(path), env={}))
+    ui.console = ui.make_console(force_terminal=True)
+    ui.show_user_message("hi")
+    assert "┌─ You ─" in plain_lines(capsys.readouterr().err)[1]
+    assert ui.Reply("Quality Assurance")._bubble_title() == "Quality Assurance"

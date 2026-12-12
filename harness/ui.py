@@ -886,7 +886,8 @@ def show_user_message(text):
     console.print(Panel(
         Text(text, style="bubble.user.text"),
         box=current_theme().box,
-        title=Text(_text("bubble_user", "You"), style="bubble.user.title"), title_align="left",
+        title=Text(" ".join(p for p in (_symbol("bubble_user_icon", "💬"), _text("bubble_user", "You")) if p),
+                   style="bubble.user.title"), title_align="left",
         border_style="bubble.user.border", padding=(0, 1), expand=False,
         width=min(Text(text).cell_len + 4, max(30, int(width * BUBBLE_WIDTH))),
     ))
@@ -1167,7 +1168,9 @@ class Reply:
         return Group(*parts)
 
     def _bubble_title(self):
-        return f"{self.title} ({_text('bubble_continued', 'continued')})" if self._continued else self.title
+        title = f"{self.title} ({_text('bubble_continued', 'continued')})" if self._continued else self.title
+        icon = _symbol("bubble_agent_icon", "🤖")
+        return f"{icon} {title}" if icon else title
 
     def _preview_frame(self):
         return BubbleFrame(self._bubble_title())

@@ -18,7 +18,7 @@ For the design and what's coming next, see [specs/stos-11-cli-theme.md](specs/st
 | Choosing a persona | A **box with a blinking `❯`**: ↑/↓ (or `j`/`k`), Enter, or `1`/`2`. Esc cancels | Numbered list and `Persona [1-2]:` |
 | Waiting for you | The **input box** (as wide as its tip needs, at least 60 columns, at most 80% of the window): the 💡 tip as a header row, a dividing line, then the area you type in after `You ❯`. Text **wraps inside the box between words** and the box grows as you type. Editing keys and ↑/↓ for earlier requests work. When you press Enter, the box is replaced by your "You" bubble. Built with [prompt_toolkit](https://github.com/prompt-toolkit/python-prompt-toolkit) | `> ` |
 | Agent working | **Spinner**: "Thinking…", or what's running ("Updating STOS-9 in Jira…") | Nothing |
-| Chat | Your messages and the agent's replies sit in **chat bubbles** in the box style: yours on the left titled "You" (it replaces the tip and the typed `You ❯` line when you press Enter), the agent's on the right at 80% of the window width, titled with the role. A reply streams inside its bubble without jumping. An approval mid-reply closes the bubble; the reply continues in a "<role> (continued)" bubble | No bubbles |
+| Chat | Your messages and the agent's replies sit in **chat bubbles** in the box style: yours on the left titled "💬 You" (it replaces the tip and the typed `You ❯` line when you press Enter), the agent's on the right at 80% of the window width, titled "🤖 <role>". A reply streams inside its bubble without jumping. An approval mid-reply closes the bubble; the reply continues in a "<role> (continued)" bubble | No bubbles |
 | Answer | Formatted **Markdown** (headings, lists, bold, code, tables), one blank line between blocks. Each paragraph, list or table is printed for good as soon as it's finished; only the one being written is redrawn, so text never jumps | The raw text, streamed |
 | Approval | A **box in plain English**: `y` yes, `n` no, `d` shows the raw call. Delete-style actions get a red box and need `yes` typed in full | `[approve] Update STOS-9 in Jira` plus the JSON. Delete-style actions need `yes` |
 
@@ -173,7 +173,7 @@ Values are [Rich style strings](https://rich.readthedocs.io/en/stable/style.html
 | `approval.danger.border`, `approval.danger.title` | The box for delete-style actions |
 | `note` | Short notes such as "Cancelled. Nothing was changed." |
 | `markdown.h1` … `markdown.hr` | The agent's formatted answers |
-| `bubble.user.border`, `bubble.user.title`, `bubble.user.text`, `bubble.agent.border`, `bubble.agent.title` | The chat bubbles: yours (left) and the agent's (right) |
+| `bubble.user.border`, `bubble.user.title`, `bubble.user.text`, `bubble.agent.border`, `bubble.agent.title` | The chat bubbles: yours (left) and the agent's (right). Their title icons are `symbols.bubble_user_icon` (💬) and `symbols.bubble_agent_icon` (🤖); `""` for none |
 | `markdown.table.border`, `markdown.table.header` | Tables in answers: drawn in the theme's box shape with column dividers and a line under the header. A line written straight under a table is kept out of it (in plain Markdown it would become another row) |
 | `argparse.args`, `.groups`, `.metavar`, `.prog`, `.help`, `.text`, `.default` | `--help` |
 
