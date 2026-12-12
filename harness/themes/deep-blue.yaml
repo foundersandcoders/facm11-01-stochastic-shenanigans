@@ -140,6 +140,8 @@ text:
   loading:                "Loading QA Harness..."
   loading_tools:          "Connecting to your tools"
   loading_switch:         "Switching to {persona}"   # /use; {persona}: e.g. Software Engineering
+  logging_off:            "Logging off..."           # the same screen when leaving
+  logging_off_tools:      "Closing your tools"
   picker_title:           "What is your role?"
   picker_hint:            "↑/↓ to move · Enter to choose"
   prompt_hint:            "Type your request and press Enter · /use to switch role · /exit to quit"

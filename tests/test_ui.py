@@ -502,9 +502,10 @@ def test_one_shot_runs_never_show_the_loading_screen(monkeypatch):
     seen = []
     real = ui.loading
 
-    def spy(enabled=True):
-        seen.append(enabled)
-        return real(enabled=enabled)
+    def spy(enabled=True, **kwargs):
+        if not kwargs.get("message"):  # the start-up screen, not "Logging off..."
+            seen.append(enabled)
+        return real(enabled=enabled, **kwargs)
 
     monkeypatch.setattr(ui, "loading", spy)
     monkeypatch.setattr(cli, "build_toolbox", lambda: None)
@@ -522,7 +523,10 @@ def test_loading_screen_comes_before_the_persona_picker(monkeypatch):
     from contextlib import contextmanager
 
     @contextmanager
-    def fake_loading(enabled=True):
+    def fake_loading(enabled=True, **kwargs):
+        if kwargs.get("message"):  # "Logging off..." at the end
+            yield lambda detail: None
+            return
         order.append(("loading", enabled))
         yield lambda detail: order.append(("detail", detail))
 
@@ -939,3 +943,83 @@ def test_exit_confirmation_ctrl_d_leaves_ctrl_c_stays(monkeypatch):
     assert ui.confirm_exit() is True
     monkeypatch.setattr("builtins.input", interrupt)
     assert ui.confirm_exit() is False
+
+
+
+# --- logging off ------------------------------------------------------------------------
+
+
+def test_loading_screen_takes_any_message():
+    rows = screen_lines(Screen(ui.loading_screen("Closing your tools", height=20, message="Logging off...")), 80, 20)
+    [index] = [i for i, r in enumerate(rows) if "Logging off..." in r]
+    assert index == (20 - 3) // 2 and "Loading QA Harness" not in "".join(rows)  # centred, like the start screen
+    assert any("Closing your tools" in r for r in rows)
+
+
+def test_logging_off_reads_its_wording_from_the_theme(terminal, monkeypatch, capsys, tmp_path):
+    path = tmp_path / "t.yaml"
+    path.write_text("text:\n  logging_off: 'See you soon...'\n", encoding="utf-8")
+    ui.use_theme(themes.load(str(path), env={}))
+    ui.console = ui.make_console(force_terminal=True)
+    slept = []
+    monkeypatch.setattr(ui.time, "sleep", lambda s: slept.append(s))
+    with ui.logging_off() as step:
+        step("Closing your tools")
+    err = capsys.readouterr().err
+    assert "See you soon..." in err and "\x1b[?1049h" in err
+    assert 1.4 < slept[-1] <= ui.LOGGING_OFF_MIN_SECONDS  # its own, shorter minimum
+
+
+def test_later_loading_screens_dont_count_from_terminal_open(terminal, monkeypatch, no_frame):
+    slept = []
+    monkeypatch.setattr(ui.time, "sleep", lambda s: slept.append(s))
+    monkeypatch.setenv(ui.LOADING_SINCE_ENV, str(_time.time() - 10))  # terminal opened long ago
+    ui.adopt_terminal_frame()
+    with ui.loading():
+        pass
+    with ui.logging_off():
+        pass
+    assert slept[0] == 0.0 and slept[1] > 1.0  # the exit screen still shows for its minimum
+
+
+def test_normal_exit_shows_logging_off_while_closing_tools(monkeypatch):
+    calls = []
+    from contextlib import contextmanager
+
+    @contextmanager
+    def fake_logging_off(enabled=True):
+        calls.append(("logging_off", enabled))
+        yield lambda detail: calls.append(detail)
+
+    class Box:
+        def close(self):
+            calls.append("close")
+
+    monkeypatch.setattr(ui, "logging_off", fake_logging_off)
+    monkeypatch.setattr(cli, "start_tools", lambda args: (Box(), None, None))
+    monkeypatch.setattr(cli, "start_session", lambda *a, **k: None)
+    monkeypatch.setattr(cli, "load_dotenv", lambda: None)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy")
+    cli.main(["dev"])
+    assert calls == [("logging_off", True), "Closing your tools", "close"]
+
+
+def test_errors_and_one_shot_runs_skip_logging_off(monkeypatch):
+    seen = []
+    from contextlib import contextmanager
+
+    @contextmanager
+    def fake_logging_off(enabled=True):
+        seen.append(enabled)
+        yield lambda detail: None
+
+    monkeypatch.setattr(ui, "logging_off", fake_logging_off)
+    monkeypatch.setattr(cli, "start_tools", lambda args: (None, None, None))
+    monkeypatch.setattr(cli, "load_dotenv", lambda: None)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy")
+    monkeypatch.setattr(cli, "start_session", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("boom")))
+    with pytest.raises(RuntimeError):
+        cli.main(["dev"])
+    monkeypatch.setattr(cli, "start_session", lambda *a, **k: None)
+    cli.main(["dev", "-p", "hi"])
+    assert seen == [False, False]

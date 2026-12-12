@@ -12,7 +12,7 @@ For the design and what's coming next, see [specs/stos-11-cli-theme.md](specs/st
 | Starting up | A full-screen **"Loading QA Harness..."** with a spinner, centred horizontally and vertically for the current window size. It shows what's happening ("Connecting to your tools") while Jira/Discord start, stays at least 2 seconds, then the persona picker appears | Nothing |
 | After loading | A **header bar** at the top of the screen: full width, white text, with a thin bottom border in the same blue as the boxes. While you choose a persona it shows `QA Harness` on the left and `Path: <folder>` on the right; once chosen, `QA Harness: <role>`. The persona-selection screen is full screen and adapts when you resize the window | Nothing |
 | Switching role | `/use` on its own opens the persona picker (`/use dev` switches directly). The loading screen shows "Switching to Software Engineering", then the screen *and* scrollback are cleared and drawn fresh: one banner, one Session box | `/use dev`; `/use` asks with the numbered list |
-| Leaving | `/exit` or Ctrl-D: if there's a conversation, a red **"Leave QA Harness?"** box warns that its history will be lost (`y` leaves, anything else stays; Ctrl-D again leaves). Leaving clears the screen and scrollback, so you get a clean prompt | The same question as a `[y/N]` line; nothing is cleared |
+| Leaving | `/exit` or Ctrl-D: if there's a conversation, a red **"Leave QA Harness?"** box warns that its history will be lost (`y` leaves, anything else stays; Ctrl-D again leaves). Leaving shows the same centred screen with **"Logging off..."** and "Closing your tools" (at least 1.5 seconds) while the tools shut down, then clears the screen and scrollback, so you get a clean prompt | The same question as a `[y/N]` line; nothing is cleared |
 | Start | Deep-blue window and a **welcome panel**: who you're working with, skills, what's connected, project folder | `[persona]`, `[skills]`, `[mcp]`, `[files]` lines |
 | Choosing a persona | A **box with a blinking `❯`**: ↑/↓ (or `j`/`k`), Enter, or `1`/`2`. Esc cancels | Numbered list and `Persona [1-2]:` |
 | Waiting for you | A hint line, then `You ❯` | `> ` |
@@ -162,7 +162,7 @@ Values are [Rich style strings](https://rich.readthedocs.io/en/stable/style.html
 | `box.border`, `box.tab`, `box.label` | Every box: its border, the border of the title's own small box (white by default, rounded top corners, flush with the left edge, joined on top of the box so they share the top edge), and the title inside it (white, no background) |
 | `box.tab.danger`, `box.label.danger` | The title box of delete-style approvals (red by default) |
 | `banner.border`, `welcome.label`, `welcome.value` | The Session box |
-| `loading.text`, `loading.detail` | The loading screen's message and the detail line under it |
+| `loading.text`, `loading.detail` | The loading screen's message and the detail line under it (also used for "Logging off...") |
 | `picker.border`, `picker.pointer`, `picker.selected`, `picker.hint` | The persona picker box. `picker.pointer` is `blink bold pointer` by default, so changing `palette.pointer` recolours it |
 | `prompt.label`, `prompt.hint` | `You ❯` and the hint line above it |
 | `spinner`, `spinner.text` | The spinner and its message |
@@ -182,7 +182,7 @@ Rich's own styles, such as `markdown.h1`, `markdown.code` and `repr.number`, can
 | `spinner` | Spinner animation. Preview them all with `python -m rich.spinner` |
 | `symbols.pointer`, `symbols.prompt` | The picker's `❯` and the `You ❯` prompt |
 | `box` | Corner shape of every box: `rounded_bottom` (default: square top, rounded bottom corners), `square`, `rounded`, `heavy`, `double`, `ascii`, `minimal`, ... |
-| `text.*` | All wording: `exit_title`, `exit_warning`, `exit_hint`, `exit_prompt`, `header_title`, `header_path`, `welcome_title`, `loading`, `loading_tools`, `banner_title`, `picker_title`, `picker_hint`, `prompt_hint`, `thinking`, `approval_*` |
+| `text.*` | All wording: `logging_off`, `logging_off_tools`, `exit_title`, `exit_warning`, `exit_hint`, `exit_prompt`, `header_title`, `header_path`, `welcome_title`, `loading`, `loading_tools`, `banner_title`, `picker_title`, `picker_hint`, `prompt_hint`, `thinking`, `approval_*` |
 
 ## Approval wording (`harness/approvals.yaml`)
 

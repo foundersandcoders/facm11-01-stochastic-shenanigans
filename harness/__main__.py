@@ -190,6 +190,7 @@ def main(argv=None):
     if not one_shot:
         ui.paint_terminal()  # interactive only; restored below and at exit
     toolbox = None
+    leaving = False  # a normal exit (not an error): show "Logging off..." while closing
     try:
         # Interactive sessions open on a centred "Loading QA Harness..." screen
         # while the tools (MCP servers) start; the persona picker comes next.
@@ -197,9 +198,12 @@ def main(argv=None):
             step(ui.wording("loading_tools", "Connecting to your tools"))
             toolbox, files, shell = start_tools(args)
         start_session(args, one_shot, prompt, toolbox, files, shell)
+        leaving = not one_shot
     finally:
-        if toolbox:
-            toolbox.close()
+        with ui.logging_off(enabled=leaving) as step:
+            step(ui.wording("logging_off_tools", "Closing your tools"))
+            if toolbox:
+                toolbox.close()
         ui.restore_terminal()
 
 

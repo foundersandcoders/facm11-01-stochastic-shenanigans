@@ -390,6 +390,7 @@ def note(key, default):
 # --- loading screen -----------------------------------------------------------
 
 LOADING_MIN_SECONDS = 2.0  # shown at least this long, so a fast start doesn't just flash the screen
+LOGGING_OFF_MIN_SECONDS = 1.5  # leaving: long enough to read, short enough not to feel slow
 LOADING_SINCE_ENV = "QA_HARNESS_LOADING_SINCE"  # set by scripts/terminal-theme.sh: it drew the frame
 _frame = False  # the shell drew the first loading frame (alternate screen) before we started
 _loading_since = None  # wall-clock time the loading screen first appeared
@@ -443,13 +444,14 @@ def loading_lines(theme=None):
     return lines
 
 
-def loading_screen(detail="", height=None):
-    """The loading screen: spinner + "Loading QA Harness..." and a detail line,
-    centred horizontally, and vertically within `height` rows (the terminal's
-    height). The height must be passed explicitly: Rich's full-screen Live
-    doesn't hand it down, so vertical="middle" alone would stay at the top."""
+def loading_screen(detail="", height=None, message=None):
+    """The loading screen: spinner + a message ("Loading QA Harness..." by
+    default; "Logging off..." when leaving) and a detail line, centred
+    horizontally, and vertically within `height` rows (the terminal's height).
+    The height must be passed explicitly: Rich's full-screen Live doesn't hand
+    it down, so vertical="middle" alone would stay at the top."""
     theme = current_theme()
-    message = Text(f" {_text('loading', 'Loading QA Harness...')}", style="loading.text")
+    message = Text(f" {message or _text('loading', 'Loading QA Harness...')}", style="loading.text")
     lines = [Align.center(Spinner(theme.spinner, text=message, style="spinner"))]
     if detail:
         lines += [Text(""), Align.center(Text(detail, style="loading.detail"))]
@@ -457,27 +459,37 @@ def loading_screen(detail="", height=None):
 
 
 @contextmanager
-def loading(enabled=True):
-    """Show the loading screen full-screen while the body runs. Yields a function
-    that changes the detail line. Uses the terminal's alternate screen, so it
-    disappears cleanly afterwards; it re-centres when the window is resized.
-    Off (a no-op) when plain, when stdout or stderr isn't a terminal, or when
-    enabled is False (one-shot runs)."""
-    global _frame
+def loading(enabled=True, message=None, min_seconds=LOADING_MIN_SECONDS):
+    """Show the loading screen full-screen while the body runs, with `message`
+    (theme wording; "Loading QA Harness..." by default) for at least
+    `min_seconds`. Yields a function that changes the detail line. Uses the
+    terminal's alternate screen, so it disappears cleanly afterwards; it
+    re-centres when the window is resized. Off (a no-op) when plain, when
+    stdout or stderr isn't a terminal, or when enabled is False (one-shot runs)."""
+    global _frame, _loading_since
     if not enabled or is_plain() or not (_isatty(sys.stdout) and _isatty(sys.stderr)):
         leave_terminal_frame()
         yield lambda detail: None
         return
     state = {"detail": ""}
     started = _loading_since or time.time()  # from when the terminal opened, if the hook drew it
+    _loading_since = None  # only the first loading screen counts from the terminal opening
     _frame = False  # Live takes over the alternate screen, and leaves it on exit
     with Live(
         console=console, screen=True, transient=True, refresh_per_second=12,
         # console.size is read on every refresh, so resizing the window re-centres it
-        get_renderable=lambda: loading_screen(state["detail"], height=console.size.height),
-    ):
-        yield lambda detail: state.update(detail=detail)
-        time.sleep(max(0.0, LOADING_MIN_SECONDS - (time.time() - started)))
+        get_renderable=lambda: loading_screen(state["detail"], height=console.size.height, message=message),
+    ) as live:
+        live.refresh()  # draw straight away (Live skips the first draw with get_renderable)
+        yield lambda detail: (state.update(detail=detail), live.refresh())
+        time.sleep(max(0.0, min_seconds - (time.time() - started)))
+
+
+def logging_off(enabled=True):
+    """The loading screen for leaving: "Logging off..." while the tools close."""
+    return loading(
+        enabled=enabled, message=_text("logging_off", "Logging off..."), min_seconds=LOGGING_OFF_MIN_SECONDS,
+    )
 
 
 # --- persona picker -----------------------------------------------------------
