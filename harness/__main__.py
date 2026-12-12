@@ -34,6 +34,7 @@ from harness.describe import describe
 from harness.files import FileTools
 from harness.mcp import build_toolbox
 from harness.mutation_tools import MutationTools
+from harness.pairwise_tools import PAIRWISE_SKILL, PairwiseTools
 from harness.shell import ShellTools
 from harness.skills import SKILLS_DIR, SkillTools, render_index
 from harness.skills import load as load_skills
@@ -95,7 +96,8 @@ def new_agent(persona, toolbox=None, gate=GatedTools, files=None, tracer=NullTra
     others = ", ".join(key for key in PERSONAS if key != persona)
     ui.info("persona", None, "Switch role", f"type /use  (or /use {others})")
     mutation = MutationTools(files.root) if persona == "dev" and files is not None else None
-    provider = CombinedTools(SkillTools(skills), files, shell, mutation, toolbox)
+    pairwise = PairwiseTools() if any(s.name == PAIRWISE_SKILL for s in skills) else None  # comes with its skill
+    provider = CombinedTools(SkillTools(skills), files, shell, pairwise, mutation, toolbox)
     policy = tool_policy(getattr(toolbox, "servers", ()))
     if policy and cache_enabled():  # read-only lookups (docs) come from the cache when they can
         provider = CachedTools(provider, DiskCache(), policy)

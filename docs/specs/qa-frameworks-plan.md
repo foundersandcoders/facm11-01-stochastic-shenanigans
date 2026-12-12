@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| **Status** | Draft, 12 December 2026. To be refined as we go. |
+| **Status** | Delivered in STOS-19, 12 December 2026 (see "Changes during delivery"). |
 | **Based on** | [Research: QA frameworks and tools](../research/qa-frameworks.md) |
 | **Scope** | Ticket refinement, edge cases, test scenarios (pairwise), validating unit tests, React demo, Context7, a disk cache for every adapter, promptfoo |
 
@@ -419,3 +419,10 @@ None at the moment.
 - **Python 3.11:** raise `requires-python` to `>=3.11` so Hypothesis can be used (delivery row 10).
 - **"New integrations":** both new packages and new MCP servers, the harness's own and the target repo's (section 6, `McpServerDiff`).
 - **Cache scope:** the cache belongs to the adapter layer. The adapter factory wraps whichever implementation is selected, using a per-area policy (see "Caching, for every adapter"). Exceptions: anything with side effects or that must be fresh (Jira, evals).
+
+## Changes during delivery (STOS-19)
+
+- **Pairwise engine:** `covertable` (pure Python, Apache-2.0, reads PICT model syntax) instead of `pypict`, which has no wheels for Python 3.11+; Microsoft PICT itself only ships a Windows binary. The ticket format (PICT model, seed, table) is unchanged. `generate_pairwise` comes with the `pairwise-scenarios` skill, which both personas have.
+- **Reference documents:** the repo is public, so all-rights-reserved sources (INVEST, the heuristics cheat sheet, HTSM, ISTQB, RCRCRC) are our own notes with a link, not copies. Openly licensed ones are stored in full. The OWASP WSTG "input validation" chapter is now part of "Injection"; four of its files are stored.
+- **Context7:** the server is pinned (`@upstash/context7-mcp@4.9.9`) and gets the key by environment variable.
+- **React demo:** `eslint-plugin-react` and `eslint-plugin-react-hooks` were added so ESLint understands JSX.

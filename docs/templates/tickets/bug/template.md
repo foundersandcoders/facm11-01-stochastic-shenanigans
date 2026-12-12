@@ -42,6 +42,15 @@ _Number each EC-1, EC-2, ... Variants of the failure, similar code paths with th
 <!-- qa-agent:begin testing-strategy -->
 _Must include a regression test at the lowest level that reproduces the bug. List unit / integration / E2E recommendations and existing tests to re-run. Refer to criteria and edge cases by id (AC-n, EC-n)._
 - **AC-1**: <test level> because <reason>
+### Combinations (pairwise, seed 0)
+_Optional: only when a rule has three or more independent factors. The model in PICT syntax, then the table from generate_pairwise with an expected result and its source for each row (`?` plus a Q-n when no AC decides it)._
+
+```pict
+<Factor>: <value>, <value>
+```
+
+| # | <Factor> | Expected | From |
+|---|---|---|---|
 <!-- qa-agent:end testing-strategy -->
 
 ## Related Tickets

@@ -174,6 +174,15 @@ wheels = [
 ]
 
 [[package]]
+name = "covertable"
+version = "3.2.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/7e/f1/db2ebbce311388a86dc152192d16c19873870c5e76c0c2d96f1ebdf564b8/covertable-3.2.0.tar.gz", hash = "sha256:f2fa39da7cac1e8998a72eee47a0270653edfc90c5d5c26c2c27578b20d3e5b7", size = 32978, upload-time = "2026-08-19T19:19:09.386Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/ed/03/547fcff7b0bba8c5abadca9434c1381c7d9e5b20725e93daa2e844f98988/covertable-3.2.0-py3-none-any.whl", hash = "sha256:3de1ef7b4bf5d778800b6b2859a5ca07f4c91c95b0d3fc0bedde90ef20149810", size = 35014, upload-time = "2026-08-19T19:19:08.36Z" },
+]
+
+[[package]]
 name = "cryptography"
 version = "50.0.2"
 source = { registry = "https://pypi.org/simple" }
@@ -266,6 +275,7 @@ version = "0.1.0"
 source = { editable = "." }
 dependencies = [
     { name = "anthropic" },
+    { name = "covertable" },
     { name = "mcp" },
     { name = "prompt-toolkit" },
     { name = "python-dotenv" },
@@ -284,6 +294,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "anthropic" },
+    { name = "covertable", specifier = ">=3.2" },
     { name = "mcp", specifier = ">=2.3.0" },
     { name = "prompt-toolkit", specifier = ">=3.0.53" },
     { name = "python-dotenv", specifier = ">=1.2.4" },

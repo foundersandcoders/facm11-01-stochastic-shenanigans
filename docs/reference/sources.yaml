@@ -82,3 +82,14 @@
     save_as: SKILL.md
     sha256: b8662e02682acfea53cc3c4922c75e32356ecf4d20294ff16a6bd121fbd86ecf
   retrieved: '2026-12-12'
+- id: pict
+  title: PICT user guide (Microsoft); the model syntax covertable reads
+  url: https://github.com/microsoft/pict/blob/main/doc/pict.md
+  licence: MIT (Microsoft Corporation)
+  stored: full
+  files:
+  - url: https://raw.githubusercontent.com/microsoft/pict/main/doc/pict.md
+    save_as: guide.md
+    split: true
+    sha256: af5e1eff2d56dce87a0fea9fae5e9e70d0286b14487f00d0320022c313b3ea44
+  retrieved: '2026-12-12'

@@ -16,6 +16,7 @@ results.
     area         variable                       default   cached
     references   QA_HARNESS_REFERENCE_SOURCE    local     no (files already on disk)
     dependencies QA_HARNESS_DEPENDENCY_WATCHER  default   no ("already seen" is state)
+    pairwise     QA_HARNESS_PAIRWISE_GENERATOR  covertable yes, by model, seed and strength
     mutation     QA_HARNESS_MUTATION_RUNNER     stryker   yes, by file contents, until they change
 """
 
@@ -25,6 +26,7 @@ from typing import Callable
 
 from harness.adapters import mutation
 from harness.adapters.dependencies import DefaultWatcher
+from harness.adapters.pairwise import CovertableGenerator
 from harness.adapters.references import LocalReferences
 from harness.cache import DiskCache, cache_enabled, make_key
 
@@ -57,6 +59,7 @@ class Area:
 AREAS = {
     "references": Area("QA_HARNESS_REFERENCE_SOURCE", "local", {"local": LocalReferences}),
     "dependencies": Area("QA_HARNESS_DEPENDENCY_WATCHER", "default", {"default": DefaultWatcher}),
+    "pairwise": Area("QA_HARNESS_PAIRWISE_GENERATOR", "covertable", {"covertable": CovertableGenerator}, Policy({"generate": None})),
     "mutation": Area(
         "QA_HARNESS_MUTATION_RUNNER",
         "stryker",
