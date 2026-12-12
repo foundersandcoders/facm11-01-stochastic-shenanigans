@@ -274,13 +274,6 @@ def test_choose_persona_uses_the_picker_when_possible(monkeypatch):
 # --- prompt -------------------------------------------------------------------------
 
 
-def test_styled_prompt_tells_the_user_what_to_do(tty, monkeypatch, capsys):
-    prompts = []
-    monkeypatch.setattr("builtins.input", lambda prompt="": prompts.append(prompt) or "hello")
-    assert ui.ask_prompt() == "hello"
-    err = capsys.readouterr().err
-    assert "Type your request and press Enter" in err
-    assert "You ❯" in prompts[0]  # the prompt goes to input() itself, so line editing knows its width
 
 
 def test_plain_prompt_is_unchanged(monkeypatch):
@@ -1287,11 +1280,6 @@ def test_yes_no_answers_stay_out_of_the_history(tty, monkeypatch):
 
 
 
-def test_prompt_shows_the_tip_without_the_use_note(tty, monkeypatch, capsys):
-    monkeypatch.setattr("builtins.input", lambda prompt="": "hi")
-    ui.ask_prompt()
-    err = capsys.readouterr().err
-    assert "💡" in err and "Type your request and press Enter · /exit to quit" in err and "/use" not in err
 
 
 # --- chat bubbles ------------------------------------------------------------------------------
@@ -1360,24 +1348,8 @@ def test_no_title_keeps_the_old_layout(styled_out, monkeypatch, capsys):
     assert "┌" not in capsys.readouterr().out  # one-shot runs: no bubble
 
 
-def test_user_message_replaces_the_tip_and_typed_line_with_a_bubble(tty, monkeypatch, capsys):
-    monkeypatch.setattr("builtins.input", lambda prompt="": "Can you find tickets?")
-    text = ui.ask_prompt()
-    capsys.readouterr()
-    ui.show_user_message(text)
-    err = capsys.readouterr().err
-    assert err.startswith("\x1b[6F\x1b[J")  # up over: blank, top, tip, divider, the typed row, bottom edge
-    lines = [l for l in plain_lines(err) if l.strip()]
-    assert lines[0].startswith("┌─ You ─") and lines[1] == "│ Can you find tickets? │" and lines[2].startswith("╰")
 
 
-def test_long_typed_lines_are_erased_fully(tty, monkeypatch, capsys):
-    ui.console.size = (40, 30)
-    monkeypatch.setattr("builtins.input", lambda prompt="": "x" * 70)  # "│ You ❯ " + 70 chars wraps onto 2 rows
-    ui.ask_prompt()
-    capsys.readouterr()
-    ui.show_user_message("x" * 70)
-    assert capsys.readouterr().err.startswith("\x1b[7F")
 
 
 def test_converse_puts_messages_and_replies_in_bubbles(monkeypatch):
@@ -1418,24 +1390,8 @@ def test_input_box_has_the_tip_as_a_header_and_a_divider():
     assert {cell_len(l) for l in lines} == {80}  # full width, edges line up
 
 
-def test_prompt_types_inside_the_box(tty, monkeypatch, capsys):
-    prompts = []
-    monkeypatch.setattr("builtins.input", lambda prompt="": prompts.append(prompt) or "hi")
-    assert ui.ask_prompt() == "hi"
-    err = capsys.readouterr().err
-    assert "\x1b[2A\r" in err  # back up into the input row, under the divider
-    assert "│" in prompts[0] and "You ❯" in prompts[0]  # the left border is part of the prompt
-    assert err.endswith("\n")  # stepped below the bottom edge after Enter
 
 
-def test_ctrl_d_in_the_box_moves_below_it(tty, monkeypatch, capsys):
-    def eof(prompt=""):
-        raise EOFError
-
-    monkeypatch.setattr("builtins.input", eof)
-    with pytest.raises(EOFError):
-        ui.ask_prompt()
-    assert capsys.readouterr().err.endswith("\n\n")  # past the bottom edge
 
 
 def test_input_box_without_a_tip(tmp_path):
@@ -1458,3 +1414,112 @@ def test_long_tip_widens_the_box_up_to_the_bubble_width(tmp_path):
     path.write_text("text:\n  prompt_hint: '" + "word " * 30 + "'\n", encoding="utf-8")
     ui.use_theme(themes.load(str(path), env={}))
     assert ui.input_box_width(100) == 80  # capped at 80% of the window
+
+
+
+# --- input box (prompt_toolkit) -------------------------------------------------------------
+
+from prompt_toolkit.input import create_pipe_input  # noqa: E402
+from prompt_toolkit.output import DummyOutput  # noqa: E402
+
+
+def run_box(keys, width=60):
+    with create_pipe_input() as pipe:
+        pipe.send_text(keys)
+        return ui.input_app(width, input=pipe, output=DummyOutput()).run()
+
+
+def test_input_box_returns_what_was_typed():
+    assert run_box("find tickets\r") == "find tickets"
+
+
+def test_input_box_editing_keys():
+    assert run_box("find tickets\x1b[D" * 1 + "\x1b[D" * 6 + "all \r") == "find all tickets"  # ← then insert
+
+
+def test_input_box_history():
+    run_box("first request\r")
+    assert run_box("\x1b[A\r") == "first request"  # ↑ brings it back
+
+
+def test_ctrl_d_on_an_empty_box_means_leave():
+    with pytest.raises(EOFError):
+        run_box("\x04")
+    assert run_box("ab\x1b[D\x04\r") == "a"  # with text, Ctrl-D deletes like Delete
+
+
+def test_ctrl_c_in_the_box():
+    with pytest.raises(KeyboardInterrupt):
+        run_box("abc\x03")
+
+
+def test_typing_area_wraps_inside_the_box():
+    app = ui.input_app(60, input=None, output=DummyOutput())
+    typing = app.layout.current_window
+    assert typing.wrap_lines() is True  # wraps instead of running past the border
+    assert typing.width == 56  # between "│ " and " │" of a 60-column box
+
+
+def test_wrapped_lines_indent_under_the_text():
+    app = ui.input_app(60, input=None, output=DummyOutput())
+    prefix = app.layout.current_window.get_line_prefix
+    first = "".join(text for _style, text in prefix(0, 0))
+    wrapped = "".join(text for _style, text in prefix(0, 1))
+    assert first == "You ❯ " and wrapped == " " * len("You ❯ ")
+
+
+def test_input_box_uses_the_theme_colours():
+    assert ui.pt_style("input.border") == "fg:#5fd7ff"
+    assert ui.pt_style("prompt.label") == "fg:#5fd7ff bold"
+    header = ui.pt_fragments(ui.input_box(60)[0][1])
+    assert ("fg:#a9d6ff bold", "💡") in header  # the tip icon
+
+
+def test_ask_prompt_uses_the_input_box(tty, monkeypatch):
+    monkeypatch.setattr(ui, "read_in_box", lambda: "hello")
+    assert ui.ask_prompt() == "hello"
+
+
+def test_user_message_bubble_after_the_box(tty, capsys):
+    ui.show_user_message("Can you find tickets?")
+    err = capsys.readouterr().err
+    assert "\x1b[J" not in err  # the box erased itself: nothing to clear by hand
+    lines = [l for l in plain_lines(err) if l.strip()]
+    assert lines[0].startswith("┌─ You ─") and lines[1] == "│ Can you find tickets? │"
+
+
+def test_tip_has_no_use_note():
+    header = "".join(text for _style, text in ui.pt_fragments(ui.input_box(80)[0][1]))
+    assert "Type your request and press Enter · /exit to quit" in header and "/use" not in header
+
+
+
+def wrapped(text, width):
+    """What the typing area shows: text with word_wrap_padding applied, cut into width-column lines."""
+    padding = ui.word_wrap_padding(text, width, cwidth=lambda ch: 1)
+    shown = "".join(" " * padding.get(i, 0) + ch for i, ch in enumerate(text))
+    return [shown[i:i + width] for i in range(0, len(shown), width)]
+
+
+@pytest.mark.parametrize("width", [20, 33, 50])
+def test_word_wrap_never_splits_a_word_or_starts_a_line_with_a_space(width):
+    text = "Can you please find any tickets that are ready for refinement in the STOS project?"
+    lines = wrapped(text, width)
+    words = set(text.split())
+    for line in lines:
+        assert not line.startswith(" ")  # no line starts with a space
+        for word in line.split():
+            assert word in words  # every word on screen is whole
+    assert " ".join(" ".join(lines).split()) == text  # nothing lost or reordered
+
+
+def test_word_longer_than_a_line_is_split():
+    lines = wrapped("see " + "x" * 30, 12)
+    assert lines[0] == "see " + "x" * 8 and lines[1] == "x" * 12  # too long for any line: split where it is
+
+
+def test_cursor_mapping_survives_the_padding():
+    text = "aaaa bbbb cccc"
+    padding = ui.word_wrap_padding(text, 6, cwidth=lambda ch: 1)
+    assert padding  # some words moved to the next line
+    assert run_box(text + "\x1b[D" * 5 + "X\r", width=16) == "aaaa bbbbX cccc"  # editing lands in the right place
