@@ -38,8 +38,8 @@ styles:
 
   # Header bar at the top after loading: "QA Harness: <profile>"  …  "Path: <path>"
   header:            "on banner"
-  header.title:      "bold ink on banner"
-  header.path:       "ink on banner"
+  header.title:      "bold strong on banner"   # white text on the light-blue bar
+  header.path:       "strong on banner"
   header.border:     "strong"          # the thin white line under the bar
 
   # Box titles: a small label above each box's border (white box, dark text)

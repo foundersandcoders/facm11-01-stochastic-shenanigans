@@ -230,8 +230,10 @@ def set_header(profile, path):
 
 def header_bar(profile, path, width):
     """Full-width bar, title on the left and the path on the right (the path is
-    shortened from the left if it doesn't fit), plus a thin line under it."""
-    left = f" {_text('header_title', 'QA Harness')}: {profile} "
+    shortened from the left if it doesn't fit), plus a thin line under it.
+    Before a profile is chosen (profile None) the left side is just the title."""
+    title = _text("header_title", "QA Harness")
+    left = f" {title}: {profile} " if profile else f" {title} "
     label = f"{_text('header_path', 'Path')}: "
     room = width - len(left) - len(label) - 2
     shown = path if len(path) <= room else ("…" + path[-(room - 1):] if room > 1 else "")
@@ -241,6 +243,16 @@ def header_bar(profile, path, width):
     bar.truncate(width)
     line = Text(_symbol("header_border", "▔") * width, style="header.border")
     return Group(bar, line)
+
+
+def show_header(path, profile=None):
+    """Clear the screen and put the header bar at the top, e.g. above the
+    persona picker before a profile is chosen. Styled mode only."""
+    if is_plain():
+        return
+    console.clear()
+    console.print(header_bar(profile, str(path), console.size.width))
+    console.print()
 
 
 def show_info():

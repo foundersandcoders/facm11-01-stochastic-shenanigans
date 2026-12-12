@@ -265,7 +265,7 @@ def test_no_picker_when_plain_or_not_a_keyboard(monkeypatch):
 def test_choose_persona_uses_the_picker_when_possible(monkeypatch):
     monkeypatch.setattr(ui, "can_pick", lambda: True)
     monkeypatch.setattr(ui, "pick", lambda options: options[1][0])
-    assert cli.choose_persona() == "dev"
+    assert cli.choose_persona("/workspace") == "dev"
 
 
 # --- prompt -------------------------------------------------------------------------
@@ -526,7 +526,7 @@ def test_loading_screen_comes_before_the_persona_picker(monkeypatch):
 
     monkeypatch.setattr(ui, "loading", fake_loading)
     monkeypatch.setattr(cli, "start_tools", lambda args: order.append("tools") or (None, None, None))
-    monkeypatch.setattr(cli, "choose_persona", lambda: order.append("picker"))  # None: user cancelled
+    monkeypatch.setattr(cli, "choose_persona", lambda path=None: order.append("picker"))  # None: user cancelled
     monkeypatch.setattr(cli, "load_dotenv", lambda: None)
     monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy")
     cli.main([])
@@ -722,3 +722,32 @@ def test_plain_mode_has_no_header(capsys):
 )
 def test_split_keys(raw, keys):
     assert ui.split_keys(raw) == keys
+
+
+
+def test_header_bar_without_a_profile_shows_just_the_title():
+    row = screen_lines(ui.header_bar(None, "/workspace", 60), 60, 2)[0]
+    assert row.startswith(" QA Harness ") and ":" not in row.split("Path")[0]
+    assert row.rstrip().endswith("Path: /workspace")
+
+
+def test_header_text_is_white_on_the_banner(tty, capsys):
+    ui.console.print(ui.header_bar("Developer Agent", "/w", 40))
+    err = capsys.readouterr().err
+    assert "1;38;2;255;255;255;48;2;169;214;255m QA Harness: Developer Agent" in err  # bold white on light blue
+    assert "38;2;255;255;255;48;2;169;214;255mPath: /w" in err
+
+
+def test_persona_selection_shows_the_header_without_a_profile(tty, monkeypatch, capsys):
+    monkeypatch.setattr(ui, "can_pick", lambda: True)
+    monkeypatch.setattr(ui, "pick", lambda options: "qa")
+    assert cli.choose_persona("/workspace") == "qa"
+    err = capsys.readouterr().err
+    assert "\x1b[2J" in err and " QA Harness " in err and "Path: /workspace" in err
+    assert "QA Harness:" not in err  # no profile yet
+
+
+def test_plain_persona_selection_has_no_header(monkeypatch, capsys):
+    monkeypatch.setattr("builtins.input", lambda _p="": "1")
+    assert cli.choose_persona("/workspace") == "qa"
+    assert "QA Harness" not in capsys.readouterr().err

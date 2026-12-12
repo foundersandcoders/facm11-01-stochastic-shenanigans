@@ -203,7 +203,7 @@ def main(argv=None):
 
 def start_session(args, one_shot, prompt, toolbox=None, files=None, shell=None):
     """Pick the persona, start the trace, run the session."""
-    persona = args.persona or choose_persona()
+    persona = args.persona or choose_persona(files.root if files is not None else Path.cwd())
     if persona is None:  # Ctrl-D at the menu
         return
 
@@ -294,9 +294,11 @@ def connected_systems(toolbox):
     return ", ".join(names) or "no tools available"
 
 
-def choose_persona():
+def choose_persona(path=None):
     """Ask which persona to run: arrow keys in a box when the terminal allows,
-    otherwise by number or name. Returns None on Ctrl-D / Esc."""
+    otherwise by number or name. Returns None on Ctrl-D / Esc. The header bar
+    (no profile yet) sits at the top of the screen while choosing."""
+    ui.show_header(path or Path.cwd())
     if ui.can_pick():
         return ui.pick(list((key, label) for key, label in PERSONAS.items()))
     names = list(PERSONAS)
