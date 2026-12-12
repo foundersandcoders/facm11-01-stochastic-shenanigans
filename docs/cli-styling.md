@@ -2,7 +2,7 @@
 
 The harness's terminal output is styled with [Rich](https://rich.readthedocs.io/) and [rich-argparse](https://github.com/hamdanal/rich-argparse).
 Every colour comes from a **theme**, which is a YAML file.
-The default theme, `sandstorm` (`harness/themes/sandstorm.yaml`: sunset colours on cream, easy to read), is always loaded. Your own theme only needs the keys it changes. A dark alternative is bundled: `--theme deep-blue`.
+The default theme, `sandstorm` (`harness/themes/sandstorm.yaml`: warm neutrals with gold and green, from the sandstorm design tokens; easy to read), is always loaded. Your own theme only needs the keys it changes. A dark alternative is bundled: `--theme deep-blue`.
 For the design and what's coming next, see [specs/stos-11-cli-theme.md](specs/stos-11-cli-theme.md).
 
 ## What you see
@@ -110,12 +110,12 @@ See `harness/themes/sandstorm.yaml` for the full, commented default, and `harnes
 
 ```yaml
 terminal:
-  background: "#fdf5e6"   # cream
-  foreground: "#3d2230"   # plum-brown text
+  background: "#f1f0ef"   # --background
+  foreground: "#292723"   # --copy
   cursor:     pointer     # the blinking text cursor (palette name or colour)
 ```
 
-**Pointer colour:** each theme sets `palette.pointer`. It colours both the picker's `❯` and the terminal's text cursor (`terminal.cursor`), so both stand out on that theme's background. `sandstorm` uses coral. Example:
+**Pointer colour:** each theme sets `palette.pointer`. It colours both the picker's `❯` and the terminal's text cursor (`terminal.cursor`), so both stand out on that theme's background. `sandstorm` uses green (`--secondary-content`). Example:
 
 ```yaml
 palette:
@@ -135,18 +135,19 @@ One-shot runs (`-p`), `--plain` and non-terminal output never change the window.
 
 ```yaml
 palette:
-  text:    "#3d2230"   # plum-brown
-  accent:  "#a0601b"   # sunset orange: borders, titles
-  muted:   "#77586a"   # dusky mauve
-  strong:  "#24121c"   # deep plum: emphasis, titles
-  success: "#3f6b2a"
-  warning: "#8a5a00"
-  error:   "#af210b"   # maroon
-  pointer: "#ba4a4a"   # coral: picker ❯ and text cursor
-  banner:  "#ff992c"   # decorative (not used for text)
-  ink:     "#3d2230"
-  tip:     "#886843"   # gold: the 💡 icon
+  text:    "#292723"   # --copy
+  strong:  "#292723"   # --copy (used bold)
+  muted:   "#6e675e"   # --copy-light
+  accent:  "#644314"   # --primary-content: titles, highlights
+  pointer: "#14641a"   # --secondary-content: picker ❯ and text cursor
+  success: "#146414"   # --success-content
+  warning: "#646414"   # --warning-content
+  error:   "#641414"   # --error-content
+  border:  "#e1ac63"   # --primary-dark: box and table lines
+  tip:     "#644314"   # the 💡 icon
 ```
+
+The light design tokens (`--primary`, `--success`, ...) are fills meant for surfaces; their `*-content` tokens are the readable text versions, so those are what text uses. `border` colours every box and table line.
 
 Values can be hex colours (`#ff8800`), names (`red`, `bright_cyan`), `color(208)` or `rgb(255,136,0)`.
 

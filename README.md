@@ -39,7 +39,7 @@ Exit codes: `0` done, `1` error (config or API), `2` bad usage, `3` the agent st
 
 ### Terminal styling
 
-The CLI uses a colour theme. The default, `sandstorm`, gives interactive sessions an easy-to-read cream window with plum-brown text and sunset accents (orange, coral, maroon, gold), and restores your terminal's colours on exit. For a dark look, use `--theme deep-blue`. Styling switches itself off when output isn't a terminal (pipes, CI, log files).
+The CLI uses a colour theme. The default, `sandstorm`, gives interactive sessions an easy-to-read light window (warm neutrals with gold borders and green highlights), and restores your terminal's colours on exit. For a dark look, use `--theme deep-blue`. Styling switches itself off when output isn't a terminal (pipes, CI, log files).
 
 ```bash
 qa_harness qa --theme my-theme.yaml   # another theme (or QA_HARNESS_THEME=...)

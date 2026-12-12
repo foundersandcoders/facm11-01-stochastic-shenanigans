@@ -19,6 +19,7 @@ palette:
   banner:  "#3478c6"
   ink:     "#0a1f44"
   tip:     "#a9d6ff"
+  border:  "#5fd7ff"   # box and table lines
 
 styles:
   markdown.code: "bold warning"
