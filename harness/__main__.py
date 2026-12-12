@@ -228,6 +228,41 @@ def start_tracer(args, persona):
 
 
 def session(args, persona, one_shot, prompt, tracer):
+    toolbox = None
+    try:
+        # Interactive sessions get a centred "Loading QA Harness..." screen while
+        # the MCP servers start; it disappears before the welcome panel.
+        with ui.loading(enabled=not one_shot) as step:
+            step(ui.wording("loading_tools", "Connecting to your tools"))
+            toolbox, files, shell = start_tools(args)
+
+            def gate(provider):
+                return GatedTools(
+                    provider,
+                    ask=None if one_shot else ask_in_terminal,
+                    allow=args.allow,
+                    deny=args.deny,
+                    yolo=args.yolo,
+                    before_call=ui.end_block,  # text after a tool call starts a new paragraph
+                )
+
+            def make_agent(persona):
+                return new_agent(persona, toolbox, gate, files, tracer, shell)
+
+            step(ui.wording("loading_agent", "Getting the {persona} ready").format(persona=PERSONAS[persona]))
+            agent = make_agent(persona)
+        ui.show_info()
+        if one_shot:
+            sys.exit(run_once(agent, prompt, as_json=args.json))
+        converse(agent, make_agent)
+    finally:
+        if toolbox:
+            toolbox.close()
+
+
+def start_tools(args):
+    """Start the MCP servers and build the file and bash tools; queue their
+    welcome-panel rows. Returns (toolbox, files, shell); any may be None."""
     toolbox = build_toolbox()  # None when no MCP server is configured
     if toolbox is None:
         ui.info(
@@ -249,29 +284,7 @@ def session(args, persona, one_shot, prompt, tracer):
             "bash", "read-only git runs freely; other commands ask; git commit/push and .env are refused",
             "Terminal commands", "read-only git runs freely, others ask first",
         )
-
-    def gate(provider):
-        return GatedTools(
-            provider,
-            ask=None if one_shot else ask_in_terminal,
-            allow=args.allow,
-            deny=args.deny,
-            yolo=args.yolo,
-            before_call=ui.end_block,  # text after a tool call starts a new paragraph
-        )
-
-    def make_agent(persona):
-        return new_agent(persona, toolbox, gate, files, tracer, shell)
-
-    try:
-        agent = make_agent(persona)
-        ui.show_info()
-        if one_shot:
-            sys.exit(run_once(agent, prompt, as_json=args.json))
-        converse(agent, make_agent)
-    finally:
-        if toolbox:
-            toolbox.close()
+    return toolbox, files, shell
 
 
 def connected_systems(toolbox):

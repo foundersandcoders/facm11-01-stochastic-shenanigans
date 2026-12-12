@@ -38,6 +38,10 @@ styles:
   welcome.label:     "muted"
   welcome.value:     "strong"
 
+  # Loading screen ("Loading QA Harness..." while tools start)
+  loading.text:      "bold strong"
+  loading.detail:    "italic muted"
+
   # Persona picker (and the numbered menu used when arrow keys aren't available)
   picker.title:      "bold strong"
   picker.border:     "accent"
@@ -104,6 +108,9 @@ symbols:
 # Wording shown to the user.
 text:
   banner_title:           "QA Harness"
+  loading:                "Loading QA Harness..."
+  loading_tools:          "Connecting to your tools"
+  loading_agent:          "Getting the {persona} ready"   # {persona}: e.g. Developer Agent
   picker_title:           "Who would you like to work with?"
   picker_hint:            "↑/↓ to move · Enter to choose"
   prompt_hint:            "Type your request and press Enter · /use qa|dev to switch · /exit to quit"

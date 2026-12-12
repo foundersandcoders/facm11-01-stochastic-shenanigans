@@ -426,3 +426,94 @@ def test_show_progress_keeps_optional_provider_methods_optional():
     assert progress.is_read_only_call("bash", {"command": "git status"}) is True
     assert progress.refusal("bash", {}) is None
     assert getattr(ui.ShowProgress(Plain()), "is_read_only_call", None) is None
+
+
+# --- loading screen -----------------------------------------------------------------
+
+from rich.console import Console  # noqa: E402
+from rich.screen import Screen  # noqa: E402
+
+
+def screen_lines(renderable, width, height):
+    """What the renderable looks like on a width x height screen, as text rows."""
+    console = Console(width=width, height=height, theme=themes.default().rich(), color_system=None)
+    rows = console.render_lines(renderable, console.options.update(height=height), pad=True)
+    return ["".join(segment.text for segment in row) for row in rows]
+
+
+@pytest.mark.parametrize("width, height", [(80, 24), (120, 40), (50, 11)])
+def test_loading_screen_is_centred_both_ways(width, height):
+    rows = screen_lines(Screen(ui.loading_screen(height=height)), width, height)  # as Live shows it
+    assert len(rows) == height
+    [index] = [i for i, row in enumerate(rows) if "Loading QA Harness..." in row]
+    assert abs(index - (height - 1) / 2) <= 1  # vertically centred
+    row = rows[index]
+    left, right = len(row) - len(row.lstrip()), len(row) - len(row.rstrip())
+    assert abs(left - right) <= 2  # horizontally centred
+
+
+def test_loading_screen_detail_is_centred_under_the_message():
+    rows = screen_lines(Screen(ui.loading_screen("Connecting to your tools", height=24)), 80, 24)
+    message = next(i for i, r in enumerate(rows) if "Loading QA Harness..." in r)
+    detail = next(i for i, r in enumerate(rows) if "Connecting to your tools" in r)
+    assert detail == message + 2
+    row = rows[detail]
+    assert abs((len(row) - len(row.lstrip())) - (len(row) - len(row.rstrip()))) <= 1
+
+
+def test_loading_uses_the_alternate_screen_and_updates_the_detail(terminal, monkeypatch, capsys):
+    monkeypatch.setattr(ui, "LOADING_MIN_SECONDS", 0)
+    with ui.loading() as step:
+        step("Connecting to your tools")
+        import time
+
+        time.sleep(0.2)  # let Live refresh once with the new detail
+    err = capsys.readouterr().err
+    assert "\x1b[?1049h" in err and "\x1b[?1049l" in err  # entered and left the alternate screen
+    assert "Loading QA Harness..." in err and "Connecting to your tools" in err
+
+
+@pytest.mark.parametrize("setup", ["plain", "not_a_terminal", "disabled"])
+def test_loading_is_a_no_op_when_not_interactive(setup, monkeypatch, capsys):
+    if setup == "plain":
+        ui.set_plain()
+    enabled = setup != "disabled"
+    if setup == "disabled":
+        monkeypatch.setattr(ui, "_isatty", lambda stream: True)
+        ui.console = ui.make_console(force_terminal=True)
+    with ui.loading(enabled=enabled) as step:
+        step("anything")
+    captured = capsys.readouterr()
+    assert captured.err == "" and captured.out == ""
+
+
+def test_loading_wording_comes_from_the_theme(tmp_path):
+    path = tmp_path / "t.yaml"
+    path.write_text("text:\n  loading: 'Starting up...'\n", encoding="utf-8")
+    ui.use_theme(themes.load(str(path), env={}))
+    assert any("Starting up..." in row for row in screen_lines(ui.loading_screen(), 60, 10))
+
+
+def test_one_shot_runs_never_show_the_loading_screen(monkeypatch):
+    seen = []
+    real = ui.loading
+
+    def spy(enabled=True):
+        seen.append(enabled)
+        return real(enabled=enabled)
+
+    monkeypatch.setattr(ui, "loading", spy)
+    monkeypatch.setattr(cli, "build_toolbox", lambda: None)
+    monkeypatch.setattr(cli, "build_shell_tools", lambda: None)
+    monkeypatch.setattr(cli, "new_agent", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("stop")))
+    args = cli.parse_args(["dev", "-p", "hi"])
+    with pytest.raises(RuntimeError):
+        cli.session(args, "dev", True, "hi", None)
+    assert seen == [False]
+
+
+def test_without_a_height_rich_screen_would_not_centre_vertically():
+    """Documents why loading() passes the height: inside Rich's Screen the
+    content doesn't get the screen height, so it sits on the top row."""
+    rows = screen_lines(Screen(ui.loading_screen()), 80, 24)
+    assert "Loading QA Harness..." in rows[0]

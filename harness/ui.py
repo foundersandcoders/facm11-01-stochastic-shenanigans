@@ -17,8 +17,10 @@ import atexit
 import json
 import os
 import sys
+import time
 from contextlib import contextmanager
 
+from rich.align import Align
 from rich.console import Console, Group
 from rich.live import Live
 from rich.markdown import Markdown
@@ -103,6 +105,11 @@ def is_plain():
 
 def _text(key, default=""):
     return current_theme().text.get(key, default)
+
+
+def wording(key, default=""):
+    """A piece of wording from the theme's `text:` section."""
+    return _text(key, default)
 
 
 def _symbol(key, default):
@@ -196,6 +203,45 @@ def note(key, default):
     """A short themed line of wording (styled mode only), e.g. after a decline."""
     if not is_plain():
         console.print(Text(_text(key, default), style="note"))
+
+
+# --- loading screen -----------------------------------------------------------
+
+LOADING_MIN_SECONDS = 2.0  # shown at least this long, so a fast start doesn't just flash the screen
+
+
+def loading_screen(detail="", height=None):
+    """The loading screen: spinner + "Loading QA Harness..." and a detail line,
+    centred horizontally, and vertically within `height` rows (the terminal's
+    height). The height must be passed explicitly: Rich's full-screen Live
+    doesn't hand it down, so vertical="middle" alone would stay at the top."""
+    theme = current_theme()
+    message = Text(f" {_text('loading', 'Loading QA Harness...')}", style="loading.text")
+    lines = [Align.center(Spinner(theme.spinner, text=message, style="spinner"))]
+    if detail:
+        lines += [Text(""), Align.center(Text(detail, style="loading.detail"))]
+    return Align.center(Group(*lines), vertical="middle", height=height)
+
+
+@contextmanager
+def loading(enabled=True):
+    """Show the loading screen full-screen while the body runs. Yields a function
+    that changes the detail line. Uses the terminal's alternate screen, so it
+    disappears cleanly afterwards; it re-centres when the window is resized.
+    Off (a no-op) when plain, when stdout or stderr isn't a terminal, or when
+    enabled is False (one-shot runs)."""
+    if not enabled or is_plain() or not (_isatty(sys.stdout) and _isatty(sys.stderr)):
+        yield lambda detail: None
+        return
+    state = {"detail": ""}
+    started = time.monotonic()
+    with Live(
+        console=console, screen=True, transient=True, refresh_per_second=12,
+        # console.size is read on every refresh, so resizing the window re-centres it
+        get_renderable=lambda: loading_screen(state["detail"], height=console.size.height),
+    ):
+        yield lambda detail: state.update(detail=detail)
+        time.sleep(max(0.0, LOADING_MIN_SECONDS - (time.monotonic() - started)))
 
 
 # --- persona picker -----------------------------------------------------------
