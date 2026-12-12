@@ -1,0 +1,74 @@
+# Reference documents: one entry per source. See docs/reference/README.md.
+# `retrieved` and `sha256` are written by scripts/fetch_references.py.
+- id: example-mapping
+  title: Example Mapping (Cucumber documentation)
+  url: https://cucumber.io/docs/bdd/example-mapping/
+  licence: MIT (Cucumber Ltd)
+  stored: full
+  files:
+  - url: https://raw.githubusercontent.com/cucumber/docs/main/content/docs/bdd/example-mapping.md
+    save_as: index.md
+    sha256: ca6477e1f333b5f2a5cbb56e4ee24fd649a58b37b83624e81677e918db36d139
+  retrieved: '2026-12-12'
+- id: gherkin
+  title: Gherkin Reference (Cucumber documentation)
+  url: https://cucumber.io/docs/gherkin/reference/
+  licence: MIT (Cucumber Ltd)
+  stored: full
+  files:
+  - url: https://raw.githubusercontent.com/cucumber/docs/main/content/docs/gherkin/reference.md
+    save_as: reference.md
+    split: true
+    sha256: 50bdb1f828b4178c8fbb02a7d949cdeda0b43dc740540b34df49781eba9971db
+  retrieved: '2026-12-12'
+- id: invest
+  title: INVEST in Good Stories, and SMART Tasks (Bill Wake, 2003)
+  url: https://xp123.com/invest-in-good-stories-and-smart-tasks/
+  licence: All rights reserved; our own notes only
+  stored: notes
+- id: test-heuristics-cheat-sheet
+  title: Test Heuristics Cheat Sheet (Elisabeth Hendrickson, James Lyndsay, Dale Emery)
+  url: https://www.ministryoftesting.com/insights/test-heuristics-cheat-sheet
+  licence: All rights reserved; our own notes only
+  stored: notes
+- id: htsm
+  title: Heuristic Test Strategy Model v6.3 (James Bach)
+  url: https://www.satisfice.com/download/heuristic-test-strategy-model
+  licence: Copyright James Bach; our own notes only
+  stored: notes
+- id: istqb-ctfl
+  title: ISTQB Certified Tester Foundation Level syllabus v4.0.1, chapter 4
+  url: https://istqb.org/certifications/certified-tester-foundation-level-ctfl-v4-0/
+  licence: Copyright ISTQB; our own notes only
+  stored: notes
+- id: rcrcrc
+  title: RCRCRC regression heuristic (Karen N. Johnson)
+  url: https://karennicolejohnson.com/2009/11/a-heuristic-for-regression-testing/
+  licence: All rights reserved; our own notes only
+  stored: notes
+- id: data
+  title: Test data lists for input fields
+  url: https://github.com/minimaxir/big-list-of-naughty-strings
+  licence: blns.txt MIT (Max Woolf); falsehoods.md CC0 (Kevin Deldycke and contributors);
+    owasp-wstg CC BY-SA 4.0 (OWASP Foundation)
+  stored: full
+  files:
+  - url: https://raw.githubusercontent.com/minimaxir/big-list-of-naughty-strings/master/blns.txt
+    save_as: blns.txt
+    sha256: e87d3889599277616e183d4cf806bdf5b8cc408636c9bbba2b0701a211d98f7e
+  - url: https://raw.githubusercontent.com/kdeldycke/awesome-falsehood/main/readme.md
+    save_as: falsehoods.md
+    sha256: 343eb4632764df003cb84c7332835967ded8071f16c77b228380287d56de66cf
+  - url: https://raw.githubusercontent.com/OWASP/wstg/master/document/11-Injection/README.md
+    save_as: owasp-wstg-injection.md
+    sha256: c13b79911a2f067d9ef417520a705d68ef6bac83ec348192c3fc130be79f8a3a
+  - url: https://raw.githubusercontent.com/OWASP/wstg/master/document/11-Injection/16-Mass_Assignment.md
+    save_as: owasp-wstg-mass-assignment.md
+    sha256: b208d8ac35c9d415679d38b9276f70202931ca74c7c8a9e2ffb796d4c99a120b
+  - url: https://raw.githubusercontent.com/OWASP/wstg/master/document/11-Injection/17-Unicode_Normalization_and_Case_Mapping.md
+    save_as: owasp-wstg-unicode-normalization.md
+    sha256: 65b25224374f10ad9932e8086a52901f38b1d790159ea11e61fb3f8290ed0a62
+  - url: https://raw.githubusercontent.com/OWASP/wstg/master/document/11-Injection/18-HTTP_Parameter_Pollution.md
+    save_as: owasp-wstg-parameter-pollution.md
+    sha256: efa6ba3d34f367642b43a97cfc9e09dfeaa1a04197a31139c7fd0ad80a4aa994
+  retrieved: '2026-12-12'

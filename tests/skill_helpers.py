@@ -1,6 +1,6 @@
 """Build skill folders on disk for tests (Agent Skills format: <name>/SKILL.md)."""
 
-HARNESS_KEYS = ("assigned_roles", "assigned_scripts", "template")  # go under metadata:
+HARNESS_KEYS = ("assigned_roles", "assigned_scripts", "template", "references")  # go under metadata:
 
 
 def make_skill(

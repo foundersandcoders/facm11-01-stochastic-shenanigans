@@ -140,7 +140,7 @@ The harness is an MCP client. Each integration is one module in `harness/mcp/` t
 
 ## Skills
 
-Skills are task instructions the agent loads on demand. The system prompt lists each skill available to the persona (name and description only). The agent decides when a skill fits and calls the **`load_skill`** tool for its instructions, and **`load_template`** for a template the skill names. Both tools are read-only, so they run without approval.
+Skills are task instructions the agent loads on demand. The system prompt lists each skill available to the persona (name and description only). The agent decides when a skill fits and calls the **`load_skill`** tool for its instructions, **`load_template`** for a template the skill names, and **`load_reference`** for a reference document the skill names (only after loading that skill). All three are read-only, so they run without approval.
 
 Skills use the open [Agent Skills format](https://agentskills.io/specification). Each skill is a folder in `harness/skills/`, found automatically:
 
@@ -160,6 +160,7 @@ metadata:
   assigned_roles: qa, dev          # optional; missing or empty = every persona
   assigned_scripts: check_markers  # optional; scripts/check_markers.py, in this order
   template: tickets                # optional; ONE folder under docs/templates/
+  references: gherkin/rule, invest # optional; names under docs/reference/
 ---
 <instructions>
 ```
@@ -170,6 +171,7 @@ The spec's other optional fields (`license`, `compatibility`, `allowed-tools`, a
 - **Lists**: items separated by a comma and one space (`qa, dev`).
 - **Roles**: a skill is available when one of its roles exactly matches the chosen persona. Skills are re-read from disk whenever an agent is created (at start-up and on every `/use`).
 - **Template**: names one folder under `docs/templates/`. Each `template.md` in it, directly or one sub-folder down, can be loaded by name, e.g. `tickets/story`. A missing folder triggers a warning; the skill still loads without it.
+- **References**: names under `docs/reference/` without `.md`: a folder (`gherkin`, every file in it) or one file (`gherkin/rule`). See [docs/reference/README.md](docs/reference/README.md) for the sources and their licences. A name that matches nothing triggers a warning; the skill still loads without it.
 - **Scripts**: names without `.py`, from the skill's `scripts/` folder. A script that is missing or does not compile triggers a warning when the skill loads; the skill still loads without it.
 - **Size**: at most 1,000 words per skill body, or `SKILLS_MAX_WORDS_SIZE` in `.env`.
 
