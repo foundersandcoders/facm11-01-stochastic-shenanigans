@@ -216,7 +216,7 @@ def no_raw_mode(monkeypatch):
     monkeypatch.setattr(ui, "_single_keys", fake)
 
 
-OPTIONS = [("qa", "QA Refinement Agent"), ("dev", "Developer Agent")]
+OPTIONS = [("qa", "Quality Assurance"), ("dev", "Software Engineering")]
 
 
 @pytest.mark.parametrize(
@@ -239,7 +239,7 @@ def test_picker_keys(tty, no_raw_mode, pressed, chosen):
 def test_picker_shows_a_box_with_a_blinking_pointer(tty, no_raw_mode, capsys):
     ui.pick(OPTIONS, read=keys("enter"))
     err = capsys.readouterr().err
-    assert "Who would you like to work with?" in err and "❯" in err and "\x1b[1;5;38;2;255;255;255m❯" in err  # bold + blink (5) + white pointer
+    assert "What is your role?" in err and "❯" in err and "\x1b[1;5;38;2;255;255;255m❯" in err  # bold + blink (5) + white pointer
 
 
 @pytest.mark.parametrize(
@@ -297,11 +297,11 @@ def test_plain_info_prints_the_old_status_lines(capsys):
 
 
 def test_styled_info_is_one_panel_without_technical_rows(tty, capsys):
-    ui.info("persona", "x", "Working with", "QA Refinement Agent")
+    ui.info("persona", "x", "Working with", "Quality Assurance")
     ui.info("mcp", "server logs: /logs", "Server logs", "/logs", technical=True)
     ui.show_info()
     err = capsys.readouterr().err
-    assert "Session" in err and "Working with" in err and "QA Refinement Agent" in err
+    assert "Session" in err and "Working with" in err and "Quality Assurance" in err
     assert "/logs" not in err
 
 
@@ -545,8 +545,8 @@ def test_without_a_height_rich_screen_would_not_centre_vertically():
 @pytest.mark.parametrize(
     "template, expected",
     [
-        ("Getting the {persona} ready", "Getting the Developer Agent ready"),
-        ("Briefing {persona} for {project}", "Briefing Developer Agent for {project}"),  # unknown kept
+        ("Getting the {persona} ready", "Getting the Software Engineering ready"),
+        ("Briefing {persona} for {project}", "Briefing Software Engineering for {project}"),  # unknown kept
         ("Almost there {", "Almost there {"),  # stray brace shown as typed
         ("Step {0}", "Step {0}"),
         ("No placeholders", "No placeholders"),
@@ -556,7 +556,7 @@ def test_wording_placeholders_never_crash(tmp_path, template, expected):
     path = tmp_path / "t.yaml"
     path.write_text(f"text:\n  loading_agent: {template!r}\n", encoding="utf-8")
     ui.use_theme(themes.load(str(path), env={}))
-    assert ui.wording("loading_agent", persona="Developer Agent") == expected
+    assert ui.wording("loading_agent", persona="Software Engineering") == expected
 
 
 # --- terminal hook: shell-drawn first frame ------------------------------------------
@@ -653,40 +653,40 @@ def test_hook_does_nothing_in_non_interactive_shells():
 
 
 def test_header_bar_has_profile_left_and_path_right():
-    rows = screen_lines(ui.header_bar("Developer Agent", "/workspace", 80), 80, 2)
-    assert rows[0].startswith(" QA Harness: Developer Agent ") and rows[0].endswith("Path: /workspace ")
+    rows = screen_lines(ui.header_bar("Software Engineering", "/workspace", 80), 80, 2)
+    assert rows[0].startswith(" QA Harness: Software Engineering ") and rows[0].endswith("Path: /workspace ")
     assert len(rows[0]) == 80
     assert rows[1].strip() == ""  # one row: the border is an underline on the text row itself
 
 
 def test_header_bar_shortens_a_long_path_from_the_left():
     path = "/workspace/.claude/worktrees/" + "x" * 80
-    row = screen_lines(ui.header_bar("QA Refinement Agent", path, 70), 70, 1)[0]
+    row = screen_lines(ui.header_bar("Quality Assurance", path, 70), 70, 1)[0]
     assert len(row) == 70 and "Path: …" in row and row.endswith("x ")
 
 
 def test_header_bottom_border_is_a_thin_underline_in_the_box_border_blue(tty, capsys):
-    ui.console.print(ui.header_bar("Developer Agent", "/w", 60))
+    ui.console.print(ui.header_bar("Software Engineering", "/w", 60))
     err = capsys.readouterr().err
     assert err.count("\n") == 1  # a single row: no gap between text and border
     assert "\x1b[58;2;95;215;255m" in err  # underline colour = the boxes' border blue
-    assert "1;4;38;2;255;255;255m QA Harness: Developer Agent" in err  # white text, underlined (4)
+    assert "1;4;38;2;255;255;255m QA Harness: Software Engineering" in err  # white text, underlined (4)
     assert ui.current_theme().styles["header.border"] == ui.current_theme().styles["box.border"]
 
 
 def test_show_info_clears_screen_and_scrollback_every_time(tty, capsys):
-    ui.set_header("Developer Agent", "/workspace")
-    ui.info("persona", "x", "Working with", "Developer Agent")
+    ui.set_header("Software Engineering", "/workspace")
+    ui.info("persona", "x", "Working with", "Software Engineering")
     ui.show_info()
     err = capsys.readouterr().err
     assert err.startswith("\x1b[H\x1b[2J\x1b[3J")  # screen and scrollback cleared
-    assert err.index("QA Harness: Developer Agent") < err.index("Session") < err.index("Working with")
-    ui.set_header("QA Refinement Agent", "/workspace")  # e.g. after /use
-    ui.info("persona", "x", "Working with", "QA Refinement Agent")
+    assert err.index("QA Harness: Software Engineering") < err.index("Session") < err.index("Working with")
+    ui.set_header("Quality Assurance", "/workspace")  # e.g. after /use
+    ui.info("persona", "x", "Working with", "Quality Assurance")
     ui.show_info()
     err = capsys.readouterr().err
     assert err.startswith("\x1b[H\x1b[2J\x1b[3J") and err.count("QA Harness:") == 1  # one banner, not two
-    assert "Developer Agent" not in err
+    assert "Software Engineering" not in err
 
 
 def test_box_title_box_is_joined_on_top(tmp_path):
@@ -719,7 +719,7 @@ def test_box_shape_is_configurable(tmp_path):
 
 
 def test_plain_mode_has_no_header(capsys):
-    ui.set_header("Developer Agent", "/workspace")
+    ui.set_header("Software Engineering", "/workspace")
     ui.show_info()
     assert capsys.readouterr().err == ""
 
@@ -746,9 +746,9 @@ def test_header_bar_without_a_profile_shows_just_the_title():
 
 
 def test_header_text_is_white(tty, capsys):
-    ui.console.print(ui.header_bar("Developer Agent", "/w", 60))
+    ui.console.print(ui.header_bar("Software Engineering", "/w", 60))
     err = capsys.readouterr().err
-    assert "38;2;255;255;255m QA Harness: Developer Agent" in err and "38;2;255;255;255mPath: /w" in err
+    assert "38;2;255;255;255m QA Harness: Software Engineering" in err and "38;2;255;255;255mPath: /w" in err
 
 
 def test_persona_selection_is_a_full_screen_with_the_header(tty, no_raw_mode, capsys):
@@ -756,7 +756,7 @@ def test_persona_selection_is_a_full_screen_with_the_header(tty, no_raw_mode, ca
     err = capsys.readouterr().err
     assert "\x1b[?1049h" in err and "\x1b[?1049l" in err  # alternate screen: redrawn on resize, left cleanly
     assert " QA Harness " in err and "Path: /workspace" in err and "QA Harness:" not in err
-    assert "Who would you like to work with?" in err
+    assert "What is your role?" in err
 
 
 def test_full_screen_picker_follows_the_window_size(tty, no_raw_mode, monkeypatch):
@@ -805,7 +805,7 @@ def test_use_switch_shows_the_loading_screen_then_one_fresh_view(monkeypatch):
     lines = iter(["/use", "/exit"])
     monkeypatch.setattr(ui, "ask_prompt", lambda: next(lines))
     cli.converse(agent=None, make_agent=lambda p: calls.append(("make", p)), path="/w")
-    assert calls == ["loading", "Switching to the Developer Agent", ("make", "dev"), "view"]
+    assert calls == ["loading", "Switching to Software Engineering", ("make", "dev"), "view"]
 
 
 
@@ -819,16 +819,16 @@ def test_box_content_follows_the_shared_edge():
 def test_session_rows_survive_a_role_switch(tty, capsys):
     ui.info("mcp", None, "Connected to", "Jira", keep=True)
     ui.info("bash", "x", "Terminal commands", "ask first", keep=True)
-    ui.info("persona", "x", "Working with", "QA Refinement Agent")
-    ui.set_header("QA Refinement Agent", "/w")
+    ui.info("persona", "x", "Working with", "Quality Assurance")
+    ui.set_header("Quality Assurance", "/w")
     ui.show_info()
     capsys.readouterr()
-    ui.info("persona", "x", "Working with", "Developer Agent")  # what /use queues
-    ui.set_header("Developer Agent", "/w")
+    ui.info("persona", "x", "Working with", "Software Engineering")  # what /use queues
+    ui.set_header("Software Engineering", "/w")
     ui.show_info()
     err = capsys.readouterr().err
-    assert "Connected to" in err and "Terminal commands" in err and "Developer Agent" in err
-    assert "QA Refinement Agent" not in err
+    assert "Connected to" in err and "Terminal commands" in err and "Software Engineering" in err
+    assert "Quality Assurance" not in err
 
 
 def test_session_box_has_switch_role_and_no_project_folder(tty, monkeypatch, capsys):
@@ -868,5 +868,5 @@ def test_plain_exit_does_not_clear(monkeypatch, capsys):
 
 
 def test_plain_header_has_no_underline_colour_code(capsys):
-    ui.console.print(ui.header_bar("Developer Agent", "/w", 60))
+    ui.console.print(ui.header_bar("Software Engineering", "/w", 60))
     assert "\x1b[58" not in capsys.readouterr().err

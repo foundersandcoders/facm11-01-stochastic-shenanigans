@@ -304,7 +304,7 @@ def header_bar(profile, path, width):
     background, with a thin bottom border (an underline) in the boxes' border
     blue, flush against the text:
 
-         QA Harness: Developer Agent                 Path: /workspace
+         QA Harness: Software Engineering            Path: /workspace
          ‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾‾ (underline)
 
     Title on the left, path on the right (shortened from the left if it
@@ -516,7 +516,7 @@ def pick(options, title=None, hint=None, read=None, header_path=None):
     With header_path, the picker is a full screen with the header bar on top
     (no profile yet). It is redrawn several times a second from the current
     terminal size, so it adapts when the window is resized."""
-    title = title or _text("picker_title", "Choose")
+    title = title or _text("picker_title", "What is your role?")
     hint = hint or _text("picker_hint", "↑/↓ to move · Enter to choose")
     pointer = _symbol("pointer", "❯")
     index = 0

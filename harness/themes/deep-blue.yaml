@@ -139,8 +139,8 @@ text:
   welcome_title:          "Session"      # label above the welcome box
   loading:                "Loading QA Harness..."
   loading_tools:          "Connecting to your tools"
-  loading_switch:         "Switching to the {persona}"   # /use; {persona}: e.g. Developer Agent
-  picker_title:           "Who would you like to work with?"
+  loading_switch:         "Switching to {persona}"   # /use; {persona}: e.g. Software Engineering
+  picker_title:           "What is your role?"
   picker_hint:            "↑/↓ to move · Enter to choose"
   prompt_hint:            "Type your request and press Enter · /use to switch role · /exit to quit"
   thinking:               "Thinking…"

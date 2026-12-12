@@ -341,7 +341,7 @@ def test_persona_prompt_then_shared_rules_become_the_system_prompt(persona, syst
     own = (cli.PERSONAS_DIR / persona / "system_prompt.md").read_text(encoding="utf-8")
     shared = (cli.PERSONAS_DIR / "shared.md").read_text(encoding="utf-8")
     assert persona_texts(systems) == [prompt_for(persona)]
-    assert systems[0][0]["text"].startswith(f"# You are the {cli.PERSONAS[persona]}")
+    assert systems[0][0]["text"].startswith("# You are the ")  # the on-screen name (PERSONAS) may differ
     assert systems[0][0]["text"] == f"{own.rstrip()}\n\n{shared}"
     assert "## Missing tools" in systems[0][0]["text"]
 
@@ -363,7 +363,7 @@ def test_without_a_persona_a_menu_asks_by_number_or_name(answer, systems, agent,
 
     assert persona_texts(systems) == [prompt_for("dev")]
     assert agent.prompts == ["hi"]
-    assert "2. dev  Developer Agent" in capsys.readouterr().err
+    assert "2. dev  Software Engineering" in capsys.readouterr().err
 
 
 def test_ctrl_d_at_the_menu_quits(systems, monkeypatch):

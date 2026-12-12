@@ -39,7 +39,7 @@ from harness.tools import CombinedTools
 from harness.trace import NullTracer, Tracer, cleanup, default_trace_dir
 
 EXIT_OK, EXIT_ERROR, EXIT_INCOMPLETE = 0, 1, 3
-PERSONAS = {"qa": "QA Refinement Agent", "dev": "Developer Agent"}
+PERSONAS = {"qa": "Quality Assurance", "dev": "Software Engineering"}  # shorthand -> name shown
 PERSONAS_DIR = Path(__file__).parent / "personas"
 
 
@@ -307,7 +307,7 @@ def choose_persona(path=None):
         return ui.pick(list((key, label) for key, label in PERSONAS.items()), header_path=path)
     ui.show_header(path)
     names = list(PERSONAS)
-    ui.menu("Choose a persona:", PERSONAS.items())
+    ui.menu(ui.wording("picker_title", "What is your role?"), PERSONAS.items())
     while True:
         try:
             answer = input(f"Persona [1-{len(names)}]: ").strip().lower()
@@ -338,8 +338,8 @@ def converse(agent, make_agent, path=None):
                     ui.redraw_last_view()
                     continue
             if persona in PERSONAS:
-                with ui.loading() as step:  # "Switching to the <persona>", at least 2 s
-                    step(ui.wording("loading_switch", "Switching to the {persona}", persona=PERSONAS[persona]))
+                with ui.loading() as step:  # "Switching to <role>", at least 2 s
+                    step(ui.wording("loading_switch", "Switching to {persona}", persona=PERSONAS[persona]))
                     agent = make_agent(persona)  # fresh history and tools: personas never share one
                 ui.show_info()  # clears the screen: one banner, one info box
             else:
