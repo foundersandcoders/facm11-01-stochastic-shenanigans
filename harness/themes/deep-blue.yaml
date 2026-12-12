@@ -8,6 +8,7 @@ name: deep-blue
 terminal:
   background: "#0a1f44"
   foreground: "#a9d6ff"
+  cursor:     pointer      # the blinking text cursor; a palette name or a colour
 
 # Named colours. Use these names in the styles below, e.g. "bold accent".
 palette:
@@ -18,6 +19,7 @@ palette:
   success: "#7ee2a8"
   warning: "#ffcc66"
   error:   "#ff7a7a"
+  pointer: "#ffffff"   # picker pointer (❯) and text cursor: must stand out on the background
 
 # Rich style strings: colours, palette names, bold, dim, italic, underline,
 # blink, "on <colour>" for a background. https://rich.readthedocs.io/en/stable/style.html
@@ -45,7 +47,7 @@ styles:
   # Persona picker (and the numbered menu used when arrow keys aren't available)
   picker.title:      "bold strong"
   picker.border:     "accent"
-  picker.pointer:    "blink bold accent"
+  picker.pointer:    "blink bold pointer"
   picker.selected:   "bold strong"
   picker.option:     "text"
   picker.key:        "muted"

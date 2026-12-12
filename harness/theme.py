@@ -30,7 +30,7 @@ THEMES_DIR = Path(__file__).parent / "themes"
 DEFAULT = "deep-blue"
 ENV_VAR = "QA_HARNESS_THEME"
 KEYS = {"name", "terminal", "palette", "styles", "symbols", "spinner", "code_theme", "text"}
-TERMINAL_KEYS = {"background", "foreground"}
+TERMINAL_KEYS = {"background", "foreground", "cursor"}
 
 
 class ThemeError(ValueError):

@@ -98,9 +98,9 @@ def test_theme_flag_is_accepted():
 
 def test_paint_sets_and_restores_the_window_colours(terminal):
     assert ui.paint_terminal() is True
-    assert terminal.getvalue() == "\x1b]10;#a9d6ff\x07\x1b]11;#0a1f44\x07"
+    assert terminal.getvalue() == "\x1b]10;#a9d6ff\x07\x1b]11;#0a1f44\x07\x1b]12;#ffffff\x07"
     ui.restore_terminal()
-    assert terminal.getvalue().endswith("\x1b]110\x07\x1b]111\x07")
+    assert terminal.getvalue().endswith("\x1b]110\x07\x1b]111\x07\x1b]112\x07")
 
 
 def test_painted_window_uses_the_theme_text_colour(terminal):
@@ -236,7 +236,7 @@ def test_picker_keys(tty, no_raw_mode, pressed, chosen):
 def test_picker_shows_a_box_with_a_blinking_pointer(tty, no_raw_mode, capsys):
     ui.pick(OPTIONS, read=keys("enter"))
     err = capsys.readouterr().err
-    assert "Who would you like to work with?" in err and "❯" in err and "\x1b[1;5;38;2;95;215;255m❯" in err  # bold + blink (5) + accent
+    assert "Who would you like to work with?" in err and "❯" in err and "\x1b[1;5;38;2;255;255;255m❯" in err  # bold + blink (5) + white pointer
 
 
 @pytest.mark.parametrize(

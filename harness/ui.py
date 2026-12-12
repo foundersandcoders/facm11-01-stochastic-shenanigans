@@ -41,8 +41,8 @@ _info = []  # (label, value) rows waiting for show_info()
 _reply = None  # the Reply being shown, if any
 
 # OSC escape codes understood by xterm-compatible terminals (incl. Windows Terminal).
-_SET_FG, _SET_BG = "\x1b]10;{}\x07", "\x1b]11;{}\x07"
-_RESET_COLOURS = "\x1b]110\x07\x1b]111\x07"
+_SET_FG, _SET_BG, _SET_CURSOR = "\x1b]10;{}\x07", "\x1b]11;{}\x07", "\x1b]12;{}\x07"
+_RESET_COLOURS = "\x1b]110\x07\x1b]111\x07\x1b]112\x07"
 
 
 # --- consoles and theme -----------------------------------------------------
@@ -132,6 +132,8 @@ def paint_terminal():
         codes += _SET_FG.format(colours["foreground"])
     if "background" in colours:
         codes += _SET_BG.format(colours["background"])
+    if "cursor" in colours:
+        codes += _SET_CURSOR.format(colours["cursor"])
     _write_terminal(codes)
     _painted = True
     atexit.register(restore_terminal)
