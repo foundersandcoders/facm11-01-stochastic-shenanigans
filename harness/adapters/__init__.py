@@ -16,12 +16,14 @@ results.
     area         variable                       default   cached
     references   QA_HARNESS_REFERENCE_SOURCE    local     no (files already on disk)
     dependencies QA_HARNESS_DEPENDENCY_WATCHER  default   no ("already seen" is state)
+    mutation     QA_HARNESS_MUTATION_RUNNER     stryker   yes, by file contents, until they change
 """
 
 import os
 from dataclasses import dataclass, field
 from typing import Callable
 
+from harness.adapters import mutation
 from harness.adapters.dependencies import DefaultWatcher
 from harness.adapters.references import LocalReferences
 from harness.cache import DiskCache, cache_enabled, make_key
@@ -55,6 +57,17 @@ class Area:
 AREAS = {
     "references": Area("QA_HARNESS_REFERENCE_SOURCE", "local", {"local": LocalReferences}),
     "dependencies": Area("QA_HARNESS_DEPENDENCY_WATCHER", "default", {"default": DefaultWatcher}),
+    "mutation": Area(
+        "QA_HARNESS_MUTATION_RUNNER",
+        "stryker",
+        {"stryker": mutation.StrykerRunner},
+        Policy(
+            {"run": None},  # kept until the code, tests, config or lockfile change
+            key_inputs=mutation.key_inputs,
+            encode=lambda report: report.to_dict(),
+            decode=mutation.MutationReport.from_dict,
+        ),
+    ),
 }
 
 

@@ -19,7 +19,8 @@
     "test:component": "vitest run --project component",
     "test:e2e": "playwright test",
     "coverage": "vitest run --coverage",
-    "qa": "npm run lint && npm run coverage && npm run test:e2e"
+    "qa": "npm run lint && npm run coverage && npm run test:e2e",
+    "mutate": "stryker run"
   },
   "dependencies": {
     "express": "^5.1.0",
@@ -31,6 +32,8 @@
     "@eslint/js": "^9.0.0",
     "@fast-check/vitest": "0.6.2",
     "@playwright/test": "1.66.0",
+    "@stryker-mutator/core": "10.1.1",
+    "@stryker-mutator/vitest-runner": "10.1.1",
     "@vitejs/plugin-react": "5.2.0",
     "@vitest/browser": "5.1.2",
     "@vitest/browser-playwright": "5.1.2",

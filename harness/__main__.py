@@ -33,6 +33,7 @@ from harness.cache import CachedTools, DiskCache, cache_enabled, tool_policy
 from harness.describe import describe
 from harness.files import FileTools
 from harness.mcp import build_toolbox
+from harness.mutation_tools import MutationTools
 from harness.shell import ShellTools
 from harness.skills import SKILLS_DIR, SkillTools, render_index
 from harness.skills import load as load_skills
@@ -93,7 +94,8 @@ def new_agent(persona, toolbox=None, gate=GatedTools, files=None, tracer=NullTra
     ui.info("skills", f"available: {names or 'none'}", "Skills", ", ".join(names) or "none")
     others = ", ".join(key for key in PERSONAS if key != persona)
     ui.info("persona", None, "Switch role", f"type /use  (or /use {others})")
-    provider = CombinedTools(SkillTools(skills), files, shell, toolbox)
+    mutation = MutationTools(files.root) if persona == "dev" and files is not None else None
+    provider = CombinedTools(SkillTools(skills), files, shell, mutation, toolbox)
     policy = tool_policy(getattr(toolbox, "servers", ()))
     if policy and cache_enabled():  # read-only lookups (docs) come from the cache when they can
         provider = CachedTools(provider, DiskCache(), policy)

@@ -23,6 +23,7 @@ tools:
   load_template:         "Open the “{name}” template"
   load_reference:        "Read the “{name}” reference"
   bash:                  "Run a terminal command"
+  mutation_report:       "Run mutation tests on {files}"
   jira_get_issue:        "Look up {issue_key}"
   jira_search:           "Search for issues"
   jira_create_issue:     "Create a new {issue_type} in {project_key}"

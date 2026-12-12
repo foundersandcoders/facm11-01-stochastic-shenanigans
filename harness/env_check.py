@@ -36,6 +36,7 @@ OPTIONAL = {
     "QA_HARNESS_CACHE_DIR": "where tool results are cached (default: $XDG_CACHE_HOME/qa_harness/cache)",
     "QA_HARNESS_CACHE": "off: don't cache tool results",
     "QA_HARNESS_DEPENDENCY_WATCHER": "how new packages and MCP servers are found (default: default)",
+    "QA_HARNESS_MUTATION_RUNNER": "which mutation tester mutation_report uses (default: stryker)",
     "QA_HARNESS_REFERENCE_SOURCE": "where skills' reference documents come from (default: local, docs/reference/)",
     "QA_HARNESS_DOCS_PREWARM": "1: look up docs for new integrations at start-up (spends Context7 calls)",
     "QA_HARNESS_THEME": "colour theme: a bundled name or a .yaml file",
