@@ -3,8 +3,8 @@
 #   1. instantly: the theme's window colours (cream by default), centred "Loading QA Harness..."
 #   2. qa_harness starts behind it (tools connect; at least 2 s from opening),
 #      then shows the persona picker
-#   3. after /exit you're at a normal prompt, still themed; `cd` out of the
-#      repo restores the terminal's own colours
+#   3. after /exit or Ctrl-D you're at a normal prompt in the terminal's own
+#      colours (the theme isn't put back at later prompts)
 #   4. typing `qa_harness` again starts it the same way (cleared, loading
 #      screen, role picker), using this checkout's harness
 #
@@ -51,12 +51,12 @@ _qa_theme_draw_frame() {   # $1 width/text pairs from the cache: centred like qa
 }
 
 _qa_theme_launch() {   # clear everything, loading screen at once, then qa_harness (picker)
-    local since frame=()
+    local since frame=() codes=""
     since="$(date +%s.%N)"
     [ -s "$_qa_theme_cache" ] || _qa_theme_refresh_cache   # first time ever: build it
     [ -s "$_qa_theme_cache" ] && mapfile -t frame < "$_qa_theme_cache"
-    [ -z "${NO_COLOR:-}" ] && _qa_theme_codes="${frame[0]:-}"
-    printf '%s' "$_qa_theme_codes"
+    [ -z "${NO_COLOR:-}" ] && codes="${frame[0]:-}"
+    printf '%s' "$codes"
     printf '\033[H\033[2J\033[3J'   # clear the screen and the scrollback
     if [ "${#frame[@]}" -ge 5 ] && [ -z "${NO_COLOR:-}" ]; then
         _qa_theme_draw_frame "${frame[1]}" "${frame[2]}" "${frame[3]}" "${frame[4]}"
@@ -66,8 +66,13 @@ _qa_theme_launch() {   # clear everything, loading screen at once, then qa_harne
     fi
     local status=$?
     printf '\033[?1049l\033[?25h'   # make sure we're back on the main screen
+    # Leaving QA Harness gives the terminal its own colours back, and they stay
+    # (qa_harness resets them too; this covers a crash or kill). Colours-only
+    # terminals (QA_HARNESS_AUTOSTART=off) never get here, so they stay themed.
+    [ -n "$codes" ] && printf '\033]110\007\033]111\007\033]112\007'
+    _qa_theme_codes=""
+    _qa_theme_on=0
     _qa_theme_refresh_cache   # pick up theme changes for next time
-    [ -z "${NO_COLOR:-}" ] && [ -s "$_qa_theme_cache" ] && { mapfile -t frame < "$_qa_theme_cache"; _qa_theme_codes="${frame[0]:-}"; }
     return $status
 }
 
@@ -94,7 +99,7 @@ _qa_theme_prompt() {
                     [ -z "${NO_COLOR:-}" ] && [ -s "$_qa_theme_cache" ] && _qa_theme_codes="$(head -n 1 "$_qa_theme_cache")"
                 fi
             fi
-            # At every prompt, so the theme comes back after qa_harness resets it on exit.
+            # Colours-only terminals (QA_HARNESS_AUTOSTART=off): keep the theme at every prompt.
             if [ -n "$_qa_theme_codes" ]; then
                 printf '%s' "$_qa_theme_codes"
                 _qa_theme_on=1

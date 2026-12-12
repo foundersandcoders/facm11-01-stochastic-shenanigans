@@ -53,6 +53,7 @@ from harness.ui.components.input_box import (  # noqa: F401
     input_box,
     input_box_width,
     read_in_box,
+    rows_added_by_rewrap,
     word_wrap_padding,
 )
 from harness.ui.components.loading import (  # noqa: F401
