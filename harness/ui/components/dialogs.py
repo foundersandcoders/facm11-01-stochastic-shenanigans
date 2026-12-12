@@ -13,23 +13,23 @@ from harness.ui.components import box, status
 
 def approve(description, name, arguments):
     """Ask whether to run a tool call. True only for an explicit yes (for a
-    dangerous action: `yes` typed in full). Raises EOFError / KeyboardInterrupt."""
+    dangerous action: `yes` typed in full). Ctrl-D and Ctrl-C decline."""
     if state.is_plain():
         status.status("approve", description.sentence + (" (cannot be undone)" if description.dangerous else ""))
         state.screen.console.print(json.dumps(arguments, indent=2, ensure_ascii=False), markup=False, soft_wrap=True)
         question = "Type 'yes' to run this tool: " if description.dangerous else "Run this tool? [y/N] "
-        return _accepted(input(question), description.dangerous)
+        return _accepted(ask.answer(question), description.dangerous)
 
     state.screen.console.print()
     state.screen.console.print(_approval_box(description))
     key = "approval_danger_prompt" if description.dangerous else "approval_prompt"
     question = state._text(key, "Type yes to confirm: " if description.dangerous else "Allow this? ")
     while True:
-        answer = ask.styled_input(Text(question, style="approval.prompt"), history=False).strip().lower()
-        if answer in {"d", "details"}:
+        typed = ask.answer(question)
+        if typed in {"d", "details"}:
             _show_details(name, arguments)
             continue
-        return _accepted(answer, description.dangerous)
+        return _accepted(typed, description.dangerous)
 
 
 def show_env_problems(report):
@@ -57,15 +57,9 @@ def show_env_problems(report):
 def confirm_exit():
     """Ask before leaving, because the conversation history will be lost.
     True to leave: y/yes, or Ctrl-D again. Ctrl-C or anything else stays."""
-    yes = {"y", "yes"}
+    plain_question = "Exit and lose this conversation's history? [y/N] "
     if state.is_plain():
-        try:
-            return input("Exit and lose this conversation's history? [y/N] ").strip().lower() in yes
-        except EOFError:
-            return True
-        except KeyboardInterrupt:
-            status.blank()
-            return False
+        return ask.answer(plain_question, on_eof="y", on_interrupt="n") in {"y", "yes"}
     state.screen.console.print()
     state.screen.console.print(box.Boxed(
         Group(
@@ -76,14 +70,8 @@ def confirm_exit():
         state._text("exit_title", "Leave QA Harness?"),
         border="approval.danger.border", label="box.label.danger", tab="box.tab.danger",
     ))
-    try:
-        answer = ask.styled_input(Text(state._text("exit_prompt", "Exit? "), style="approval.prompt"), history=False)
-    except EOFError:
-        return True
-    except KeyboardInterrupt:
-        status.blank()
-        return False
-    return answer.strip().lower() in yes
+    typed = ask.answer(state._text("exit_prompt", "Exit? "), plain_question, on_eof="y", on_interrupt="n")
+    return typed in {"y", "yes"}
 
 
 def _accepted(answer, dangerous):

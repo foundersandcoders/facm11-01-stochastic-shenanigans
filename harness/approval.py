@@ -84,11 +84,7 @@ def ask_in_terminal(name, arguments):
     """Describe the call in plain English (from its real arguments) and ask.
     Anything but yes declines; dangerous actions need `yes` typed in full."""
     with ui.paused():
-        try:
-            approved = ui.approve(describe(name, arguments), name, arguments)
-        except (EOFError, KeyboardInterrupt):
-            ui.blank()
-            approved = False
+        approved = ui.approve(describe(name, arguments), name, arguments)  # Ctrl-D / Ctrl-C decline
         if not approved:
             ui.note("approval_declined", "Cancelled. Nothing was changed.")
         return approved

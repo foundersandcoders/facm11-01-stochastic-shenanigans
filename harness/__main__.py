@@ -21,13 +21,11 @@ from datetime import datetime
 from pathlib import Path
 
 import anthropic
-
 from dotenv import dotenv_values, find_dotenv, load_dotenv
 from rich_argparse import RichHelpFormatter
 
-from harness import env_check
+from harness import env_check, ui
 from harness import theme as themes
-from harness import ui
 from harness.agent import MODEL, Agent
 from harness.approval import GatedTools, ask_in_terminal
 from harness.describe import describe

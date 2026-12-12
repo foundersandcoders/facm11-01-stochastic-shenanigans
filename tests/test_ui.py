@@ -1633,3 +1633,36 @@ def test_live_screen_draws_straight_away(tty, capsys):
     with ui.render.live_screen(lambda: Text("drawn at once"), ui.screen.console, auto_refresh=False):
         pass
     assert "drawn at once" in capsys.readouterr().err
+
+
+# --- one-line questions (harness/ui/ask.py) ------------------------------------------------------
+
+
+def test_answer_is_trimmed_and_lower_cased(monkeypatch):
+    monkeypatch.setattr("builtins.input", lambda prompt="": "  YES ")
+    assert ui.ask.answer("Allow this? ") == "yes"
+
+
+@pytest.mark.parametrize("error, expected", [(EOFError, "on-eof"), (KeyboardInterrupt, "on-interrupt")])
+def test_ctrl_d_and_ctrl_c_give_each_question_its_own_answer(monkeypatch, capsys, error, expected):
+    def press(prompt=""):
+        raise error
+
+    monkeypatch.setattr("builtins.input", press)
+    assert ui.ask.answer("Q? ", on_eof="on-eof", on_interrupt="on-interrupt") == expected
+    assert capsys.readouterr().err == "\n"  # a blank line, so what follows starts fresh
+
+
+def test_plain_mode_uses_the_plain_question(monkeypatch):
+    seen = []
+    monkeypatch.setattr("builtins.input", lambda prompt="": seen.append(prompt) or "n")
+    ui.ask.answer("Exit? ", plain_question="Exit and lose this conversation's history? [y/N] ")
+    assert seen == ["Exit and lose this conversation's history? [y/N] "]
+
+
+def test_ctrl_d_declines_an_approval(monkeypatch):
+    def eof(prompt=""):
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", eof)
+    assert ask_in_terminal(*STOS_9) is False
