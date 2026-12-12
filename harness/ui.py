@@ -675,8 +675,18 @@ def styled_input(prompt, history=True):
     return answer
 
 
+INPUT_MIN_WIDTH = 60  # the input box: at least this wide, at most BUBBLE_WIDTH of the window
 _rows_above_input = 0  # rows ask_prompt printed above the input row
 _rows_below_input = 0  # rows below it (the box's bottom edge)
+
+
+def input_box_width(total):
+    """As wide as the tip header needs, at least INPUT_MIN_WIDTH, at most the
+    bubbles' share of the window (and never wider than the window)."""
+    hint = _text("prompt_hint")
+    header = Text(f" {_symbol('tip_icon', '💡')} {hint} ").cell_len + 2 if hint else 0
+    widest = max(INPUT_MIN_WIDTH, int(total * BUBBLE_WIDTH))
+    return min(total, max(INPUT_MIN_WIDTH, min(header, widest)))
 
 
 def input_box(width):
@@ -709,7 +719,7 @@ def ask_prompt():
     global _rows_above_input, _rows_below_input
     if is_plain():
         return input("\n> ")
-    above, row, below = input_box(console.size.width)
+    above, row, below = input_box(input_box_width(console.size.width))
     console.print()
     for line in above + [row] + below:
         console.print(line, soft_wrap=True)

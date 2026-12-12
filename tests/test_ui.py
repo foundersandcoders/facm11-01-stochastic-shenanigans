@@ -1444,3 +1444,17 @@ def test_input_box_without_a_tip(tmp_path):
     ui.use_theme(themes.load(str(path), env={}))
     above, row, below = ui.input_box(60)
     assert len(above) == 1 and len(below) == 1  # just the top edge, no header or divider
+
+
+
+@pytest.mark.parametrize("total, expected", [(200, 60), (100, 60), (70, 60), (50, 50)])
+def test_input_box_is_narrow(total, expected):
+    ui.use_theme(themes.default())
+    assert ui.input_box_width(total) == expected  # fits the tip (min 60), never wider than the window
+
+
+def test_long_tip_widens_the_box_up_to_the_bubble_width(tmp_path):
+    path = tmp_path / "t.yaml"
+    path.write_text("text:\n  prompt_hint: '" + "word " * 30 + "'\n", encoding="utf-8")
+    ui.use_theme(themes.load(str(path), env={}))
+    assert ui.input_box_width(100) == 80  # capped at 80% of the window
