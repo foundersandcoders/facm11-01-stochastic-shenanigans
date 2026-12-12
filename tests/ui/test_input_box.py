@@ -80,7 +80,7 @@ def test_typing_area_wraps_inside_the_box():
     app = ui.input_app(60, input=None, output=DummyOutput())
     typing = app.layout.current_window
     assert typing.wrap_lines() is True  # wraps instead of running past the border
-    assert typing.width == 56  # between "│ " and " │" of a 60-column box
+    assert typing.preferred_width(200).preferred == 56  # between "│ " and " │" of a 60-column box
 
 
 def test_wrapped_lines_indent_under_the_text():
@@ -150,3 +150,61 @@ def test_bubble_icons_can_be_turned_off(tmp_path, tty, capsys):
     ui.show_user_message("hi")
     assert "┌─ You ─" in plain_lines(capsys.readouterr().err)[1]
     assert ui.Reply("Quality Assurance")._bubble_title() == "Quality Assurance"
+
+
+def _box_on(columns):
+    """An input box drawn on a fake terminal `columns` wide; returns (app, size, written)."""
+    import asyncio
+    import io
+
+    from prompt_toolkit.data_structures import Size
+    from prompt_toolkit.input import create_pipe_input
+    from prompt_toolkit.output.vt100 import Vt100_Output
+
+    size = [Size(rows=30, columns=columns)]
+    written = io.StringIO()
+    output = Vt100_Output(written, lambda: size[0], term="xterm-256color")
+
+    async def run(resize_to):
+        with create_pipe_input() as pipe:
+            app = ui.input_app(input=pipe, output=output)
+            task = asyncio.ensure_future(app.run_async())
+            await asyncio.sleep(0.1)
+            before = written.getvalue()
+            written.seek(0), written.truncate()
+            size[0] = Size(rows=30, columns=resize_to)
+            app._on_resize()  # what prompt_toolkit's SIGWINCH handler calls
+            await asyncio.sleep(0.1)
+            after = written.getvalue()
+            app.exit(result="")
+            await task
+            return before, after
+
+    return lambda resize_to: asyncio.run(run(resize_to))
+
+
+def _box_rows(written):
+    """The box's rows as plain text (escape codes removed), from what was written after the last erase."""
+    import re
+
+    plain = re.sub(r"\x1b\[[0-9;?]*[A-Za-z]", "", written.split("\x1b[J")[-1])
+    return [row for row in plain.split("\r\n") if row.strip()]
+
+
+def test_box_follows_the_window_width():
+    from rich.cells import cell_len
+
+    ui.use_theme(themes.default())
+    before, after = _box_on(120)(45)
+    assert {cell_len(row) for row in _box_rows(before)} == {60}  # the narrow box (fits the tip)
+    assert {cell_len(row) for row in _box_rows(after)} == {45}  # redrawn to fit the narrower window
+
+
+def test_resizing_narrower_than_the_box_erases_the_rewrapped_rows():
+    ui.use_theme(themes.default())
+    _before, after = _box_on(120)(50)
+    # The box was 60 wide: the terminal re-wraps its top edge, tip and divider
+    # (rows 1-3 above the typing row) into two rows each, so move up 3 more
+    # before prompt_toolkit's own erase (4 rows: back to the blank top row).
+    assert after.startswith("\x1b[3A\x1b[7D\x1b[4A\x1b[J")
+

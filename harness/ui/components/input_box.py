@@ -70,14 +70,17 @@ def word_wrap_padding(text, width, cwidth=None):
 
 def _word_wrap_processor(width):
     """A prompt_toolkit processor that applies word_wrap_padding to the typing
-    area, mapping cursor positions across the added spaces."""
+    area, mapping cursor positions across the added spaces. `width` is a number
+    or a function returning one (the box follows the window's width)."""
     from prompt_toolkit.formatted_text.utils import fragment_list_to_text
     from prompt_toolkit.layout.processors import Processor, Transformation
+
+    current = width if callable(width) else (lambda: width)
 
     class WordWrap(Processor):
         def apply_transformation(self, ti):
             text = fragment_list_to_text(ti.fragments)
-            padding = word_wrap_padding(text, width)
+            padding = word_wrap_padding(text, current())
             if not padding:
                 return Transformation(ti.fragments)
             fragments, index = [], 0
@@ -104,13 +107,63 @@ def _word_wrap_processor(width):
     return WordWrap()
 
 
-def input_app(width, input=None, output=None):
+def rows_added_by_rewrap(lengths, cursor_x, columns):
+    """How many more rows a drawing takes up above the cursor after the window
+    narrows to `columns`, in terminals that re-wrap long lines on resize (VS
+    Code, Cursor, Windows Terminal, iTerm2, GNOME...). `lengths` are the widths
+    of the rows drawn above the cursor's row; `cursor_x` is its column. A row
+    wider than the window becomes several rows, and so does the cursor's own
+    row if the cursor is past the new edge. 0 when everything still fits."""
+    if columns <= 0:
+        return 0
+    extra = sum(max(0, -(-length // columns) - 1) for length in lengths)
+    return extra + cursor_x // columns
+
+
+def _drawn_width(row):
+    """Columns a prompt_toolkit screen row puts on the terminal: up to its last
+    visible character (plain trailing spaces aren't written)."""
+    ends = [x + cell.width for x, cell in row.items() if cell.char != " " or "bg:" in cell.style]
+    return max(ends, default=0)
+
+
+def _rewrap_rows(renderer, columns):
+    """rows_added_by_rewrap for what `renderer` drew last (0 before the first draw)."""
+    screen, cursor = renderer._last_screen, renderer._cursor_pos
+    if screen is None:
+        return 0
+    lengths = [_drawn_width(screen.data_buffer[y]) for y in range(cursor.y)]
+    return rows_added_by_rewrap(lengths, cursor.x, columns)
+
+
+def _resize_safe_application():
+    """prompt_toolkit's Application, but a window resize doesn't leave copies of
+    the box behind. On resize prompt_toolkit moves the cursor up as many rows
+    as it drew and erases from there. When the window narrows, though, many
+    terminals re-wrap the rows that no longer fit, so the box now takes up
+    more rows and the erase starts too low: each resize step left another copy
+    of the box. So first move up past the rows the re-wrap added."""
+    from prompt_toolkit.application import Application
+
+    class ResizeSafeApplication(Application):
+        def _on_resize(self):
+            extra = _rewrap_rows(self.renderer, self.output.get_size().columns)
+            if extra:
+                self.output.cursor_up(extra)
+            super()._on_resize()
+
+    return ResizeSafeApplication
+
+
+def input_app(width=None, input=None, output=None):
     """The input box as a small inline prompt_toolkit app: the top edge, the tip
     header and divider, the typing area between the side borders (it wraps at
     the box's inner edge and the box grows), and the bottom edge. Enter returns
     the text; Ctrl-D on an empty line raises EOFError; Ctrl-C KeyboardInterrupt.
-    What it drew is erased when it finishes."""
-    from prompt_toolkit.application import Application
+    What it drew is erased when it finishes. Without `width` the box follows
+    the window: it's redrawn at input_box_width() of the window's new width
+    whenever the window is resized."""
+    from prompt_toolkit.application import get_app
     from prompt_toolkit.buffer import Buffer
     from prompt_toolkit.history import InMemoryHistory
     from prompt_toolkit.key_binding import KeyBindings, merge_key_bindings
@@ -120,7 +173,20 @@ def input_app(width, input=None, output=None):
 
     if state.screen.history is None:
         state.screen.history = InMemoryHistory()
-    above, _row, below = input_box(width)
+
+    def box_width():
+        return width or input_box_width(get_app().output.get_size().columns)
+
+    drawn = {}  # box width -> (rows above the typing row, rows below), as fragments
+
+    def rows(w):
+        if w not in drawn:
+            drawn.clear()
+            above, _row, below = input_box(w)
+            drawn[w] = ([render.pt_fragments(t) for t in above], [render.pt_fragments(t) for t in below])
+        return drawn[w]
+
+    above, _row, below = input_box(width or INPUT_MIN_WIDTH)  # only how many rows there are matters here
     shape = state.current_theme().box
     border = render.pt_style("input.border")
     buffer = Buffer(history=state.screen.history, multiline=False)
@@ -131,13 +197,18 @@ def input_app(width, input=None, output=None):
     def prefix(line, wrap_count):
         return first if line == 0 and wrap_count == 0 else indent
 
-    def line(text):
-        return Window(FormattedTextControl(render.pt_fragments(text)), height=1, width=width, dont_extend_width=True)
+    def line(part, index):
+        return Window(
+            FormattedTextControl(lambda: rows(box_width())[part][index]),
+            height=1, width=box_width, dont_extend_width=True,
+        )
 
-    text_width = width - 4 - label.cell_len  # columns for your text on each line
+    def text_width():  # columns for your text on each line
+        return max(1, box_width() - 4 - label.cell_len)
+
     typing = Window(
         BufferControl(buffer=buffer, input_processors=[_word_wrap_processor(text_width)]),
-        wrap_lines=True, get_line_prefix=prefix, width=width - 4, dont_extend_height=True,
+        wrap_lines=True, get_line_prefix=prefix, width=lambda: max(1, box_width() - 4), dont_extend_height=True,
     )
     row = VSplit([
         Window(char=shape.mid_left, width=1, style=border), Window(char=" ", width=1), typing,
@@ -161,17 +232,19 @@ def input_app(width, input=None, output=None):
     def _interrupt(event):
         event.app.exit(exception=KeyboardInterrupt())
 
-    return Application(
-        layout=Layout(HSplit([Window(height=1)] + [line(t) for t in above] + [row] + [line(t) for t in below]),
-                      focused_element=typing),
+    tops = [line(0, i) for i in range(len(above))]
+    bottoms = [line(1, i) for i in range(len(below))]
+    return _resize_safe_application()(
+        layout=Layout(HSplit([Window(height=1)] + tops + [row] + bottoms), focused_element=typing),
         key_bindings=merge_key_bindings([load_key_bindings(), bindings]),
         full_screen=False, erase_when_done=True, input=input, output=output,
     )
 
 
 def read_in_box():
-    """Run the input box and return what was typed."""
-    return input_app(input_box_width(state.screen.console.size.width)).run()
+    """Run the input box and return what was typed. The box follows the
+    window's width, so a resize redraws it to fit."""
+    return input_app().run()
 
 
 def ask_prompt():
