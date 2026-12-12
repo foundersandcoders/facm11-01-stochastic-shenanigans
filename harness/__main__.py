@@ -249,7 +249,7 @@ def session(args, persona, one_shot, prompt, tracer):
             def make_agent(persona):
                 return new_agent(persona, toolbox, gate, files, tracer, shell)
 
-            step(ui.wording("loading_agent", "Getting the {persona} ready").format(persona=PERSONAS[persona]))
+            step(ui.wording("loading_agent", "Getting the {persona} ready", persona=PERSONAS[persona]))
             agent = make_agent(persona)
         ui.show_info()
         if one_shot:

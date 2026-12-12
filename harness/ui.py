@@ -107,9 +107,22 @@ def _text(key, default=""):
     return current_theme().text.get(key, default)
 
 
-def wording(key, default=""):
-    """A piece of wording from the theme's `text:` section."""
-    return _text(key, default)
+def wording(key, default="", **values):
+    """A piece of wording from the theme's `text:` section, with {placeholders}
+    filled from `values`. Never raises for a theme typo: an unknown placeholder
+    is left as typed, and text with stray braces is shown unchanged."""
+    text = str(_text(key, default))
+    if not values:
+        return text
+
+    class Keep(dict):
+        def __missing__(self, name):
+            return "{" + name + "}"
+
+    try:
+        return text.format_map(Keep(values))
+    except (ValueError, IndexError, AttributeError):  # e.g. "50% {done" or "{0}"
+        return text
 
 
 def _symbol(key, default):

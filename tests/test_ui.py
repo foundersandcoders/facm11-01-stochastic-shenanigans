@@ -517,3 +517,20 @@ def test_without_a_height_rich_screen_would_not_centre_vertically():
     content doesn't get the screen height, so it sits on the top row."""
     rows = screen_lines(Screen(ui.loading_screen()), 80, 24)
     assert "Loading QA Harness..." in rows[0]
+
+
+@pytest.mark.parametrize(
+    "template, expected",
+    [
+        ("Getting the {persona} ready", "Getting the Developer Agent ready"),
+        ("Briefing {persona} for {project}", "Briefing Developer Agent for {project}"),  # unknown kept
+        ("Almost there {", "Almost there {"),  # stray brace shown as typed
+        ("Step {0}", "Step {0}"),
+        ("No placeholders", "No placeholders"),
+    ],
+)
+def test_wording_placeholders_never_crash(tmp_path, template, expected):
+    path = tmp_path / "t.yaml"
+    path.write_text(f"text:\n  loading_agent: {template!r}\n", encoding="utf-8")
+    ui.use_theme(themes.load(str(path), env={}))
+    assert ui.wording("loading_agent", persona="Developer Agent") == expected
