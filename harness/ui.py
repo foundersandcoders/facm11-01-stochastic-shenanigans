@@ -21,6 +21,7 @@ import sys
 import time
 from contextlib import contextmanager
 
+from rich import box as rich_box
 from rich.align import Align
 from rich.console import Console, Group
 from rich.live import Live
@@ -674,6 +675,21 @@ def styled_input(prompt, history=True):
     return answer
 
 
+def tip_box(text):
+    """A one-row alert: rounded box, a "💡 Tip" label on a light-blue background,
+    then the tip text with no background.
+
+        ╭──────────────────────────────────────────────────╮
+        │  💡 Tip   Type your request and press Enter ...  │
+        ╰──────────────────────────────────────────────────╯
+    """
+    label = f" {_symbol('tip_icon', '💡')} {_text('tip_label', 'Tip')} "
+    return Panel(
+        Text.assemble((label, "tip.label"), "  ", (text, "tip.text")),
+        box=rich_box.ROUNDED, border_style="tip.border", expand=False, padding=(0, 1),
+    )
+
+
 def ask_prompt():
     """Wait for the user's next request. Raises EOFError / KeyboardInterrupt like input()."""
     if is_plain():
@@ -681,7 +697,7 @@ def ask_prompt():
     console.print()
     hint = _text("prompt_hint")
     if hint:
-        console.print(Text(hint, style="prompt.hint"))
+        console.print(tip_box(hint))
     return styled_input(Text(f"{_symbol('prompt', '>')} ", style="prompt.label"))
 
 

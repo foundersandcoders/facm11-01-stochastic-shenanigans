@@ -1277,3 +1277,33 @@ def test_yes_no_answers_stay_out_of_the_history(tty, monkeypatch):
     length = ui.readline.get_current_history_length()
     assert ui.readline.get_history_item(length) == "find tickets ready for refinement"
     ui.readline.clear_history()
+
+
+
+# --- tip box ----------------------------------------------------------------------------------
+
+
+def test_tip_box_is_one_row_in_a_rounded_box():
+    ui.use_theme(themes.default())
+    rows = [r.rstrip() for r in screen_lines(ui.tip_box("Type your request and press Enter · /exit to quit"), 90, 3) if r.strip()]
+    assert len(rows) == 3  # one row of content
+    assert rows[0].startswith("╭") and rows[0].endswith("╮") and rows[2].startswith("╰") and rows[2].endswith("╯")
+    assert "💡 Tip" in rows[1] and rows[1].endswith("Type your request and press Enter · /exit to quit │")
+    from rich.cells import cell_len
+
+    assert cell_len(rows[0]) == cell_len(rows[1]) == cell_len(rows[2])  # the emoji is 2 cells wide: edges line up
+
+
+def test_tip_label_has_a_light_blue_background_and_the_text_none(tty, capsys):
+    ui.console.print(ui.tip_box("Type your request"))
+    row = capsys.readouterr().err.splitlines()[1]
+    assert "1;38;2;10;31;68;48;2;169;214;255m" in row  # bold dark text on light blue (the label)
+    after_label = row.split("Tip", 1)[1]
+    assert "Type your request" in after_label and "48;2" not in after_label  # tip text: no background
+
+
+def test_prompt_shows_the_tip_without_the_use_note(tty, monkeypatch, capsys):
+    monkeypatch.setattr("builtins.input", lambda prompt="": "hi")
+    ui.ask_prompt()
+    err = capsys.readouterr().err
+    assert "Tip" in err and "Type your request and press Enter · /exit to quit" in err and "/use" not in err
