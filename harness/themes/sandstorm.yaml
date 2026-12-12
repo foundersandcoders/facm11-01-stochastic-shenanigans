@@ -1,0 +1,181 @@
+# The default theme: sunset colours on cream, easy to read. It is always loaded first; any
+# other theme is merged on top of it, so a custom theme only needs the keys it
+# changes (see harness/themes/deep-blue.yaml for a dark one).
+# How to make your own: docs/cli-styling.md
+name: sandstorm
+
+# Whole-window colours for interactive sessions (restored on exit).
+# Set `terminal: null` in your theme to leave the terminal's own colours alone.
+terminal:
+  background: "#fdf5e6"    # cream
+  foreground: "#3d2230"    # plum-brown text
+  cursor:     pointer      # the blinking text cursor; a palette name or a colour
+
+# Named colours: a sunset palette (orange, coral, maroon, gold on cream), each
+# darkened just enough that text has at least 4.5:1 contrast on the window.
+palette:
+  text:    "#3d2230"   # body text: plum-brown (13.2:1)
+  accent:  "#a0601b"   # borders, titles, highlights: sunset orange (4.6:1)
+  muted:   "#77586a"   # secondary text, hints: dusky mauve (5.7:1)
+  strong:  "#24121c"   # emphasis and titles: deep plum (16.5:1)
+  success: "#3f6b2a"
+  warning: "#8a5a00"
+  error:   "#af210b"   # maroon (6.4:1)
+  pointer: "#ba4a4a"   # picker pointer (❯) and text cursor: coral (4.7:1)
+  banner:  "#ff992c"   # decorative sunset orange (not used for text)
+  ink:     "#3d2230"   # dark text, for light backgrounds
+  tip:     "#886843"   # the 💡 icon in the input box header: gold (4.7:1)
+
+# Rich style strings: colours, palette names, bold, dim, italic, underline,
+# blink, "on <colour>" for a background. https://rich.readthedocs.io/en/stable/style.html
+styles:
+  text:              "text"          # default text colour once the window is painted
+
+  # Status lines: [tag] message. status.<tag> overrides status.tag for one tag.
+  status.tag:        "bold accent"
+  status.message:    "text"
+  status.error:      "bold error"
+  status.stopped:    "bold warning"
+  status.theme:      "bold warning"
+  status.approve:    "bold accent"
+
+  # Header bar at the top after loading: "QA Harness: <profile>"  …  "Path: <path>"
+  # White text on the window's own background, with a thin bottom border (an
+  # underline, flush against the text) in the same blue as the boxes' borders.
+  header:            ""
+  header.title:      "bold strong"
+  header.path:       "strong"
+  header.border:     "accent"          # keep in step with box.border
+
+  # Boxes: the title has its own small box (white border, rounded top corners,
+  # no background) sitting on the box's top border line
+  box.border:        "accent"
+  box.tab:           "strong"          # the title box's border
+  box.label:         "bold strong"     # the title
+  box.tab.danger:    "error"           # delete-style approvals
+  box.label.danger:  "bold error"
+
+  # Welcome panel (who you're working with, skills, connections)
+  banner.title:      "bold accent"
+  banner.border:     "accent"
+  welcome.label:     "muted"
+  welcome.value:     "strong"
+
+  # Loading screen ("Loading QA Harness..." while tools start)
+  loading.text:      "bold strong"
+  loading.detail:    "italic muted"
+
+  # Persona picker (and the numbered menu used when arrow keys aren't available)
+  picker.title:      "bold strong"
+  picker.border:     "accent"
+  picker.pointer:    "blink bold pointer"
+  picker.selected:   "bold strong"
+  picker.option:     "text"
+  picker.key:        "muted"
+  picker.hint:       "italic muted"
+
+  # Waiting for your request: the input box (the tip as a header, a dividing line,
+  # then the row you type in after "💬 ❯")
+  prompt.label:      "bold accent"
+  input.border:      "accent"          # the input box and its dividing line
+  tip.label:         "bold tip"        # the 💡 icon in the input box header
+  tip.text:          "text"            # the tip text in the header
+
+  # Spinner while the agent thinks or runs a tool
+  spinner:           "accent"
+  spinner.text:      "italic text"
+
+  # Tool approval box
+  approval.border:   "accent"
+  approval.title:    "bold accent"
+  approval.action:   "bold strong"
+  approval.label:    "muted"
+  approval.value:    "text"
+  approval.hint:     "italic muted"
+  approval.prompt:   "bold accent"
+  approval.danger.border: "error"           # delete-style actions
+  approval.danger.title:  "bold error"
+  note:              "italic muted"     # e.g. "Cancelled. Nothing was changed."
+
+  # Chat bubbles: your messages on the left, the agent's replies on the right
+  bubble.user.border:  "accent"
+  bubble.user.title:   "bold strong"
+  bubble.user.text:    "strong"
+  bubble.agent.border: "accent"
+  bubble.agent.title:  "bold strong"
+
+  # The agent's answers (Markdown)
+  markdown.h1:          "bold accent"
+  markdown.h1.border:   "accent"
+  markdown.h2:          "bold accent"
+  markdown.h3:          "bold strong"
+  markdown.strong:      "bold strong"
+  markdown.em:          "italic text"
+  markdown.code:        "bold accent"
+  markdown.link:        "underline accent"
+  markdown.link_url:    "muted"
+  markdown.item.bullet: "bold accent"
+  markdown.item.number: "bold accent"
+  markdown.block_quote: "italic muted"
+  markdown.hr:          "muted"
+  markdown.table.border: "accent"      # tables in replies: borders and column dividers
+  markdown.table.header: "bold strong"
+
+  # --help (rich-argparse)
+  argparse.args:     "accent"
+  argparse.groups:   "bold strong"
+  argparse.metavar:  "warning"
+  argparse.prog:     "bold accent"
+  argparse.help:     "text"
+  argparse.text:     "text"
+  argparse.default:  "italic muted"
+
+# Pygments theme for code and JSON, made for light backgrounds.
+code_theme: friendly
+
+# Shape of every box: rounded_bottom (square top, rounded bottom corners),
+# square, rounded, heavy, double, ascii, minimal, ...
+box: rounded_bottom
+
+# Spinner shown while the agent works: any name from `python -m rich.spinner`.
+spinner: dots
+
+symbols:
+  pointer: "❯"       # in the persona picker
+  prompt:  "💬 ❯"    # before your request in the input box
+  tip_icon: "💡"     # in the input box header; any emoji or symbol, e.g. "ℹ"
+  bubble_user_icon:  "💬"   # before "You" on your message bubbles ("" for none)
+  bubble_agent_icon: "🤖"   # before the role's name on the agent's reply bubbles
+
+# Wording shown to the user.
+text:
+  banner_title:           "QA Harness"
+  header_title:           "QA Harness"   # header bar: "<header_title>: <profile>"
+  header_path:            "Path"         # header bar: "<header_path>: <folder>"
+  welcome_title:          "Session"      # label above the welcome box
+  loading:                "Loading QA Harness..."
+  loading_settings:       "Checking your settings"
+  loading_tools:          "Connecting to your tools"
+  env_title:              "Settings needed"          # missing required environment variables
+  env_intro:              "These environment variables are missing:"
+  env_steps:              "Add them to your .env file (see .env.example), then press {key} and type qa_harness to start again."   # {key}: Ctrl+D
+  loading_switch:         "Switching to {persona}"   # /use; {persona}: e.g. Software Engineering
+  logging_off:            "Logging off..."           # the same screen when leaving
+  logging_off_tools:      "Closing your tools"
+  picker_title:           "What is your role?"
+  picker_hint:            "↑/↓ to move · Enter to choose"
+  tip_label:              ""      # a word after the tip icon, e.g. "Tip" (none by default)
+  prompt_hint:            "Type your request and press Enter · /exit to quit"   # shown in the Tip box
+  thinking:               "Thinking…"
+  approval_title:         "Approval needed"
+  approval_hint:          "y yes · n no · d details"
+  approval_prompt:        "Allow this? "
+  approval_danger_hint:   "this can't be undone · type yes to confirm · d details"
+  approval_danger_prompt: "Type yes to confirm: "
+  approval_declined:      "Cancelled. Nothing was changed."
+  bubble_user:            "You"          # title of your chat bubbles (the agent's use the role's name)
+  bubble_continued:       "continued"    # agent bubble title after an approval: "<role> (continued)"
+  exit_title:             "Leave QA Harness?"                      # asked on /exit or Ctrl-D,
+  exit_warning:           "Your conversation history will be lost." # only when there is a conversation
+  exit_hint:              "Type y to confirm, or n to cancel."
+  exit_prompt:            "Exit? "

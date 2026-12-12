@@ -51,13 +51,13 @@ def test_status_has_no_escape_codes_when_not_a_terminal(capsys):
 def test_status_colours_the_tag_with_the_theme(tty, capsys):
     ui.status("error", "boom")
     err = capsys.readouterr().err
-    assert "\x1b[1;38;2;255;122;122m[error]" in err  # bold + palette "error" (#ff7a7a)
+    assert "\x1b[1;38;2;175;33;11m[error]" in err  # bold + palette "error" (#af210b)
     assert "boom" in err
 
 
 def test_unknown_tags_use_the_generic_tag_style(tty, capsys):
     ui.status("whatever", "x")
-    assert "\x1b[1;38;2;95;215;255m[whatever]" in capsys.readouterr().err  # bold accent
+    assert "\x1b[1;38;2;160;96;27m[whatever]" in capsys.readouterr().err  # bold accent
 
 
 def test_plain_turns_colour_off_even_in_a_terminal(tty, capsys):
@@ -101,14 +101,14 @@ def test_theme_flag_is_accepted():
 
 def test_paint_sets_and_restores_the_window_colours(terminal):
     assert ui.paint_terminal() is True
-    assert terminal.getvalue() == "\x1b]10;#a9d6ff\x07\x1b]11;#0a1f44\x07\x1b]12;#ffffff\x07"
+    assert terminal.getvalue() == "\x1b]10;#3d2230\x07\x1b]11;#fdf5e6\x07\x1b]12;#ba4a4a\x07"
     ui.restore_terminal()
     assert terminal.getvalue().endswith("\x1b]110\x07\x1b]111\x07\x1b]112\x07")
 
 
 def test_painted_window_uses_the_theme_text_colour(terminal):
     ui.paint_terminal()
-    assert ui.console.style == "#a9d6ff"
+    assert ui.console.style == "#3d2230"
 
 
 def test_no_paint_when_not_a_terminal(capsys):
@@ -240,7 +240,7 @@ def test_picker_keys(tty, no_raw_mode, pressed, chosen):
 def test_picker_shows_a_box_with_a_blinking_pointer(tty, no_raw_mode, capsys):
     ui.pick(OPTIONS, read=keys("enter"))
     err = capsys.readouterr().err
-    assert "What is your role?" in err and "❯" in err and "\x1b[1;5;38;2;255;255;255m❯" in err  # bold + blink (5) + white pointer
+    assert "What is your role?" in err and "❯" in err and "\x1b[1;5;38;2;186;74;74m❯" in err  # bold + blink (5) + the pointer colour
 
 
 @pytest.mark.parametrize(
@@ -672,8 +672,8 @@ def test_header_bottom_border_is_a_thin_underline_in_the_box_border_blue(tty, ca
     ui.console.print(ui.header_bar("Software Engineering", "/w", 60))
     err = capsys.readouterr().err
     assert err.count("\n") == 1  # a single row: no gap between text and border
-    assert "\x1b[58;2;95;215;255m" in err  # underline colour = the boxes' border blue
-    assert "1;4;38;2;255;255;255m QA Harness: Software Engineering" in err  # white text, underlined (4)
+    assert "\x1b[58;2;160;96;27m" in err  # underline colour = the boxes' border colour
+    assert "1;4;38;2;36;18;28m QA Harness: Software Engineering" in err  # strong text, underlined (4)
     assert ui.current_theme().styles["header.border"] == ui.current_theme().styles["box.border"]
 
 
@@ -705,10 +705,10 @@ def test_box_title_box_is_joined_on_top(tmp_path):
 def test_box_title_is_white_with_no_background(tty, capsys):
     ui.console.print(ui.Boxed(Text("hello"), "Session"))
     lines = capsys.readouterr().err.splitlines()
-    assert "38;2;255;255;255m╭" in lines[0]  # white title border
-    assert "1;38;2;255;255;255m Session " in lines[1]
+    assert "38;2;36;18;28m╭" in lines[0]  # title border in the strong colour
+    assert "1;38;2;36;18;28m Session " in lines[1]
     assert "48;2" not in lines[0] + lines[1]  # no background
-    assert "38;2;95;215;255m" in lines[2].split("┴", 1)[1]  # the box's border in the accent colour
+    assert "38;2;160;96;27m" in lines[2].split("┴", 1)[1]  # the box's border in the accent colour
 
 
 def test_box_shape_is_configurable(tmp_path):
@@ -751,7 +751,7 @@ def test_header_bar_without_a_profile_shows_just_the_title():
 def test_header_text_is_white(tty, capsys):
     ui.console.print(ui.header_bar("Software Engineering", "/w", 60))
     err = capsys.readouterr().err
-    assert "38;2;255;255;255m QA Harness: Software Engineering" in err and "38;2;255;255;255mPath: /w" in err
+    assert "38;2;36;18;28m QA Harness: Software Engineering" in err and "38;2;36;18;28mPath: /w" in err
 
 
 def test_persona_selection_is_a_full_screen_with_the_header(tty, no_raw_mode, capsys):
@@ -1165,8 +1165,8 @@ def test_reply_tables_have_column_dividers_and_the_paragraph_stays_outside():
 def test_reply_table_colours_come_from_the_theme(tty, capsys):
     ui.console.print(ui.ReplyMarkdown("| A | B |\n|---|---|\n| 1 | 2 |"))
     err = capsys.readouterr().err
-    assert "38;2;95;215;255m┌" in err  # border: markdown.table.border (accent)
-    assert "1;38;2;255;255;255mA" in err  # header: bold white
+    assert "38;2;160;96;27m┌" in err  # border: markdown.table.border (accent)
+    assert "1;38;2;36;18;28mA" in err  # header: bold strong
 
 
 
@@ -1473,10 +1473,10 @@ def test_wrapped_lines_indent_under_the_text():
 
 
 def test_input_box_uses_the_theme_colours():
-    assert ui.pt_style("input.border") == "fg:#5fd7ff"
-    assert ui.pt_style("prompt.label") == "fg:#5fd7ff bold"
+    assert ui.pt_style("input.border") == "fg:#a0601b"
+    assert ui.pt_style("prompt.label") == "fg:#a0601b bold"
     header = ui.pt_fragments(ui.input_box(60)[0][1])
-    assert ("fg:#a9d6ff bold", "💡") in header  # the tip icon
+    assert ("fg:#886843 bold", "💡") in header  # the tip icon
 
 
 def test_ask_prompt_uses_the_input_box(tty, monkeypatch):

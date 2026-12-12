@@ -2,7 +2,7 @@
 
 The harness's terminal output is styled with [Rich](https://rich.readthedocs.io/) and [rich-argparse](https://github.com/hamdanal/rich-argparse).
 Every colour comes from a **theme**, which is a YAML file.
-The default theme, `deep-blue` (`harness/themes/deep-blue.yaml`), is always loaded. Your own theme only needs the keys it changes.
+The default theme, `sandstorm` (`harness/themes/sandstorm.yaml`: sunset colours on cream, easy to read), is always loaded. Your own theme only needs the keys it changes. A dark alternative is bundled: `--theme deep-blue`.
 For the design and what's coming next, see [specs/stos-11-cli-theme.md](specs/stos-11-cli-theme.md).
 
 ## What you see
@@ -29,7 +29,7 @@ The arrow-key picker works in Windows Terminal, PowerShell, cmd, VS Code, and ma
 
 On this box, every terminal opened inside the repo (the root or any worktree) starts QA Harness, in any terminal app (Cursor, VS Code, Windows Terminal over SSH, and so on):
 
-1. **Instantly** (about 0.02 s): the window turns deep blue with a white cursor, and the centred "Loading QA Harness..." screen appears.
+1. **Instantly** (about 0.02 s): the window switches to the theme's colours (cream by default), and the centred "Loading QA Harness..." screen appears.
 2. `qa_harness` starts behind it and connects your tools. The loading screen stays **at least 2 seconds from opening the terminal**, then the **persona picker** appears.
 3. After `/exit` you're at a normal prompt, still themed. `cd` out of the repo restores the terminal's own colours.
 4. Typing `qa_harness` again starts it the same way: everything cleared, the loading screen at once, then the role picker. In these terminals `qa_harness` runs the checkout the hook was installed from, not the global install. With arguments (e.g. `qa_harness dev -p "..."`) it just runs them.
@@ -104,18 +104,18 @@ The text is the same in every mode (`[tag] message`). The agent's answer on stdo
 
 **Layout is fixed; the theme only changes the look.** **Resizing:** the full-screen views (loading screen and persona picker) redraw to fit when you resize the window. Text already printed (the header bar, Session box and conversation) is fixed once it's on screen, as in any terminal program; it's drawn to fit again after a role switch. Where things sit is the same for every theme: the centred loading screen, the header bar at the top, titles on the boxes' top borders, and the prompt at the bottom. A theme sets the colours and text styles, the wording, a few symbols, the spinner and the box corners.
 
-See `harness/themes/deep-blue.yaml` for the full, commented default.
+See `harness/themes/sandstorm.yaml` for the full, commented default, and `harness/themes/deep-blue.yaml` for a small dark theme built on top of it.
 
 ### `terminal`: the whole window
 
 ```yaml
 terminal:
-  background: "#0a1f44"   # deep blue
-  foreground: "#a9d6ff"   # light-blue text
+  background: "#fdf5e6"   # cream
+  foreground: "#3d2230"   # plum-brown text
   cursor:     pointer     # the blinking text cursor (palette name or colour)
 ```
 
-**Pointer colour:** each theme sets `palette.pointer`. It colours both the picker's `❯` and the terminal's text cursor (`terminal.cursor`), so both stand out on that theme's background. `deep-blue` uses white. Example:
+**Pointer colour:** each theme sets `palette.pointer`. It colours both the picker's `❯` and the terminal's text cursor (`terminal.cursor`), so both stand out on that theme's background. `sandstorm` uses coral. Example:
 
 ```yaml
 palette:
@@ -135,19 +135,22 @@ One-shot runs (`-p`), `--plain` and non-terminal output never change the window.
 
 ```yaml
 palette:
-  text:   "#a9d6ff"
-  accent: "#5fd7ff"
-  muted:  "#6f8fb8"
-  strong: "#ffffff"
-  success: "#7ee2a8"
-  warning: "#ffcc66"
-  error:  "#ff7a7a"
-  pointer: "#ffffff"   # picker ❯ and text cursor
-  banner:  "#3478c6"   # header bar background (white text needs 4.5:1 contrast)
-  ink:     "#0a1f44"   # dark text on light backgrounds (header bar, box labels)
+  text:    "#3d2230"   # plum-brown
+  accent:  "#a0601b"   # sunset orange: borders, titles
+  muted:   "#77586a"   # dusky mauve
+  strong:  "#24121c"   # deep plum: emphasis, titles
+  success: "#3f6b2a"
+  warning: "#8a5a00"
+  error:   "#af210b"   # maroon
+  pointer: "#ba4a4a"   # coral: picker ❯ and text cursor
+  banner:  "#ff992c"   # decorative (not used for text)
+  ink:     "#3d2230"
+  tip:     "#886843"   # gold: the 💡 icon
 ```
 
 Values can be hex colours (`#ff8800`), names (`red`, `bright_cyan`), `color(208)` or `rgb(255,136,0)`.
+
+Keep text colours readable: every colour used for text should have at least 4.5:1 contrast against `terminal.background`. A test checks this for the default theme, and terminals that enforce contrast (Cursor, VS Code) would otherwise change your colours.
 You can add your own palette names and use them in `styles`.
 
 ### `styles`: what each element looks like
@@ -214,7 +217,7 @@ dangerous_words: [delete, remove, archive, close]
   - `harness/describe.py` turns tool calls into plain English.
   - `harness/ui.py` owns the consoles, the picker, the prompt, `Reply` (answers and spinner), `ShowProgress` and the approval box.
 - **New status lines:** print them with `ui.status("tag", "message")`, not `print(..., file=sys.stderr)`, so they follow the theme and `--plain`. Messages are never parsed as Rich markup, and long lines aren't wrapped.
-- **New theme keys:** add them to `deep-blue.yaml` with a comment. Unknown top-level keys are rejected, so a typo like `pallete:` is reported instead of being silently ignored.
+- **New theme keys:** add them to `sandstorm.yaml` with a comment. Unknown top-level keys are rejected, so a typo like `pallete:` is reported instead of being silently ignored.
 - **Tests:**
   - `tests/test_theme.py` covers loading.
   - `tests/test_describe.py` covers the wording.

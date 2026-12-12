@@ -17,10 +17,10 @@ def write(path, text):
 
 def test_default_theme_loads_and_expands_palette_names(env):
     theme = themes.load(env=env)
-    assert theme.name == "deep-blue"
-    assert theme.styles["status.tag"] == "bold #5fd7ff"
-    assert theme.styles["text"] == "#a9d6ff"
-    assert theme.terminal == {"background": "#0a1f44", "foreground": "#a9d6ff", "cursor": "#ffffff"}
+    assert theme.name == "sandstorm"
+    assert theme.styles["status.tag"] == "bold #a0601b"
+    assert theme.styles["text"] == "#3d2230"
+    assert theme.terminal == {"background": "#fdf5e6", "foreground": "#3d2230", "cursor": "#ba4a4a"}
 
 
 def test_every_bundled_theme_is_valid():
@@ -32,7 +32,7 @@ def test_a_custom_theme_only_needs_the_keys_it_changes(tmp_path, env):
     path = write(tmp_path / "pink.yaml", "palette:\n  accent: '#ff79c6'\n")
     theme = themes.load(str(path), env=env)
     assert theme.styles["status.tag"] == "bold #ff79c6"  # changed via the palette
-    assert theme.styles["status.error"] == "bold #ff7a7a"  # inherited
+    assert theme.styles["status.error"] == "bold #af210b"  # inherited
     assert theme.source == str(path)
 
 
@@ -67,7 +67,7 @@ def test_terminal_null_leaves_the_window_alone(tmp_path, env):
 
 def test_terminal_colours_can_use_palette_names(tmp_path, env):
     path = write(tmp_path / "t.yaml", "terminal:\n  background: accent\n")
-    assert themes.load(str(path), env=env).terminal["background"] == "#5fd7ff"
+    assert themes.load(str(path), env=env).terminal["background"] == "#a0601b"
 
 
 @pytest.mark.parametrize(
@@ -86,7 +86,7 @@ def test_a_broken_theme_warns_and_falls_back_to_the_default(tmp_path, env, conte
     path = write(tmp_path / "bad.yaml", content)
     warnings = []
     theme = themes.load(str(path), env=env, warn=warnings.append)
-    assert theme.name == "deep-blue" and theme.styles["status.tag"] == "bold #5fd7ff"
+    assert theme.name == "sandstorm" and theme.styles["status.tag"] == "bold #a0601b"
     assert len(warnings) == 1 and problem in warnings[0]
     assert "using the default theme" in warnings[0]
 
@@ -94,7 +94,7 @@ def test_a_broken_theme_warns_and_falls_back_to_the_default(tmp_path, env, conte
 def test_unknown_bundled_name_lists_the_available_themes(env):
     warnings = []
     themes.load("nope", env=env, warn=warnings.append)
-    assert "no theme called 'nope'" in warnings[0] and "deep-blue" in warnings[0]
+    assert "no theme called 'nope'" in warnings[0] and "deep-blue" in warnings[0] and "sandstorm" in warnings[0]
 
 
 def test_missing_theme_file_warns(tmp_path, env):
@@ -105,8 +105,8 @@ def test_missing_theme_file_warns(tmp_path, env):
 
 def test_pointer_colour_is_configurable_per_theme(tmp_path, env):
     default = themes.load(env=env)
-    assert default.palette["pointer"] == "#ffffff"
-    assert default.styles["picker.pointer"] == "blink bold #ffffff"
+    assert default.palette["pointer"] == "#ba4a4a"
+    assert default.styles["picker.pointer"] == "blink bold #ba4a4a"
 
     path = write(tmp_path / "t.yaml", "palette:\n  pointer: '#ffcc00'\n")
     custom = themes.load(str(path), env=env)
@@ -117,4 +117,28 @@ def test_pointer_colour_is_configurable_per_theme(tmp_path, env):
 def test_cursor_can_be_set_on_its_own(tmp_path, env):
     path = write(tmp_path / "t.yaml", "terminal:\n  cursor: '#00ff00'\n")
     theme = themes.load(str(path), env=env)
-    assert theme.terminal["cursor"] == "#00ff00" and theme.styles["picker.pointer"] == "blink bold #ffffff"
+    assert theme.terminal["cursor"] == "#00ff00" and theme.styles["picker.pointer"] == "blink bold #ba4a4a"
+
+
+def _contrast(a, b):
+    def lum(hex_colour):
+        r, g, b = (int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5))
+        f = lambda c: c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4  # noqa: E731
+        return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b)
+
+    high, low = sorted([lum(a), lum(b)], reverse=True)
+    return (high + 0.05) / (low + 0.05)
+
+
+def test_default_theme_text_is_easy_to_read():
+    """Every palette colour used for text has at least 4.5:1 contrast on the window."""
+    theme = themes.load(env={})
+    background = theme.terminal["background"]
+    for name in ("text", "strong", "accent", "muted", "pointer", "tip", "success", "warning", "error"):
+        assert _contrast(theme.palette[name], background) >= 4.5, name
+
+
+def test_deep_blue_is_still_available(env):
+    theme = themes.load("deep-blue", env=env)
+    assert theme.name == "deep-blue" and theme.terminal["background"] == "#0a1f44"
+    assert theme.code_theme == "ansi_dark" and theme.styles["text"] == "#a9d6ff"

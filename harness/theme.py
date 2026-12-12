@@ -1,10 +1,10 @@
 """Themes: the colours, symbols and wording of the terminal UI.
 
-A theme is a YAML file (see harness/themes/deep-blue.yaml). The default theme
+A theme is a YAML file (see harness/themes/sandstorm.yaml). The default theme
 is always loaded first; the chosen theme is merged on top of it, so a custom
 theme only needs the keys it changes. The chosen theme is the first of:
 
-1. load(choice): from --theme, a bundled name ("deep-blue") or a .yaml path
+1. load(choice): from --theme, a bundled name ("deep-blue", "sandstorm") or a .yaml path
 2. the QA_HARNESS_THEME environment variable (same forms)
 3. the user's theme file, if it exists (user_theme_path())
 
@@ -28,7 +28,7 @@ from rich.style import Style
 from rich.theme import Theme as RichTheme
 
 THEMES_DIR = Path(__file__).parent / "themes"
-DEFAULT = "deep-blue"
+DEFAULT = "sandstorm"
 ENV_VAR = "QA_HARNESS_THEME"
 KEYS = {"name", "terminal", "palette", "styles", "symbols", "spinner", "code_theme", "text", "box"}
 TERMINAL_KEYS = {"background", "foreground", "cursor"}

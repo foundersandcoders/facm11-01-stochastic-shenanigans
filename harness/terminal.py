@@ -12,7 +12,7 @@ opens, before Python has started; qa_harness's animated screen then takes over
 in the same place.
 
 The theme is chosen as for qa_harness: QA_HARNESS_THEME (also from the repo's
-.env), then the user's theme file, on top of deep-blue.
+.env), then the user's theme file, on top of sandstorm.
 """
 
 import sys

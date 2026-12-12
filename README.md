@@ -39,7 +39,7 @@ Exit codes: `0` done, `1` error (config or API), `2` bad usage, `3` the agent st
 
 ### Terminal styling
 
-The CLI uses a colour theme. The default, `deep-blue`, gives interactive sessions a deep-blue window with light-blue text, and restores your terminal's colours on exit. Styling switches itself off when output isn't a terminal (pipes, CI, log files).
+The CLI uses a colour theme. The default, `sandstorm`, gives interactive sessions an easy-to-read cream window with plum-brown text and sunset accents (orange, coral, maroon, gold), and restores your terminal's colours on exit. For a dark look, use `--theme deep-blue`. Styling switches itself off when output isn't a terminal (pipes, CI, log files).
 
 ```bash
 qa_harness qa --theme my-theme.yaml   # another theme (or QA_HARNESS_THEME=...)
@@ -53,7 +53,7 @@ In a terminal you get a centred "Loading QA Harness..." screen while your tools 
 
 On the team box, every terminal opened inside the repo (the root or any worktree) can start QA Harness by itself, in any terminal app: Cursor, VS Code, Windows Terminal over SSH, and so on.
 
-1. Straight away, the window turns deep blue with a white cursor, and "Loading QA Harness..." appears centred.
+1. Straight away, the window switches to the theme's colours (cream by default), and "Loading QA Harness..." appears centred.
 2. `qa_harness` starts behind it and connects your tools. The loading screen stays at least 2 seconds.
 3. The role picker appears. After `/exit` you're at a normal prompt; typing `qa_harness` starts it the same way again (cleared, loading screen, role picker). `cd` out of the repo restores your colours.
 

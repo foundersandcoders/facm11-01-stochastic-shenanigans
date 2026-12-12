@@ -1,6 +1,6 @@
 # Open every interactive bash terminal inside this repo straight into QA Harness,
 # in any terminal app (Cursor, VS Code, Windows Terminal over SSH, ...):
-#   1. instantly: deep-blue window, white cursor, centred "Loading QA Harness..."
+#   1. instantly: the theme's window colours (cream by default), centred "Loading QA Harness..."
 #   2. qa_harness starts behind it (tools connect; at least 2 s from opening),
 #      then shows the persona picker
 #   3. after /exit you're at a normal prompt, still themed; `cd` out of the

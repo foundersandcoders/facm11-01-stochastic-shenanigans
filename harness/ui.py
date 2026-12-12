@@ -1,7 +1,7 @@
 """Everything the harness shows the user in the terminal.
 
 Colours, symbols and wording come from the active theme (harness/theme.py;
-default harness/themes/deep-blue.yaml). Design: docs/specs/stos-11-cli-theme.md.
+default harness/themes/sandstorm.yaml). Design: docs/specs/stos-11-cli-theme.md.
 
 Two modes:
 - styled: stderr is a terminal, styling is on. Welcome panel, arrow-key
