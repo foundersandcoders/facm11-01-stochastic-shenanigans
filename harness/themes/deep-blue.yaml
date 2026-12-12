@@ -42,8 +42,8 @@ styles:
   header.path:       "strong on banner"
   header.border:     "strong"          # the thin white line under the bar
 
-  # Box titles: a tab on top of each box, with its own white border (rounded top
-  # corners, no background) joined to the box's edge
+  # Box titles: a small separate box above each box, with a white border
+  # (rounded top corners) and no background
   box.border:        "accent"
   box.tab:           "strong"          # the tab's border
   box.label:         "bold strong"     # the title inside the tab
@@ -125,11 +125,12 @@ spinner: dots
 
 symbols:
   pointer: "❯"       # in the persona picker
-  # Line under the header bar. Its ends curve up into the bar, giving it rounded
-  # bottom corners. For a straight line hugging the bar: "▔" with empty ends.
-  header_border:       "─"
-  header_border_left:  "╰"
-  header_border_right: "╯"
+  # Line under the header bar. "▔" (one-eighth block) sits flush against the bar.
+  # Rounded ends are possible ("─" with "╰" and "╯") but leave a gap: those
+  # characters are drawn through the middle of a text cell.
+  header_border:       "▔"
+  header_border_left:  ""
+  header_border_right: ""
   prompt:  "You ❯"   # before your request
 
 # Wording shown to the user.

@@ -97,7 +97,7 @@ The text is the same in every mode (`[tag] message`). The agent's answer on stdo
 
 ## What's in a theme
 
-**Layout is fixed; the theme only changes the look.** Where things sit is the same for every theme: the centred loading screen, the header bar at the top, title tabs on top of boxes, and the prompt at the bottom. A theme sets the colours and text styles, the wording, a few symbols, the spinner and the box corners.
+**Layout is fixed; the theme only changes the look.** Where things sit is the same for every theme: the centred loading screen, the header bar at the top, titles above boxes, and the prompt at the bottom. A theme sets the colours and text styles, the wording, a few symbols, the spinner and the box corners.
 
 See `harness/themes/deep-blue.yaml` for the full, commented default.
 
@@ -156,7 +156,7 @@ Values are [Rich style strings](https://rich.readthedocs.io/en/stable/style.html
 | `status.<tag>` | One tag only, e.g. `status.error`, `status.stopped`, `status.mcp` |
 | `picker.title`, `picker.key`, `picker.option` | The persona menu |
 | `header`, `header.title`, `header.path`, `header.border` | The header bar: its background (`palette.banner`), the `QA Harness: <profile>` text, the `Path: …` text (both white by default), and the thin line under it |
-| `box.border`, `box.tab`, `box.label` | Every box: its border, the border of the title tab on top (white by default, rounded top corners, joined to the box), and the title inside the tab (white, no background) |
+| `box.border`, `box.tab`, `box.label` | Every box: its border, the border of the small separate title box above it (white by default, rounded top corners, a blank line before the main box), and the title inside it (white, no background) |
 | `box.tab.danger`, `box.label.danger` | The title tab of delete-style approvals (red by default) |
 | `banner.border`, `welcome.label`, `welcome.value` | The Session box |
 | `loading.text`, `loading.detail` | The loading screen's message and the detail line under it |
@@ -178,7 +178,7 @@ Rich's own styles, such as `markdown.h1`, `markdown.code` and `repr.number`, can
 | `code_theme` | Pygments theme for code blocks in answers and for approval details. `ansi_dark` follows the terminal's colours; others include `monokai` and `github-dark` |
 | `spinner` | Spinner animation. Preview them all with `python -m rich.spinner` |
 | `symbols.pointer`, `symbols.prompt` | The picker's `❯` and the `You ❯` prompt |
-| `symbols.header_border`, `header_border_left`, `header_border_right` | The white line under the header bar: `─` with `╰` and `╯` ends that curve up into the bar, giving it rounded bottom corners. For a straight line hugging the bar, use `▔` with empty ends |
+| `symbols.header_border`, `header_border_left`, `header_border_right` | The white line under the header bar: `▔` (default) sits flush against the bar. Rounded ends (`─` with `╰` and `╯`) are possible, but leave a gap, because those characters are drawn through the middle of a text cell |
 | `box` | Corner shape of every box: `rounded_bottom` (default: square top, rounded bottom corners), `square`, `rounded`, `heavy`, `double`, `ascii`, `minimal`, ... |
 | `text.*` | All wording: `header_title`, `header_path`, `welcome_title`, `loading`, `loading_tools`, `banner_title`, `picker_title`, `picker_hint`, `prompt_hint`, `thinking`, `approval_*` |
 

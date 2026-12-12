@@ -25,7 +25,6 @@ from rich.console import Console, Group
 from rich.live import Live
 from rich.markdown import Markdown
 from rich.panel import Panel
-from rich.segment import Segment
 from rich.spinner import Spinner
 from rich.syntax import Syntax
 from rich.table import Table
@@ -203,23 +202,24 @@ def info(tag, message, label, value, technical=False):
 
 
 class Boxed:
-    """A box with its title in a tab on top: the tab has its own border
-    (white, rounded top corners, no background) and joins the box's top edge,
-    so title and box read as one element:
+    """A box with its title in a small separate box above it: white border,
+    rounded top corners, no background. Title and content are two elements:
 
         ╭─────────╮
         │ Session │
-        ├─────────┴──────┐
+        └─────────┘
+
+        ┌────────────────┐
         │ ...            │
         ╰────────────────╯
 
-    The box's shape comes from the theme's `box:`; the tab's colours from
-    box.tab / box.label (box.tab.danger / box.label.danger for risky actions)."""
+    The main box's shape comes from the theme's `box:`; the title box's
+    colours from box.tab / box.label (box.tab.danger / box.label.danger for
+    risky actions)."""
 
     def __init__(self, content, title="", border="box.border", label="box.label",
                  tab="box.tab", padding=(1, 2)):
         self.title = title
-        self.border = border
         self.label_style = label
         self.tab_style = tab
         self.panel = Panel(
@@ -227,26 +227,14 @@ class Boxed:
         )
 
     def __rich_console__(self, console, options):
-        if not self.title:
-            yield self.panel
-            return
-        label = Text(f" {self.title} ")
-        inner = label.cell_len  # tab width between its side borders
-        tab_width = inner + 2
-        width = console.measure(self.panel, options=options).maximum
-        width = min(max(width, tab_width + 1), options.max_width)  # the box is at least as wide as the tab
-        self.panel.width = width
-        self.panel.expand = True  # fill that width (Rich shrinks a non-expanding panel to its content)
-        box = self.panel.box
-        yield Text(f"╭{'─' * inner}╮", style=self.tab_style)
-        yield Text.assemble(("│", self.tab_style), (label.plain, self.label_style), ("│", self.tab_style))
-        # The box's top edge, joined to the tab: ├───┴──────┐
-        top = f"├{'─' * inner}┴{box.top * max(0, width - tab_width - 1)}{box.top_right}"
-        yield Text(top[:width], style=self.border)
-        lines = console.render_lines(self.panel, options.update(width=width, height=None), pad=False)
-        for line in lines[1:]:  # everything below the panel's own top edge
-            yield from line
-            yield Segment.line()
+        if self.title:
+            label = f" {self.title} "
+            inner = Text(label).cell_len
+            yield Text(f"╭{'─' * inner}╮", style=self.tab_style)
+            yield Text.assemble(("│", self.tab_style), (label, self.label_style), ("│", self.tab_style))
+            yield Text(f"└{'─' * inner}┘", style=self.tab_style)
+            yield Text("")  # a blank line between the title and the box
+        yield self.panel
 
 
 _header = None  # (profile, path) waiting for show_info()
@@ -272,8 +260,8 @@ def header_bar(profile, path, width):
     gap = max(1, width - len(left) - len(right))
     bar = Text.assemble((left, "header.title"), (" " * gap, "header"), (right, "header.path"))
     bar.truncate(width)
-    left_end, right_end = _symbol("header_border_left", "╰"), _symbol("header_border_right", "╯")
-    middle = _symbol("header_border", "─") or " "
+    left_end, right_end = _symbol("header_border_left", ""), _symbol("header_border_right", "")
+    middle = _symbol("header_border", "▔") or " "
     inner = max(0, width - len(left_end) - len(right_end))
     line = Text(f"{left_end}{middle * inner}{right_end}"[:width], style="header.border")
     return Group(bar, line)
