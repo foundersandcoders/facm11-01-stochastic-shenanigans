@@ -155,3 +155,32 @@ def test_deep_blue_is_still_available(env):
     theme = themes.load("deep-blue", env=env)
     assert theme.name == "deep-blue" and theme.terminal["background"] == "#0a1f44"
     assert theme.code_theme == "ansi_dark" and theme.styles["text"] == "#a9d6ff"
+
+
+
+def test_switcher_selection_is_used_when_nothing_else_is_chosen(env):
+    themes.save_selected_theme("deep-blue", env=env)
+    assert themes.selected_theme(env) == "deep-blue"
+    assert themes.load(env=env).name == "deep-blue"
+
+
+def test_flag_and_env_variable_beat_the_selection(env):
+    themes.save_selected_theme("deep-blue", env=env)
+    assert themes.load("sandstorm", env=env).name == "sandstorm"
+    assert themes.load(env={**env, themes.ENV_VAR: "sandstorm"}).name == "sandstorm"
+
+
+def test_personal_theme_file_still_applies_on_top_of_the_selection(tmp_path, env):
+    themes.save_selected_theme("deep-blue", env=env)
+    write(tmp_path / "config" / "qa_harness" / "theme.yaml", "styles:\n  status.tag: green\n")
+    theme = themes.load(env=env)
+    assert theme.terminal["background"] == "#0a1f44" and theme.styles["status.tag"] == "green"
+
+
+def test_unknown_saved_selection_is_ignored(tmp_path, env):
+    write(themes.selected_theme_path(env), "nonexistent\n")
+    assert themes.selected_theme(env) is None and themes.load(env=env).name == "sandstorm"
+
+
+def test_switchable_lists_the_default_first():
+    assert themes.switchable()[0] == "sandstorm" and "deep-blue" in themes.switchable()

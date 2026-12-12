@@ -82,21 +82,60 @@ def default():
     return build(_read(path), source=str(path))
 
 
-def load(choice=None, env=None, warn=None):
-    """The default theme with the chosen theme merged on top. Never raises for a
-    bad user theme: `warn(message)` is called and the default is returned."""
+def selected_theme_path(env=None):
+    """Where the theme switcher (role picker, ←/→) saves your choice: a file
+    holding a bundled theme's name, next to the user's theme file."""
+    return user_theme_path(env).with_name("selected-theme")
+
+
+def selected_theme(env=None):
+    """The bundled theme picked with the switcher, or None."""
+    try:
+        name = selected_theme_path(env).read_text(encoding="utf-8").strip()
+    except OSError:
+        return None
+    return name if name and (THEMES_DIR / f"{name}.yaml").is_file() else None
+
+
+def save_selected_theme(name, env=None):
+    path = selected_theme_path(env)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"{name}\n", encoding="utf-8")
+
+
+def load(choice=None, env=None, warn=None, selected=None):
+    """The theme to use. With `choice` (--theme) or QA_HARNESS_THEME: that theme
+    on top of the default. Otherwise: the default, then the theme picked with
+    the switcher (`selected`, or the saved one), then the user's theme file.
+    Never raises for a bad user theme: `warn(message)` is called and the
+    default is returned."""
     env = os.environ if env is None else env
     base_path = THEMES_DIR / f"{DEFAULT}.yaml"
     base = _read(base_path)
     try:
-        path = _resolve(choice or env.get(ENV_VAR), env)
-        if path is None:
-            return build(base, source=str(base_path))
-        return build(_merge(base, _read(path)), source=str(path))
+        chosen = choice or env.get(ENV_VAR)
+        if chosen:
+            path = _resolve(chosen, env)
+            return build(_merge(base, _read(path)), source=str(path))
+        merged, source = base, str(base_path)
+        picked = selected or selected_theme(env)
+        if picked and picked != DEFAULT:
+            path = _resolve(picked, env)
+            merged, source = _merge(merged, _read(path)), str(path)
+        user = user_theme_path(env)
+        if user.is_file():
+            merged, source = _merge(merged, _read(user)), str(user)
+        return build(merged, source=source)
     except (OSError, yaml.YAMLError, ThemeError) as exc:
         if warn:
             warn(f"{exc}; using the default theme")
         return build(base, source=str(base_path))
+
+
+def switchable():
+    """Bundled theme names for the switcher, the default first."""
+    names = available()
+    return [DEFAULT] + [n for n in names if n != DEFAULT]
 
 
 def build(raw, source=""):
@@ -153,16 +192,13 @@ def build(raw, source=""):
 
 
 def _resolve(choice, env):
-    if choice:
-        path = Path(choice).expanduser()
-        if path.suffix in {".yaml", ".yml"} or path.is_file():
-            return path
-        bundled = THEMES_DIR / f"{choice}.yaml"
-        if not bundled.is_file():
-            raise ThemeError(f"no theme called {choice!r} (bundled: {', '.join(available())})")
-        return bundled
-    user = user_theme_path(env)
-    return user if user.is_file() else None
+    path = Path(choice).expanduser()
+    if path.suffix in {".yaml", ".yml"} or path.is_file():
+        return path
+    bundled = THEMES_DIR / f"{choice}.yaml"
+    if not bundled.is_file():
+        raise ThemeError(f"no theme called {choice!r} (bundled: {', '.join(available())})")
+    return bundled
 
 
 def _read(path):

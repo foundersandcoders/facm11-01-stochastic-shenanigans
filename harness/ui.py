@@ -527,18 +527,36 @@ def can_pick():
     return True
 
 
-def pick(options, title=None, hint=None, read=None, header_path=None):
+def preview_theme(theme):
+    """Switch the theme while a live screen (the picker) is showing: its console
+    can't be replaced mid-draw, so push the new styles onto it, and recolour
+    the window if the harness painted it."""
+    global _theme
+    _theme = theme
+    console.push_theme(theme.rich())
+    if _painted:
+        console.style = theme.styles.get("text")
+        _write_terminal(terminal_codes(theme))
+
+
+def pick(options, title=None, hint=None, read=None, header_path=None, theme_names=None):
     """Arrow-key choice from (key, label) pairs in a box. Returns the key, or
     None if cancelled (Esc, Ctrl-C, Ctrl-D). `read` returns one key name and is
     replaceable for tests.
 
     With header_path, the picker is a full screen with the header bar on top
     (no profile yet). It is redrawn several times a second from the current
-    terminal size, so it adapts when the window is resized."""
+    terminal size, so it adapts when the window is resized.
+
+    With theme_names, a "Theme ◀ name ▶" row lets ←/→ switch theme, previewed
+    live. Enter keeps and saves it; cancelling goes back to the starting one."""
     title = title or _text("picker_title", "What is your role?")
-    hint = hint or _text("picker_hint", "↑/↓ to move · Enter to choose")
+    default_hint = "↑/↓ role · ←/→ theme · Enter to choose" if theme_names else "↑/↓ to move · Enter to choose"
+    hint = hint or _text("picker_theme_hint" if theme_names else "picker_hint", default_hint)
     pointer = _symbol("pointer", "❯")
     index = 0
+    start_theme = current_theme()
+    theme_index = theme_names.index(start_theme.name) if theme_names and start_theme.name in theme_names else 0
 
     def render():
         table = Table.grid(padding=(0, 2))
@@ -549,8 +567,14 @@ def pick(options, title=None, hint=None, read=None, header_path=None):
                 Text(label, style="picker.selected" if chosen else "picker.option"),
                 Text(key, style="picker.key"),
             )
+        rows = [table]
+        if theme_names:
+            rows += [Text(""), Text.assemble(
+                (f"{_text('picker_theme_label', 'Theme')}  ", "picker.key"), ("◀ ", "picker.key"),
+                (theme_names[theme_index], "picker.selected"), (" ▶", "picker.key"),
+            )]
         box = Boxed(
-            Group(table, Text(""), Text(hint, style="picker.hint")),  # inside, so never cut off
+            Group(*rows, Text(""), Text(hint, style="picker.hint")),  # inside, so never cut off
             title, border="picker.border",
         )
         if header_path is None:
@@ -568,16 +592,31 @@ def pick(options, title=None, hint=None, read=None, header_path=None):
             while True:
                 key = read()
                 if key == "enter":
-                    return options[index][0]
+                    choice = options[index][0]
+                    break
                 if key == "cancel":
-                    return None
-                if key == "up":
+                    choice = None
+                    break
+                if key in ("left", "right") and theme_names:
+                    theme_index = (theme_index + (1 if key == "right" else -1)) % len(theme_names)
+                    preview_theme(themes.load(selected=theme_names[theme_index]))
+                elif key == "up":
                     index = (index - 1) % len(options)
                 elif key == "down":
                     index = (index + 1) % len(options)
                 elif key.isdigit() and 1 <= int(key) <= len(options):
-                    return options[int(key) - 1][0]
+                    choice = options[int(key) - 1][0]
+                    break
                 live.refresh()
+    if theme_names and current_theme().name != start_theme.name:
+        if choice is None:  # cancelled: back to the theme you started with
+            use_theme(start_theme)
+            if _painted:
+                _write_terminal(terminal_codes(start_theme))
+        else:
+            themes.save_selected_theme(current_theme().name)
+            use_theme(current_theme())  # fresh consoles with the new theme
+    return choice
 
 
 def decode_key(data):
@@ -585,6 +624,8 @@ def decode_key(data):
     keys = {
         "\x1b[A": "up", "\x1bOA": "up", "k": "up",
         "\x1b[B": "down", "\x1bOB": "down", "j": "down",
+        "\x1b[C": "right", "\x1bOC": "right", "l": "right",
+        "\x1b[D": "left", "\x1bOD": "left", "h": "left",
         "\r": "enter", "\n": "enter", "\r\n": "enter",
         "\x1b": "cancel", "\x03": "cancel", "\x04": "cancel", "q": "cancel",
     }
@@ -614,7 +655,7 @@ def split_keys(data):
 def decode_windows_key(first, second=""):
     """msvcrt.getwch() result(s) -> key name. Arrows are "\\xe0" or "\\x00" + "H"/"P"."""
     if first in ("\x00", "\xe0"):
-        return {"H": "up", "P": "down"}.get(second, "")
+        return {"H": "up", "P": "down", "K": "left", "M": "right"}.get(second, "")
     return decode_key(first)
 
 

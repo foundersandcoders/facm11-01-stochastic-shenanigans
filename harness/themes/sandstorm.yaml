@@ -172,6 +172,8 @@ text:
   logging_off_tools:      "Closing your tools"
   picker_title:           "What is your role?"
   picker_hint:            "↑/↓ to move · Enter to choose"
+  picker_theme_hint:      "↑/↓ role · ←/→ theme · Enter to choose"   # when the theme switcher is shown
+  picker_theme_label:     "Theme"
   tip_label:              ""      # a word after the tip icon, e.g. "Tip" (none by default)
   prompt_hint:            "Type your request and press Enter · /exit to quit"   # shown in the Tip box
   thinking:               "Thinking…"

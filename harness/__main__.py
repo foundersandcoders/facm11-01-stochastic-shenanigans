@@ -42,6 +42,7 @@ from harness.trace import NullTracer, Tracer, cleanup, default_trace_dir
 EXIT_OK, EXIT_ERROR, EXIT_INCOMPLETE = 0, 1, 3
 PERSONAS = {"qa": "Quality Assurance", "dev": "Software Engineering"}  # shorthand -> name shown
 PERSONAS_DIR = Path(__file__).parent / "personas"
+_theme_flag = False  # --theme was given: it overrides the switcher, so the picker doesn't offer it
 
 
 def system_prompt(persona):
@@ -176,6 +177,8 @@ def main(argv=None):
         ui.set_plain()
     ui.set_verbose(args.verbose)
     load_dotenv()  # reads ANTHROPIC_API_KEY, MCP credentials and QA_HARNESS_THEME from the repo's .env
+    global _theme_flag
+    _theme_flag = bool(args.theme)
     ui.use_theme(themes.load(args.theme, warn=lambda message: ui.status("theme", message)))
     logging.basicConfig(level=logging.WARNING, format="[%(name)s] %(message)s")
     settings = env_check.check()
@@ -321,7 +324,10 @@ def choose_persona(path=None):
     (no profile yet) sits at the top of the screen while choosing."""
     path = path or Path.cwd()
     if ui.can_pick():  # full screen with the header bar, adapts to resizing
-        return ui.pick(list((key, label) for key, label in PERSONAS.items()), header_path=path)
+        return ui.pick(
+            list((key, label) for key, label in PERSONAS.items()), header_path=path,
+            theme_names=None if os.environ.get(themes.ENV_VAR) or _theme_flag else themes.switchable(),
+        )
     ui.show_header(path)
     names = list(PERSONAS)
     ui.menu(ui.wording("picker_title", "What is your role?"), PERSONAS.items())
