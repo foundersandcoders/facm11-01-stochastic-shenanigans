@@ -18,16 +18,12 @@ about them.
 import json
 import re
 import subprocess
+import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Protocol
 
 from harness import paths
-
-try:
-    import tomllib  # Python 3.11+
-except ModuleNotFoundError:  # pragma: no cover (3.10: pyproject.toml is skipped)
-    tomllib = None
 
 MCP_CONFIGS = (".mcp.json", ".cursor/mcp.json", ".vscode/mcp.json")
 MANIFESTS = ("package.json", "pyproject.toml")
@@ -133,8 +129,6 @@ def _js_packages(text):
 
 
 def _py_packages(text):
-    if tomllib is None:
-        return {}
     try:
         data = tomllib.loads(text)
     except (TypeError, ValueError):

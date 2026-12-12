@@ -112,7 +112,9 @@ def skill_dirs(root):
 
 def parse(text):
     """Split SKILL.md into (frontmatter dict, body). Raises ValueError if malformed."""
-    lines = text.splitlines()
+    # Split on newlines only: str.splitlines() also breaks on \x1e, \u2028 and
+    # friends, which would rewrite them inside the body (found by Hypothesis).
+    lines = [line.removesuffix("\r") for line in text.split("\n")]
     if not lines or lines[0].strip() != "---":
         raise ValueError("must start with '---' YAML frontmatter")
     try:

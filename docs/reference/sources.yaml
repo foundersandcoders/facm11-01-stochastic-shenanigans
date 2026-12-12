@@ -72,3 +72,13 @@
     save_as: owasp-wstg-parameter-pollution.md
     sha256: efa6ba3d34f367642b43a97cfc9e09dfeaa1a04197a31139c7fd0ad80a4aa994
   retrieved: '2026-12-12'
+- id: fast-check-skill
+  title: javascript-testing-expert skill (fast-check)
+  url: https://github.com/dubzzz/fast-check/tree/main/skills/javascript-testing-expert
+  licence: MIT (Nicolas Dubien)
+  stored: full
+  files:
+  - url: https://raw.githubusercontent.com/dubzzz/fast-check/main/skills/javascript-testing-expert/SKILL.md
+    save_as: SKILL.md
+    sha256: b8662e02682acfea53cc3c4922c75e32356ecf4d20294ff16a6bd121fbd86ecf
+  retrieved: '2026-12-12'

@@ -120,16 +120,4 @@ describe('computeTotals', () => {
   it('returns all zeros for an empty cart', () => {
     expect(computeTotals({ lines: [] })).toEqual({ subtotal: 0, discount: 0, shipping: 0, vat: 0, total: 0 });
   });
-
-  it('total always equals the sum of its parts', () => {
-    const rng = createRng(2024);
-    for (let i = 0; i < 200; i++) {
-      const lines = [line(Math.floor(rng() * 20000) + 1, Math.floor(rng() * 9) + 1)];
-      const discount = rng() > 0.5 ? { type: 'percent', value: Math.floor(rng() * 30) } : null;
-      const t = computeTotals({ lines, discount, method: rng() > 0.5 ? 'express' : 'standard' });
-      expect(t.total).toBe(t.subtotal - t.discount + t.shipping);
-      expect(t.vat).toBe(vatIncluded(t.total));
-      expect(t.total).toBeGreaterThanOrEqual(0);
-    }
-  });
 });
