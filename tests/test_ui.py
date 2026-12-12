@@ -925,6 +925,7 @@ def test_styled_exit_confirmation_warns_about_history(tty, monkeypatch, capsys):
     assert ui.confirm_exit() is False
     err = capsys.readouterr().err
     assert "Leave QA Harness?" in err and "Your conversation history will be lost." in err and "Exit?" in err
+    assert "Type y to confirm, or n to cancel." in err
 
 
 def test_exit_confirmation_ctrl_d_leaves_ctrl_c_stays(monkeypatch):

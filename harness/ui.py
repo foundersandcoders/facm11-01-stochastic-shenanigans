@@ -820,7 +820,7 @@ def confirm_exit():
         Group(
             Text(_text("exit_warning", "Your conversation history will be lost."), style="approval.action"),
             Text(""),
-            Text(_text("exit_hint", "y yes · n no"), style="approval.hint"),
+            Text(_text("exit_hint", "Type y to confirm, or n to cancel."), style="approval.hint"),
         ),
         _text("exit_title", "Leave QA Harness?"),
         border="approval.danger.border", label="box.label.danger", tab="box.tab.danger",
