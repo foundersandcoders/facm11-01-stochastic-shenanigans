@@ -47,7 +47,33 @@ qa_harness qa --plain                 # no styling at all
 NO_COLOR=1 qa_harness qa              # no colours, also covers --help
 ```
 
-In a terminal you get a welcome panel, an arrow-key persona picker, formatted answers with a spinner, and approvals in plain English (`d` shows the raw call; delete-style actions need `yes` typed in full). `--verbose` adds technical startup details. When the answer isn't going to a terminal, it's plain text, so `--json` and pipes are unaffected. Run `scripts/install-terminal-theme.sh` once to make every terminal opened in the repo start QA Harness: blue window, centred "Loading QA Harness...", then the persona picker. To make your own theme, which can be as small as one line, see [docs/cli-styling.md](docs/cli-styling.md).
+In a terminal you get a centred "Loading QA Harness..." screen while your tools connect, an arrow-key persona picker, a welcome panel, formatted answers with a spinner, and approvals in plain English (`d` shows the raw call; delete-style actions need `yes` typed in full). `--verbose` adds technical startup details. When the answer isn't going to a terminal, it's plain text, so `--json` and pipes are unaffected. To make your own theme, which can be as small as one line, see [docs/cli-styling.md](docs/cli-styling.md).
+
+### Open terminals straight into QA Harness
+
+On the team box, every terminal opened inside the repo (the root or any worktree) can start QA Harness by itself, in any terminal app: Cursor, VS Code, Windows Terminal over SSH, and so on.
+
+1. Straight away, the window turns deep blue with a white cursor, and "Loading QA Harness..." appears centred.
+2. `qa_harness` starts behind it and connects your tools. The loading screen stays at least 2 seconds.
+3. The persona picker appears. After `/exit` you're at a normal prompt; `cd` out of the repo restores your colours.
+
+Install it once per box. It adds a marked block to `~/.bashrc` and keeps a backup as `~/.bashrc.qa-harness.bak`:
+
+```bash
+cd /workspace
+git pull
+uv sync                              # the hook starts qa_harness from this checkout's .venv
+scripts/install-terminal-theme.sh    # --remove undoes it
+```
+
+Then open a new terminal in the repo. Everyone on the box logs in as `dev`, so this applies to the whole team's terminals. Scripts, CI and agents' commands aren't affected.
+
+| Per terminal | Effect |
+|---|---|
+| `QA_HARNESS_AUTOSTART=off` | Colours only; `qa_harness` doesn't start |
+| `QA_HARNESS_TERMINAL_THEME=off` | Leave this terminal alone completely |
+
+The `~/.bashrc` block points at the checkout you ran the installer from. If you installed it from a worktree before merging, re-run the commands above from `/workspace` once the change is on `main`, then you can delete the worktree. Details: [docs/cli-styling.md](docs/cli-styling.md#terminals-open-straight-into-qa-harness).
 
 ### Server logs
 
