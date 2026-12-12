@@ -225,13 +225,27 @@ dangerous_words: [delete, remove, archive, close]
 
 ## For developers
 
-- **Code:**
-  - `harness/theme.py` loads, merges and checks themes.
-  - `harness/describe.py` turns tool calls into plain English.
-  - `harness/ui.py` owns the consoles, the picker, the prompt, `Reply` (answers and spinner), `ShowProgress` and the approval box.
+**Code layout.** The UI is the `harness/ui/` package. `from harness import ui` re-exports every public name, so callers use `ui.status(...)`, `ui.pick(...)` and so on.
+
+| Module | What it holds |
+|---|---|
+| `state.py` | The one `Screen` object (`ui.screen`): active theme, plain/verbose, what is on screen, the two consoles. Plus theme lookups (`wording`, symbols) |
+| `term.py` | Terminal I/O: window colour escape codes, painting/restoring, clearing |
+| `keys.py` | Reading single keys (Windows `msvcrt`, macOS/Linux `termios`) |
+| `render.py` | Shared building blocks: `lines_of` / `emit`, `edge_top` / `edge_divider` / `edge_bottom`, `live_screen`, cropped and trimmed renderables |
+| `ask.py` | One-line questions: `answer()` (and its Ctrl-D / Ctrl-C rules), `styled_input`, the exit-key wait |
+| `components/` | One module per component: `status`, `box`, `header`, `loading`, `picker`, `input_box`, `bubbles`, `reply`, `dialogs` |
+| `screens.py` | Assembled views: the session screen (header bar + Session box) and redrawing it |
+
+Inside the package, a call into another module is written `module.name` (e.g. `term.clear_screen()`), so a test can replace a function in the one place it is defined. Shared state lives on `ui.screen`, never in module globals.
+
+- **New components:** build them from `render.py` helpers and `components/box.py` rather than drawing borders by hand.
+- **New questions:** use `ask.answer()`, which already handles plain/styled prompts, history and Ctrl-D / Ctrl-C.
 - **New status lines:** print them with `ui.status("tag", "message")`, not `print(..., file=sys.stderr)`, so they follow the theme and `--plain`. Messages are never parsed as Rich markup, and long lines aren't wrapped.
 - **New theme keys:** add them to `sandstorm.yaml` with a comment. Unknown top-level keys are rejected, so a typo like `pallete:` is reported instead of being silently ignored.
-- **Tests:**
-  - `tests/test_theme.py` covers loading.
-  - `tests/test_describe.py` covers the wording.
-  - `tests/test_ui.py` covers styled output. It uses `ui.make_console(force_terminal=True)` and checks `capsys.readouterr().err`, and drives the picker with a fake `read`.
+- **Other code:** `harness/theme.py` loads, merges and checks themes; `harness/describe.py` turns tool calls into plain English.
+
+**Tests.**
+- **Layout:** `tests/ui/` mirrors the package, with `test_<module>.py` per area. `tests/ui/conftest.py` gives every test a fresh `ui.screen` and a temporary config folder, and provides fake terminals (`tty`, `terminal`, `styled_out`). `tests/ui/ui_helpers.py` has the shared helpers: `screen_lines` (render to text rows), `rgb` (a theme colour by role), and key feeders for the picker and the input box.
+- **Patching:** to change behaviour inside the UI, patch the defining module (e.g. `monkeypatch.setattr(ui.keys, "_single_keys", ...)`, `monkeypatch.setattr(ui.screen, "console", ...)`).
+- **Elsewhere:** `tests/test_theme.py` covers theme loading; `tests/test_describe.py` covers the approval wording.
