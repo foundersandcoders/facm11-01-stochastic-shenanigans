@@ -6,7 +6,7 @@ templates and their reference documents. All are read-only, so the approval gate
 runs them without asking. See docs/specs/skill-and-template-tools.md.
 """
 
-from harness.adapters.references import LocalReferences
+from harness import adapters
 
 LOAD_SKILL = "load_skill"
 LOAD_TEMPLATE = "load_template"
@@ -58,7 +58,7 @@ class SkillTools:
             self._templates.update(dict(skill.templates))
             for reference in skill.references:
                 self._references.setdefault(reference, []).append(skill.name)
-        self._source = references or LocalReferences()  # a ReferenceSource
+        self._source = references or adapters.get("references")  # a ReferenceSource
         self._loaded = set()
 
     def definitions(self):

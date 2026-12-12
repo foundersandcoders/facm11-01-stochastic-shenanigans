@@ -58,7 +58,7 @@ def test_every_variable_the_harness_reads_is_listed():
     known = set(env_check.REQUIRED) | set(env_check.OPTIONAL) | {
         key for modes in env_check.INTEGRATIONS.values() for keys in modes.values() for key in keys
     }
-    system = {"TERM", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "APPDATA", "NO_COLOR"}
+    system = {"TERM", "XDG_STATE_HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "APPDATA", "NO_COLOR"}
     assert names - known - system == set()
 
 

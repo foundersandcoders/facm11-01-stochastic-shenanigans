@@ -82,12 +82,13 @@ class Agent:
                 arguments=block.input,
                 result=text,
                 is_error=is_error,
+                cached=getattr(text, "cached", False),  # served by harness/cache.py
             )
             results.append(
                 {
                     "type": "tool_result",
                     "tool_use_id": block.id,
-                    "content": text,
+                    "content": str(text),
                     "is_error": is_error,
                 }
             )

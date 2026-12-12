@@ -53,9 +53,10 @@ def agent(monkeypatch):
 
 @pytest.fixture(autouse=True)
 def trace_dir(tmp_path, monkeypatch):
-    """Traces go to a temp dir, never the real ~/.local/state."""
+    """Traces and the cache go to temp dirs, never the real ~/.local/state or ~/.cache."""
     directory = tmp_path / "traces"
     monkeypatch.setenv("QA_HARNESS_TRACE_DIR", str(directory))
+    monkeypatch.setenv("QA_HARNESS_CACHE_DIR", str(tmp_path / "cache"))
     return directory
 
 

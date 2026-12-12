@@ -28,6 +28,7 @@ from harness import env_check, ui
 from harness import theme as themes
 from harness.agent import MODEL, Agent
 from harness.approval import GatedTools, ask_in_terminal
+from harness.cache import CachedTools, DiskCache, cache_enabled, tool_policy
 from harness.describe import describe
 from harness.files import FileTools
 from harness.mcp import build_toolbox
@@ -92,6 +93,9 @@ def new_agent(persona, toolbox=None, gate=GatedTools, files=None, tracer=NullTra
     others = ", ".join(key for key in PERSONAS if key != persona)
     ui.info("persona", None, "Switch role", f"type /use  (or /use {others})")
     provider = CombinedTools(SkillTools(skills), files, shell, toolbox)
+    policy = tool_policy(getattr(toolbox, "servers", ()))
+    if policy and cache_enabled():  # read-only lookups (docs) come from the cache when they can
+        provider = CachedTools(provider, DiskCache(), policy)
     # ShowProgress sits inside the gate: the spinner names a tool only once it's approved.
     tools = gate(ui.ShowProgress(provider)) if provider.definitions() else None
     tracer.event(
@@ -245,6 +249,8 @@ def start_tracer(args, persona):
     file can't be opened."""
     directory = default_trace_dir()
     cleanup(directory, int(os.environ.get("QA_HARNESS_TRACE_RETENTION_DAYS", 30)))
+    if cache_enabled():
+        DiskCache().cleanup()  # expired cache entries go at the same time
     if not args.trace:
         return NullTracer()
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")

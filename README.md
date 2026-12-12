@@ -89,6 +89,16 @@ jq -r 'select(.event == "error") | .traceback' <file>.jsonl   # why did it crash
 
 Like Claude Code's `cleanupPeriodDays`, traces older than `QA_HARNESS_TRACE_RETENTION_DAYS` (default 30) are deleted at startup. Traces hold prompts, tool results and Jira content; they stay on your machine.
 
+### Cache
+
+Slow or rate-limited lookups are cached on disk, so asking again costs nothing: read-only docs tools that an MCP server marks as cacheable (its `cache` field, e.g. Context7), and adapter results such as pairwise tables and mutation runs. Entries are JSON files in `~/.cache/qa_harness/cache/` (or `QA_HARNESS_CACHE_DIR`), each recording what produced it; any of them can be deleted by hand. Tracker reads and writes, evals and errors are never cached. Expired entries are deleted at startup, and a trace's `tool_call` events say `cached: true` when the result came from the cache.
+
+```bash
+uv run python -m harness.cache seed    # reuse lookups from earlier sessions' traces
+uv run python -m harness.cache clear   # delete every entry
+QA_HARNESS_CACHE=off uv run qa_harness # run without the cache
+```
+
 Run the unit tests (no API key or network needed):
 
 ```bash
