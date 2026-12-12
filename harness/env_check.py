@@ -26,11 +26,16 @@ REQUIRED = {
 INTEGRATIONS = {
     "Jira": JIRA_AUTH_MODES,
     "Discord": {"bot token": ("DISCORD_TOKEN",)},
+    "Context7": {"api key": ("CONTEXT7_API_KEY",)},  # free account: context7.com/dashboard
 }
 
 OPTIONAL = {
     "JIRA_MCP_COMMAND": "command that starts the Jira MCP server (default: uvx mcp-atlassian)",
     "DISCORD_MCP_COMMAND": "command that starts the Discord MCP server (default: npx -y mcp-discord)",
+    "CONTEXT7_MCP_COMMAND": "command that starts the Context7 MCP server (default: npx -y @upstash/context7-mcp)",
+    "QA_HARNESS_CACHE_DIR": "where tool results are cached (default: $XDG_CACHE_HOME/qa_harness/cache)",
+    "QA_HARNESS_CACHE": "off: don't cache tool results",
+    "QA_HARNESS_DOCS_PREWARM": "1: look up docs for new integrations at start-up (spends Context7 calls)",
     "QA_HARNESS_THEME": "colour theme: a bundled name or a .yaml file",
     "QA_HARNESS_LOG_DIR": "where MCP server logs go",
     "QA_HARNESS_TRACE_DIR": "where trace files go",

@@ -35,6 +35,14 @@ def test_complete_or_absent_integrations_are_quiet():
     assert env_check.check({"ANTHROPIC_API_KEY": "k"}).incomplete == []
 
 
+def test_context7_is_an_optional_integration():
+    """Context7 turns on when its key is set; without it the harness still starts."""
+    assert env_check.INTEGRATIONS["Context7"] == {"api key": ("CONTEXT7_API_KEY",)}
+    for env in ({"ANTHROPIC_API_KEY": "k"}, {"ANTHROPIC_API_KEY": "k", "CONTEXT7_API_KEY": "ctx7sk-real"}):
+        report = env_check.check(env)
+        assert report.ok and report.incomplete == []
+
+
 def test_jira_modes_come_from_the_jira_module():
     from harness.mcp.jira import AUTH_MODES
 
