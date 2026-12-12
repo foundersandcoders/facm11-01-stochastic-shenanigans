@@ -25,6 +25,7 @@ from rich.console import Console, Group
 from rich.live import Live
 from rich.markdown import Markdown
 from rich.panel import Panel
+from rich.segment import Segment
 from rich.spinner import Spinner
 from rich.syntax import Syntax
 from rich.table import Table
@@ -202,24 +203,23 @@ def info(tag, message, label, value, technical=False):
 
 
 class Boxed:
-    """A box with its title in a small separate box above it: white border,
-    rounded top corners, no background. Title and content are two elements:
+    """A box whose title has its own small box (white border, rounded top
+    corners, no background) sitting on the box's top border line:
 
-        ╭─────────╮
-        │ Session │
-        └─────────┘
+          ╭─────────╮
+        ┌─┤ Session ├──────────┐
+        │ ...                  │
+        ╰──────────────────────╯
 
-        ┌────────────────┐
-        │ ...            │
-        ╰────────────────╯
+    The main box's shape comes from the theme's `box:`; colours from
+    box.tab / box.label (box.tab.danger / box.label.danger for risky actions)."""
 
-    The main box's shape comes from the theme's `box:`; the title box's
-    colours from box.tab / box.label (box.tab.danger / box.label.danger for
-    risky actions)."""
+    OFFSET = 2  # the title box starts this many columns in from the box's corner
 
     def __init__(self, content, title="", border="box.border", label="box.label",
                  tab="box.tab", padding=(1, 2)):
         self.title = title
+        self.border = border
         self.label_style = label
         self.tab_style = tab
         self.panel = Panel(
@@ -227,18 +227,32 @@ class Boxed:
         )
 
     def __rich_console__(self, console, options):
-        if self.title:
-            label = f" {self.title} "
-            inner = Text(label).cell_len
-            yield Text(f"╭{'─' * inner}╮", style=self.tab_style)
-            yield Text.assemble(("│", self.tab_style), (label, self.label_style), ("│", self.tab_style))
-            yield Text(f"└{'─' * inner}┘", style=self.tab_style)
-            yield Text("")  # a blank line between the title and the box
-        yield self.panel
+        if not self.title:
+            yield self.panel
+            return
+        label = f" {self.title} "
+        inner = Text(label).cell_len
+        needed = self.OFFSET + inner + 3  # corner, ─, ┤ label ├, at least one ─, corner
+        width = console.measure(self.panel, options=options).maximum
+        if width < needed:
+            self.panel.width, self.panel.expand = min(needed, options.max_width), True
+            width = self.panel.width
+        box = self.panel.box
+        rest = max(0, width - self.OFFSET - inner - 3)
+        yield Text(" " * self.OFFSET + f"╭{'─' * inner}╮", style=self.tab_style)
+        yield Text.assemble(
+            (box.top_left + box.top * (self.OFFSET - 1), self.border),
+            ("┤", self.tab_style), (label, self.label_style), ("├", self.tab_style),
+            (box.top * rest + box.top_right, self.border),
+        )
+        lines = console.render_lines(self.panel, options.update(width=width, height=None), pad=False)
+        for line in lines[1:]:  # everything below the panel's own top edge
+            yield from line
+            yield Segment.line()
 
 
 _header = None  # (profile, path) waiting for show_info()
-_screen_cleared = False
+_last_view = None  # (header, rows) last shown, to redraw it after a cancelled /use
 
 
 def set_header(profile, path):
@@ -248,9 +262,11 @@ def set_header(profile, path):
 
 
 def header_bar(profile, path, width):
-    """Full-width bar, title on the left and the path on the right (the path is
-    shortened from the left if it doesn't fit), plus a thin line under it.
-    Before a profile is chosen (profile None) the left side is just the title."""
+    """The header: a full-width light-blue bar, title on the left and path on
+    the right (shortened from the left if it doesn't fit). Its white bottom
+    border is an underline on the bar's own row, so it sits flush at the
+    bottom of the bar, about 1px thick, with no gap. Before a profile is chosen
+    (profile None) the left side is just the title."""
     title = _text("header_title", "QA Harness")
     left = f" {title}: {profile} " if profile else f" {title} "
     label = f"{_text('header_path', 'Path')}: "
@@ -260,11 +276,15 @@ def header_bar(profile, path, width):
     gap = max(1, width - len(left) - len(right))
     bar = Text.assemble((left, "header.title"), (" " * gap, "header"), (right, "header.path"))
     bar.truncate(width)
-    left_end, right_end = _symbol("header_border_left", ""), _symbol("header_border_right", "")
-    middle = _symbol("header_border", "▔") or " "
-    inner = max(0, width - len(left_end) - len(right_end))
-    line = Text(f"{left_end}{middle * inner}{right_end}"[:width], style="header.border")
-    return Group(bar, line)
+    return bar
+
+
+def clear_screen():
+    """Clear the screen and the scrollback, so a redraw replaces what was there."""
+    if is_plain():
+        return
+    console.file.write("\x1b[H\x1b[2J\x1b[3J")
+    console.file.flush()
 
 
 def show_header(path, profile=None):
@@ -272,25 +292,23 @@ def show_header(path, profile=None):
     persona picker before a profile is chosen. Styled mode only."""
     if is_plain():
         return
-    console.clear()
+    clear_screen()
     console.print(header_bar(profile, str(path), console.size.width))
     console.print()
 
 
 def show_info():
-    """Print the header bar (if set) and the waiting info rows as one box. The
-    first time, the screen is cleared so the header sits at the top."""
-    global _header, _screen_cleared
+    """Clear the terminal (screen and scrollback) and draw the header bar and
+    the waiting info rows as one box. Used at start and after a /use switch,
+    so the old banner and info box never stay on screen."""
+    global _header, _last_view
     rows, _info[:] = list(_info), []
     pending, _header = _header, None
     if is_plain():
         return
+    _last_view = (pending, rows)
     if pending:
-        if not _screen_cleared:
-            console.clear()
-            _screen_cleared = True
-        else:
-            console.print()
+        clear_screen()
         console.print(header_bar(*pending, console.size.width))
         console.print()
     if not rows:
@@ -299,6 +317,17 @@ def show_info():
     for label, value in rows:
         table.add_row(Text(label, style="welcome.label"), Text(str(value), style="welcome.value"))
     console.print(Boxed(table, _text("welcome_title", "Session"), border="banner.border"))
+
+
+def redraw_last_view():
+    """Draw the last header and info box again (e.g. after the /use picker was cancelled)."""
+    global _header
+    if _last_view is None:
+        return
+    header, rows = _last_view
+    _header = header
+    _info[:] = rows
+    show_info()
 
 
 def blank():
@@ -432,10 +461,14 @@ def can_pick():
     return True
 
 
-def pick(options, title=None, hint=None, read=None):
+def pick(options, title=None, hint=None, read=None, header_path=None):
     """Arrow-key choice from (key, label) pairs in a box. Returns the key, or
     None if cancelled (Esc, Ctrl-C, Ctrl-D). `read` returns one key name and is
-    replaceable for tests."""
+    replaceable for tests.
+
+    With header_path, the picker is a full screen with the header bar on top
+    (no profile yet). It is redrawn several times a second from the current
+    terminal size, so it adapts when the window is resized."""
     title = title or _text("picker_title", "Choose")
     hint = hint or _text("picker_hint", "↑/↓ to move · Enter to choose")
     pointer = _symbol("pointer", "❯")
@@ -450,14 +483,22 @@ def pick(options, title=None, hint=None, read=None):
                 Text(label, style="picker.selected" if chosen else "picker.option"),
                 Text(key, style="picker.key"),
             )
-        return Boxed(
+        box = Boxed(
             Group(table, Text(""), Text(hint, style="picker.hint")),  # inside, so never cut off
             title, border="picker.border",
         )
+        if header_path is None:
+            return box
+        return Group(header_bar(None, str(header_path), console.size.width), Text(""), box)
 
+    full_screen = header_path is not None
     with _single_keys() as keys:
         read = read or keys
-        with Live(render(), console=console, auto_refresh=False, transient=True) as live:
+        with Live(
+            get_renderable=render, console=console, transient=True, screen=full_screen,
+            auto_refresh=full_screen, refresh_per_second=8,  # full screen: follows window resizes
+        ) as live:
+            live.refresh()  # draw straight away (Live skips the first draw with get_renderable)
             while True:
                 key = read()
                 if key == "enter":
@@ -470,7 +511,7 @@ def pick(options, title=None, hint=None, read=None):
                     index = (index + 1) % len(options)
                 elif key.isdigit() and 1 <= int(key) <= len(options):
                     return options[int(key) - 1][0]
-                live.update(render(), refresh=True)
+                live.refresh()
 
 
 def decode_key(data):

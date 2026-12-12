@@ -10,7 +10,8 @@ For the design and what's coming next, see [specs/stos-11-cli-theme.md](specs/st
 | Moment | Styled (a terminal) | Plain (`--plain`, pipes, CI) |
 |---|---|---|
 | Starting up | A full-screen **"Loading QA Harness..."** with a spinner, centred horizontally and vertically for the current window size. It shows what's happening ("Connecting to your tools") while Jira/Discord start, stays at least 2 seconds, then the persona picker appears | Nothing |
-| After loading | A **header bar** at the top of the screen: light-blue, full width, white text, with a thin white line under it. While you choose a persona it shows `QA Harness` on the left and `Path: <folder>` on the right; once chosen it shows `QA Harness: <profile>`. Below it is the **Session** box. A `/use` switch prints a new header bar | Nothing |
+| After loading | A **header bar** at the top of the screen: full width, white text on blue, with a thin white bottom border (an underline on the bar's own row, so it's flush with no gap). While you choose a persona it shows `QA Harness` on the left and `Path: <folder>` on the right; once chosen, `QA Harness: <profile>`. The persona-selection screen is full screen and adapts when you resize the window | Nothing |
+| Switching role | `/use` on its own opens the persona picker (`/use dev` switches directly). The loading screen shows "Switching to the Developer Agent", then the screen *and* scrollback are cleared and drawn fresh: one banner, one Session box | `/use dev`; `/use` asks with the numbered list |
 | Start | Deep-blue window and a **welcome panel**: who you're working with, skills, what's connected, project folder | `[persona]`, `[skills]`, `[mcp]`, `[files]` lines |
 | Choosing a persona | A **box with a blinking `❯`**: ↑/↓ (or `j`/`k`), Enter, or `1`/`2`. Esc cancels | Numbered list and `Persona [1-2]:` |
 | Waiting for you | A hint line, then `You ❯` | `> ` |
@@ -97,7 +98,7 @@ The text is the same in every mode (`[tag] message`). The agent's answer on stdo
 
 ## What's in a theme
 
-**Layout is fixed; the theme only changes the look.** Where things sit is the same for every theme: the centred loading screen, the header bar at the top, titles above boxes, and the prompt at the bottom. A theme sets the colours and text styles, the wording, a few symbols, the spinner and the box corners.
+**Layout is fixed; the theme only changes the look.** **Resizing:** the full-screen views (loading screen and persona picker) redraw to fit when you resize the window. Text already printed (the header bar, Session box and conversation) is fixed once it's on screen, as in any terminal program; it's drawn to fit again after a role switch. Where things sit is the same for every theme: the centred loading screen, the header bar at the top, titles on the boxes' top borders, and the prompt at the bottom. A theme sets the colours and text styles, the wording, a few symbols, the spinner and the box corners.
 
 See `harness/themes/deep-blue.yaml` for the full, commented default.
 
@@ -138,7 +139,7 @@ palette:
   warning: "#ffcc66"
   error:  "#ff7a7a"
   pointer: "#ffffff"   # picker ❯ and text cursor
-  banner:  "#a9d6ff"   # header bar background (light blue)
+  banner:  "#3478c6"   # header bar background (white text needs 4.5:1 contrast)
   ink:     "#0a1f44"   # dark text on light backgrounds (header bar, box labels)
 ```
 
@@ -155,9 +156,9 @@ Values are [Rich style strings](https://rich.readthedocs.io/en/stable/style.html
 | `status.tag`, `status.message` | `[tag]` and the rest of a status line |
 | `status.<tag>` | One tag only, e.g. `status.error`, `status.stopped`, `status.mcp` |
 | `picker.title`, `picker.key`, `picker.option` | The persona menu |
-| `header`, `header.title`, `header.path`, `header.border` | The header bar: its background (`palette.banner`), the `QA Harness: <profile>` text, the `Path: …` text (both white by default), and the thin line under it |
-| `box.border`, `box.tab`, `box.label` | Every box: its border, the border of the small separate title box above it (white by default, rounded top corners, a blank line before the main box), and the title inside it (white, no background) |
-| `box.tab.danger`, `box.label.danger` | The title tab of delete-style approvals (red by default) |
+| `header`, `header.title`, `header.path` | The header bar: background `palette.banner`, white text, and `underline` (the white bottom border takes the text colour). Keep `palette.banner` dark enough for white text to have 4.5:1 contrast (the default `#3478c6` does): with paler blues, terminals that enforce contrast turn the white text grey |
+| `box.border`, `box.tab`, `box.label` | Every box: its border, the border of the title's own small box (white by default, rounded top corners) which sits on the box's top border line, and the title inside it (white, no background) |
+| `box.tab.danger`, `box.label.danger` | The title box of delete-style approvals (red by default) |
 | `banner.border`, `welcome.label`, `welcome.value` | The Session box |
 | `loading.text`, `loading.detail` | The loading screen's message and the detail line under it |
 | `picker.border`, `picker.pointer`, `picker.selected`, `picker.hint` | The persona picker box. `picker.pointer` is `blink bold pointer` by default, so changing `palette.pointer` recolours it |
@@ -178,7 +179,6 @@ Rich's own styles, such as `markdown.h1`, `markdown.code` and `repr.number`, can
 | `code_theme` | Pygments theme for code blocks in answers and for approval details. `ansi_dark` follows the terminal's colours; others include `monokai` and `github-dark` |
 | `spinner` | Spinner animation. Preview them all with `python -m rich.spinner` |
 | `symbols.pointer`, `symbols.prompt` | The picker's `❯` and the `You ❯` prompt |
-| `symbols.header_border`, `header_border_left`, `header_border_right` | The white line under the header bar: `▔` (default) sits flush against the bar. Rounded ends (`─` with `╰` and `╯`) are possible, but leave a gap, because those characters are drawn through the middle of a text cell |
 | `box` | Corner shape of every box: `rounded_bottom` (default: square top, rounded bottom corners), `square`, `rounded`, `heavy`, `double`, `ascii`, `minimal`, ... |
 | `text.*` | All wording: `header_title`, `header_path`, `welcome_title`, `loading`, `loading_tools`, `banner_title`, `picker_title`, `picker_hint`, `prompt_hint`, `thinking`, `approval_*` |
 

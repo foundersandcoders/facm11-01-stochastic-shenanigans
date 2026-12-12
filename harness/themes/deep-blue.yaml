@@ -20,7 +20,9 @@ palette:
   warning: "#ffcc66"
   error:   "#ff7a7a"
   pointer: "#ffffff"   # picker pointer (❯) and text cursor: must stand out on the background
-  banner:  "#a9d6ff"   # header bar background (light blue)
+  banner:  "#3478c6"   # header bar background. Light enough to read as light blue on the deep-blue
+                       # window, dark enough that white text has 4.5:1 contrast: paler blues make
+                       # contrast-adjusting terminals turn the white text grey.
   ink:     "#0a1f44"   # dark text, for themes with light backgrounds
 
 # Rich style strings: colours, palette names, bold, dim, italic, underline,
@@ -37,16 +39,17 @@ styles:
   status.approve:    "bold accent"
 
   # Header bar at the top after loading: "QA Harness: <profile>"  …  "Path: <path>"
-  header:            "on banner"
-  header.title:      "bold strong on banner"   # white text on the light-blue bar
-  header.path:       "strong on banner"
-  header.border:     "strong"          # the thin white line under the bar
+  # The white bottom border is an underline on the bar's row (flush, ~1px); it
+  # takes the text colour, so keep "underline" and a white colour on all three.
+  header:            "underline strong on banner"
+  header.title:      "bold underline strong on banner"   # white text on the light-blue bar
+  header.path:       "underline strong on banner"
 
-  # Box titles: a small separate box above each box, with a white border
-  # (rounded top corners) and no background
+  # Boxes: the title has its own small box (white border, rounded top corners,
+  # no background) sitting on the box's top border line
   box.border:        "accent"
-  box.tab:           "strong"          # the tab's border
-  box.label:         "bold strong"     # the title inside the tab
+  box.tab:           "strong"          # the title box's border
+  box.label:         "bold strong"     # the title
   box.tab.danger:    "error"           # delete-style approvals
   box.label.danger:  "bold error"
 
@@ -125,12 +128,6 @@ spinner: dots
 
 symbols:
   pointer: "❯"       # in the persona picker
-  # Line under the header bar. "▔" (one-eighth block) sits flush against the bar.
-  # Rounded ends are possible ("─" with "╰" and "╯") but leave a gap: those
-  # characters are drawn through the middle of a text cell.
-  header_border:       "▔"
-  header_border_left:  ""
-  header_border_right: ""
   prompt:  "You ❯"   # before your request
 
 # Wording shown to the user.
@@ -141,9 +138,10 @@ text:
   welcome_title:          "Session"      # label above the welcome box
   loading:                "Loading QA Harness..."
   loading_tools:          "Connecting to your tools"
+  loading_switch:         "Switching to the {persona}"   # /use; {persona}: e.g. Developer Agent
   picker_title:           "Who would you like to work with?"
   picker_hint:            "↑/↓ to move · Enter to choose"
-  prompt_hint:            "Type your request and press Enter · /use qa|dev to switch · /exit to quit"
+  prompt_hint:            "Type your request and press Enter · /use to switch role · /exit to quit"
   thinking:               "Thinking…"
   approval_title:         "Approval needed"
   approval_hint:          "y yes · n no · d details"

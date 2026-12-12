@@ -264,7 +264,7 @@ def test_no_picker_when_plain_or_not_a_keyboard(monkeypatch):
 
 def test_choose_persona_uses_the_picker_when_possible(monkeypatch):
     monkeypatch.setattr(ui, "can_pick", lambda: True)
-    monkeypatch.setattr(ui, "pick", lambda options: options[1][0])
+    monkeypatch.setattr(ui, "pick", lambda options, header_path=None: options[1][0])
     assert cli.choose_persona("/workspace") == "dev"
 
 
@@ -651,58 +651,57 @@ def test_hook_does_nothing_in_non_interactive_shells():
 
 
 def test_header_bar_has_profile_left_and_path_right():
-    rows = screen_lines(ui.header_bar("Developer Agent", "/workspace", 80), 80, 2)
+    rows = screen_lines(ui.header_bar("Developer Agent", "/workspace", 80), 80, 1)
     assert rows[0].startswith(" QA Harness: Developer Agent ")
-    assert rows[0].rstrip().endswith("Path: /workspace") and len(rows[0]) == 80
-    assert rows[1] == "▔" * 80  # thin white line flush under the bar
+    assert rows[0].endswith("Path: /workspace ") and len(rows[0]) == 80  # one row, no frame
 
 
 def test_header_bar_shortens_a_long_path_from_the_left():
     path = "/workspace/.claude/worktrees/" + "x" * 80
-    row = screen_lines(ui.header_bar("QA Refinement Agent", path, 70), 70, 2)[0]
-    assert len(row) == 70 and "Path: …" in row and row.rstrip().endswith("x")
+    row = screen_lines(ui.header_bar("QA Refinement Agent", path, 70), 70, 1)[0]
+    assert len(row) == 70 and "Path: …" in row and row.endswith("x ")
 
 
-def test_header_bar_colours_come_from_the_theme(tty, capsys):
-    ui.console.print(ui.header_bar("Developer Agent", "/w", 40))
+def test_header_bar_has_a_flush_white_underline_as_its_bottom_border(tty, capsys):
+    ui.console.print(ui.header_bar("Developer Agent", "/w", 60))
     err = capsys.readouterr().err
-    assert "48;2;169;214;255" in err  # light-blue background (palette.banner)
-    assert "38;2;255;255;255m▔" in err  # white line (header.border)
+    assert err.count("\n") == 1  # a single row: the border is on the bar itself, no gap
+    # every part of the bar: underline (4) in white text on light blue
+    assert "1;4;38;2;255;255;255;48;2;52;120;198m QA Harness: Developer Agent " in err
+    assert "4;38;2;255;255;255;48;2;52;120;198m" in err.split("Developer Agent")[1]
 
 
-def test_show_info_clears_once_and_puts_the_header_first(tty, monkeypatch, capsys):
-    monkeypatch.setattr(ui, "_screen_cleared", False)
+def test_show_info_clears_screen_and_scrollback_every_time(tty, capsys):
     ui.set_header("Developer Agent", "/workspace")
     ui.info("persona", "x", "Working with", "Developer Agent")
     ui.show_info()
     err = capsys.readouterr().err
+    assert err.startswith("\x1b[H\x1b[2J\x1b[3J")  # screen and scrollback cleared
     assert err.index("QA Harness: Developer Agent") < err.index("Session") < err.index("Working with")
-    assert "\x1b[2J" in err  # cleared so the header sits at the top
     ui.set_header("QA Refinement Agent", "/workspace")  # e.g. after /use
+    ui.info("persona", "x", "Working with", "QA Refinement Agent")
     ui.show_info()
     err = capsys.readouterr().err
-    assert "QA Harness: QA Refinement Agent" in err and "\x1b[2J" not in err
+    assert err.startswith("\x1b[H\x1b[2J\x1b[3J") and err.count("QA Harness:") == 1  # one banner, not two
+    assert "Developer Agent" not in err
 
 
-def test_box_title_is_a_separate_box_above(tmp_path):
+def test_box_title_box_sits_on_the_top_border(tmp_path):
     ui.use_theme(themes.default())
-    rows = [r.rstrip() for r in screen_lines(ui.Boxed(Text("hello world"), "Session"), 60, 10) if r.strip()]
-    raw = [r.rstrip() for r in screen_lines(ui.Boxed(Text("hello world"), "Session"), 60, 10)]
-    assert raw[:5] == ["╭─────────╮", "│ Session │", "└─────────┘", "", raw[4]]  # blank line before the box
-    assert raw[4].startswith("┌")
-    assert rows[:3] == ["╭─────────╮", "│ Session │", "└─────────┘"]  # its own box, rounded top
-    assert rows[3].startswith("┌") and rows[3].endswith("┐")  # the main box starts fresh below
-    assert "Session" not in "".join(rows[3:])
+    rows = [r.rstrip() for r in screen_lines(ui.Boxed(Text("hello world, a longer line"), "Session"), 60, 10) if r.strip()]
+    assert rows[0] == "  ╭─────────╮"  # the title's own box, rounded top corners
+    assert rows[1].startswith("┌─┤ Session ├─") and rows[1].endswith("┐")  # on the box's top border
     assert rows[-1].startswith("╰") and rows[-1].endswith("╯")
+    assert len(rows[1]) == len(rows[-1])
 
 
 def test_box_title_is_white_with_no_background(tty, capsys):
     ui.console.print(ui.Boxed(Text("hello"), "Session"))
     lines = capsys.readouterr().err.splitlines()
-    assert "38;2;255;255;255m╭" in lines[0] and "38;2;255;255;255m└" in lines[2]  # white title border
-    assert "48;2" not in "".join(lines[:3])  # no background behind the title
-    assert lines[3].strip() == ""  # padding between title and box
-    assert "38;2;95;215;255m┌" in lines[4]  # main box in the accent colour
+    assert "38;2;255;255;255m  ╭" in lines[0] or "38;2;255;255;255m╭" in lines[0]  # white title border
+    assert "38;2;255;255;255m┤" in lines[1] and "1;38;2;255;255;255m Session " in lines[1]
+    assert "48;2" not in lines[0] + lines[1]  # no background
+    assert "38;2;95;215;255m┌" in lines[1]  # the box's border in the accent colour
 
 
 def test_box_shape_is_configurable(tmp_path):
@@ -738,25 +737,32 @@ def test_split_keys(raw, keys):
 
 
 def test_header_bar_without_a_profile_shows_just_the_title():
-    row = screen_lines(ui.header_bar(None, "/workspace", 60), 60, 2)[0]
-    assert row.startswith(" QA Harness ") and ":" not in row.split("Path")[0]
-    assert row.rstrip().endswith("Path: /workspace")
+    row = screen_lines(ui.header_bar(None, "/workspace", 60), 60, 1)[0]
+    assert row.startswith(" QA Harness ") and "QA Harness:" not in row and row.endswith("Path: /workspace ")
 
 
 def test_header_text_is_white_on_the_banner(tty, capsys):
-    ui.console.print(ui.header_bar("Developer Agent", "/w", 40))
+    ui.console.print(ui.header_bar("Developer Agent", "/w", 60))
     err = capsys.readouterr().err
-    assert "1;38;2;255;255;255;48;2;169;214;255m QA Harness: Developer Agent" in err  # bold white on light blue
-    assert "38;2;255;255;255;48;2;169;214;255mPath: /w" in err
+    assert "38;2;255;255;255;48;2;52;120;198m QA Harness: Developer Agent" in err  # white on light blue
+    assert "38;2;255;255;255;48;2;52;120;198mPath: /w" in err
 
 
-def test_persona_selection_shows_the_header_without_a_profile(tty, monkeypatch, capsys):
-    monkeypatch.setattr(ui, "can_pick", lambda: True)
-    monkeypatch.setattr(ui, "pick", lambda options: "qa")
-    assert cli.choose_persona("/workspace") == "qa"
+def test_persona_selection_is_a_full_screen_with_the_header(tty, no_raw_mode, capsys):
+    assert ui.pick(OPTIONS, read=keys("enter"), header_path="/workspace") == "qa"
     err = capsys.readouterr().err
-    assert "\x1b[2J" in err and " QA Harness " in err and "Path: /workspace" in err
-    assert "QA Harness:" not in err  # no profile yet
+    assert "\x1b[?1049h" in err and "\x1b[?1049l" in err  # alternate screen: redrawn on resize, left cleanly
+    assert " QA Harness " in err and "Path: /workspace" in err and "QA Harness:" not in err
+    assert "Who would you like to work with?" in err
+
+
+def test_full_screen_picker_follows_the_window_size(tty, no_raw_mode, monkeypatch):
+    sizes = []
+    real = ui.header_bar
+    monkeypatch.setattr(ui, "header_bar", lambda p, path, width: sizes.append(width) or real(p, path, width))
+    monkeypatch.setattr(type(ui.console), "size", property(lambda self: __import__("rich.console").console.ConsoleDimensions(70 if len(sizes) < 2 else 50, 20)))
+    ui.pick(OPTIONS, read=keys("down", "enter"), header_path="/w")
+    assert 70 in sizes and 50 in sizes  # each redraw uses the current width
 
 
 def test_plain_persona_selection_has_no_header(monkeypatch, capsys):
@@ -766,10 +772,34 @@ def test_plain_persona_selection_has_no_header(monkeypatch, capsys):
 
 
 
-def test_rounded_header_line_is_still_possible(tmp_path):
-    path = tmp_path / "t.yaml"
-    path.write_text("symbols:\n  header_border: '─'\n  header_border_left: '╰'\n  header_border_right: '╯'\n", encoding="utf-8")
-    ui.use_theme(themes.load(str(path), env={}))
-    assert screen_lines(ui.header_bar("Dev", "/w", 30), 30, 2)[1] == "╰" + "─" * 28 + "╯"
 
 
+
+
+
+def test_bare_use_opens_the_picker_and_cancel_redraws_the_view(monkeypatch):
+    calls = []
+    monkeypatch.setattr(cli, "choose_persona", lambda path=None: calls.append(("picker", path)) or None)
+    monkeypatch.setattr(ui, "redraw_last_view", lambda: calls.append("redraw"))
+    lines = iter(["/use", "/exit"])
+    monkeypatch.setattr(ui, "ask_prompt", lambda: next(lines))
+    cli.converse(agent=None, make_agent=lambda p: calls.append(("make", p)), path="/workspace")
+    assert calls == [("picker", "/workspace"), "redraw"]
+
+
+def test_use_switch_shows_the_loading_screen_then_one_fresh_view(monkeypatch):
+    calls = []
+    from contextlib import contextmanager
+
+    @contextmanager
+    def fake_loading(enabled=True):
+        calls.append("loading")
+        yield lambda detail: calls.append(detail)
+
+    monkeypatch.setattr(ui, "loading", fake_loading)
+    monkeypatch.setattr(ui, "show_info", lambda: calls.append("view"))
+    monkeypatch.setattr(cli, "choose_persona", lambda path=None: "dev")
+    lines = iter(["/use", "/exit"])
+    monkeypatch.setattr(ui, "ask_prompt", lambda: next(lines))
+    cli.converse(agent=None, make_agent=lambda p: calls.append(("make", p)), path="/w")
+    assert calls == ["loading", "Switching to the Developer Agent", ("make", "dev"), "view"]

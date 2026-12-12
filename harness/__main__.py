@@ -257,7 +257,7 @@ def session(args, persona, one_shot, prompt, tracer, toolbox=None, files=None, s
     ui.show_info()
     if one_shot:
         sys.exit(run_once(agent, prompt, as_json=args.json))
-    converse(agent, make_agent)
+    converse(agent, make_agent, files.root if files is not None else Path.cwd())
 
 
 def start_tools(args):
@@ -298,9 +298,10 @@ def choose_persona(path=None):
     """Ask which persona to run: arrow keys in a box when the terminal allows,
     otherwise by number or name. Returns None on Ctrl-D / Esc. The header bar
     (no profile yet) sits at the top of the screen while choosing."""
-    ui.show_header(path or Path.cwd())
-    if ui.can_pick():
-        return ui.pick(list((key, label) for key, label in PERSONAS.items()))
+    path = path or Path.cwd()
+    if ui.can_pick():  # full screen with the header bar, adapts to resizing
+        return ui.pick(list((key, label) for key, label in PERSONAS.items()), header_path=path)
+    ui.show_header(path)
     names = list(PERSONAS)
     ui.menu("Choose a persona:", PERSONAS.items())
     while True:
@@ -315,7 +316,9 @@ def choose_persona(path=None):
             return names[int(answer) - 1]
 
 
-def converse(agent, make_agent):
+def converse(agent, make_agent, path=None):
+    """The conversation loop. /use on its own opens the persona picker;
+    /use <persona> switches directly. A switch redraws the screen."""
     while True:
         try:
             prompt = ui.ask_prompt().strip()
@@ -325,9 +328,16 @@ def converse(agent, make_agent):
             return
         if prompt.startswith("/use"):
             persona = prompt.removeprefix("/use").strip()
+            if not persona:
+                persona = choose_persona(path)
+                if persona is None:  # cancelled: put the current session view back
+                    ui.redraw_last_view()
+                    continue
             if persona in PERSONAS:
-                agent = make_agent(persona)  # fresh history and tools: personas never share one
-                ui.show_info()
+                with ui.loading() as step:  # "Switching to the <persona>", at least 2 s
+                    step(ui.wording("loading_switch", "Switching to the {persona}", persona=PERSONAS[persona]))
+                    agent = make_agent(persona)  # fresh history and tools: personas never share one
+                ui.show_info()  # clears the screen: one banner, one info box
             else:
                 ui.status("error", f"usage: /use {'|'.join(PERSONAS)}")
             continue
