@@ -653,24 +653,23 @@ def test_hook_does_nothing_in_non_interactive_shells():
 
 
 def test_header_bar_has_profile_left_and_path_right():
-    rows = screen_lines(ui.header_bar("Developer Agent", "/workspace", 80), 80, 1)
-    assert rows[0].startswith(" QA Harness: Developer Agent ")
-    assert rows[0].endswith("Path: /workspace ") and len(rows[0]) == 80  # one row, no frame
+    rows = screen_lines(ui.header_bar("Developer Agent", "/workspace", 80), 80, 2)
+    assert rows[0].startswith("│ QA Harness: Developer Agent ") and rows[0].endswith("Path: /workspace │")
+    assert len(rows[0]) == 80
+    assert rows[1] == "╰" + "─" * 78 + "╯"  # rounded bottom corners, joined to the edges
 
 
 def test_header_bar_shortens_a_long_path_from_the_left():
     path = "/workspace/.claude/worktrees/" + "x" * 80
-    row = screen_lines(ui.header_bar("QA Refinement Agent", path, 70), 70, 1)[0]
-    assert len(row) == 70 and "Path: …" in row and row.endswith("x ")
+    row = screen_lines(ui.header_bar("QA Refinement Agent", path, 70), 70, 2)[0]
+    assert len(row) == 70 and "Path: …" in row and row.endswith("x │")
 
 
-def test_header_bar_has_a_flush_white_underline_as_its_bottom_border(tty, capsys):
+def test_header_bar_has_white_edges_and_a_white_rounded_line(tty, capsys):
     ui.console.print(ui.header_bar("Developer Agent", "/w", 60))
-    err = capsys.readouterr().err
-    assert err.count("\n") == 1  # a single row: the border is on the bar itself, no gap
-    # every part of the bar: underline (4) in white text on light blue
-    assert "1;4;38;2;255;255;255;48;2;52;120;198m QA Harness: Developer Agent " in err
-    assert "4;38;2;255;255;255;48;2;52;120;198m" in err.split("Developer Agent")[1]
+    lines = capsys.readouterr().err.splitlines()
+    assert "38;2;255;255;255;48;2;52;120;198m│" in lines[0]  # white edge on the blue bar
+    assert "38;2;255;255;255m╰" in lines[1] and "48;2" not in lines[1]  # white line, no background
 
 
 def test_show_info_clears_screen_and_scrollback_every_time(tty, capsys):
@@ -739,8 +738,8 @@ def test_split_keys(raw, keys):
 
 
 def test_header_bar_without_a_profile_shows_just_the_title():
-    row = screen_lines(ui.header_bar(None, "/workspace", 60), 60, 1)[0]
-    assert row.startswith(" QA Harness ") and "QA Harness:" not in row and row.endswith("Path: /workspace ")
+    row = screen_lines(ui.header_bar(None, "/workspace", 60), 60, 2)[0]
+    assert row.startswith("│ QA Harness ") and "QA Harness:" not in row and row.endswith("Path: /workspace │")
 
 
 def test_header_text_is_white_on_the_banner(tty, capsys):

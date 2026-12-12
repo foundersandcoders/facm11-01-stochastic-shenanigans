@@ -39,11 +39,12 @@ styles:
   status.approve:    "bold accent"
 
   # Header bar at the top after loading: "QA Harness: <profile>"  …  "Path: <path>"
-  # The white bottom border is an underline on the bar's row (flush, ~1px); it
-  # takes the text colour, so keep "underline" and a white colour on all three.
-  header:            "underline strong on banner"
-  header.title:      "bold underline strong on banner"   # white text on the light-blue bar
-  header.path:       "underline strong on banner"
+  # A blue bar with white edges, joined to a white line with rounded corners below.
+  header:            "strong on banner"
+  header.title:      "bold strong on banner"   # white text on the blue bar
+  header.path:       "strong on banner"
+  header.edge:       "strong on banner"        # the white │ at each end of the bar
+  header.border:     "strong"                  # the ╰───╯ line under the bar
 
   # Boxes: the title has its own small box (white border, rounded top corners,
   # no background) sitting on the box's top border line

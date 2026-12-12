@@ -239,7 +239,7 @@ class Boxed:
             return
         label = f" {self.title} "
         inner = Text(label).cell_len
-        needed = self.OFFSET + inner + 3  # corner, ─, ┤ label ├, at least one ─, corner
+        needed = self.OFFSET + inner + 5  # corner, ─, ┤ label ├, then room before the right edge
         width = console.measure(self.panel, options=options).maximum
         if width < needed:
             self.panel.width, self.panel.expand = min(needed, options.max_width), True
@@ -275,21 +275,31 @@ def set_header(profile, path):
 
 
 def header_bar(profile, path, width):
-    """The header: a full-width light-blue bar, title on the left and path on
-    the right (shortened from the left if it doesn't fit). Its white bottom
-    border is an underline on the bar's own row, so it sits flush at the
-    bottom of the bar, about 1px thick, with no gap. Before a profile is chosen
-    (profile None) the left side is just the title."""
+    """The header: a full-width blue bar with white edges, joined to a white
+    line underneath with rounded corners, so the bar reads as one element with
+    a rounded bottom:
+
+        │ QA Harness: Developer Agent          Path: /workspace │
+        ╰───────────────────────────────────────────────────────╯
+
+    Title on the left, path on the right (shortened from the left if it
+    doesn't fit). Before a profile is chosen (profile None) the left side is
+    just the title."""
+    inner_width = max(10, width - 2)
     title = _text("header_title", "QA Harness")
     left = f" {title}: {profile} " if profile else f" {title} "
     label = f"{_text('header_path', 'Path')}: "
-    room = width - len(left) - len(label) - 2
+    room = inner_width - len(left) - len(label) - 2
     shown = path if len(path) <= room else ("…" + path[-(room - 1):] if room > 1 else "")
     right = f"{label}{shown} "
-    gap = max(1, width - len(left) - len(right))
-    bar = Text.assemble((left, "header.title"), (" " * gap, "header"), (right, "header.path"))
-    bar.truncate(width)
-    return bar
+    gap = max(1, inner_width - len(left) - len(right))
+    bar = Text.assemble(
+        ("│", "header.edge"), (left, "header.title"), (" " * gap, "header"), (right, "header.path"),
+        ("│", "header.edge"),
+    )
+    bar.truncate(inner_width + 2)
+    line = Text(f"╰{'─' * inner_width}╯", style="header.border")
+    return Group(bar, line)
 
 
 def clear_screen():
