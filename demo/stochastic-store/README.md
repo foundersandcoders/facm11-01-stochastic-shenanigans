@@ -24,8 +24,8 @@ drawn in code (`client/js/art.js`).
 ```bash
 cd demo/stochastic-store
 npm install
-npm run dev        # API on :3000 + Vite dev server with HMR on http://localhost:5173
-npm run preview    # production build served by Express on http://localhost:3000
+npm run dev        # open http://localhost:5173 (Vite + HMR); :3000 is only the API in dev
+npm run preview    # production build served by Express on http://localhost:3000 (npm start does the same)
 ```
 
 Test card: `4242 4242 4242 4242` (any future expiry, any CVC). `4000 0000 0000 0002` is declined.

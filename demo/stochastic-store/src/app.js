@@ -1,4 +1,5 @@
 import express from 'express';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createStore, ShopError } from './lib/store.js';
@@ -74,6 +75,21 @@ export function createApp({ store = createStore(), staticDir = DEFAULT_STATIC_DI
   app.use('/api', api);
 
   app.use(express.static(staticDir));
+
+  // No build yet (e.g. `node src/server.js` before `vite build`, or opening the API port during
+  // `npm run dev`): explain how to reach the storefront instead of Express's bare "Cannot GET /".
+  if (!fs.existsSync(path.join(staticDir, 'index.html'))) {
+    app.get('/', (_req, res) => {
+      res.status(503).type('html').send(
+        '<!doctype html><meta charset="utf-8"><title>Storefront not built</title>' +
+          '<h1>The storefront has not been built yet</h1>' +
+          '<p>This port serves the JSON API (try <a href="/api/health">/api/health</a>).</p>' +
+          '<ul><li>Developing? Run <code>npm run dev</code> and open ' +
+          '<a href="http://localhost:5173">http://localhost:5173</a>.</li>' +
+          '<li>Want the production build? Run <code>npm run preview</code> (or <code>npm run build</code> first).</li></ul>',
+      );
+    });
+  }
 
   app.use((err, _req, res, _next) => {
     if (err instanceof ShopError) {
