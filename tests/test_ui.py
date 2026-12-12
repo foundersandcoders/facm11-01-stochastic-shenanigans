@@ -505,11 +505,30 @@ def test_one_shot_runs_never_show_the_loading_screen(monkeypatch):
     monkeypatch.setattr(ui, "loading", spy)
     monkeypatch.setattr(cli, "build_toolbox", lambda: None)
     monkeypatch.setattr(cli, "build_shell_tools", lambda: None)
-    monkeypatch.setattr(cli, "new_agent", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("stop")))
-    args = cli.parse_args(["dev", "-p", "hi"])
-    with pytest.raises(RuntimeError):
-        cli.session(args, "dev", True, "hi", None)
+    monkeypatch.setattr(cli, "load_dotenv", lambda: None)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy")
+    monkeypatch.setattr(cli, "start_session", lambda *a, **k: None)
+    cli.main(["dev", "-p", "hi"])
     assert seen == [False]
+
+
+def test_loading_screen_comes_before_the_persona_picker(monkeypatch):
+    """Interactive start: tools start under the loading screen, then the picker."""
+    order = []
+    from contextlib import contextmanager
+
+    @contextmanager
+    def fake_loading(enabled=True):
+        order.append(("loading", enabled))
+        yield lambda detail: order.append(("detail", detail))
+
+    monkeypatch.setattr(ui, "loading", fake_loading)
+    monkeypatch.setattr(cli, "start_tools", lambda args: order.append("tools") or (None, None, None))
+    monkeypatch.setattr(cli, "choose_persona", lambda: order.append("picker"))  # None: user cancelled
+    monkeypatch.setattr(cli, "load_dotenv", lambda: None)
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "dummy")
+    cli.main([])
+    assert order == [("loading", True), ("detail", "Connecting to your tools"), "tools", "picker"]
 
 
 def test_without_a_height_rich_screen_would_not_centre_vertically():
@@ -534,3 +553,92 @@ def test_wording_placeholders_never_crash(tmp_path, template, expected):
     path.write_text(f"text:\n  loading_agent: {template!r}\n", encoding="utf-8")
     ui.use_theme(themes.load(str(path), env={}))
     assert ui.wording("loading_agent", persona="Developer Agent") == expected
+
+
+# --- terminal hook: shell-drawn first frame ------------------------------------------
+
+import subprocess  # noqa: E402
+import time as _time  # noqa: E402
+from pathlib import Path  # noqa: E402
+
+from harness import terminal as terminal_cli  # noqa: E402
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+@pytest.fixture
+def no_frame():
+    yield
+    ui._frame, ui._loading_since = False, None
+
+
+def test_qa_harness_adopts_the_hook_frame_and_hides_the_variable(monkeypatch, no_frame):
+    monkeypatch.setenv(ui.LOADING_SINCE_ENV, "1700000000.5")
+    ui.adopt_terminal_frame()
+    assert ui._frame is True and ui._loading_since == 1700000000.5
+    import os
+
+    assert ui.LOADING_SINCE_ENV not in os.environ  # commands the agent runs never see it
+
+
+def test_minimum_loading_time_counts_from_terminal_open(terminal, monkeypatch, no_frame):
+    slept = []
+    monkeypatch.setattr(ui.time, "sleep", lambda s: slept.append(s))
+    monkeypatch.setenv(ui.LOADING_SINCE_ENV, str(_time.time() - 1.5))  # terminal opened 1.5 s ago
+    ui.adopt_terminal_frame()
+    with ui.loading():
+        pass
+    assert 0.3 < slept[-1] <= 0.5  # only the remaining ~0.5 s of the 2 s minimum
+
+
+def test_an_early_error_leaves_the_hook_frame_first(monkeypatch, capsys, no_frame):
+    monkeypatch.setenv(ui.LOADING_SINCE_ENV, str(_time.time()))
+    ui.adopt_terminal_frame()
+    ui.status("error", "ANTHROPIC_API_KEY is not set.")
+    captured = capsys.readouterr()
+    assert captured.out == "\x1b[?1049l\x1b[?25h"  # back to the main screen
+    assert "[error] ANTHROPIC_API_KEY is not set." in captured.err
+    ui.status("error", "again")
+    assert capsys.readouterr().out == ""  # only once
+
+
+def test_plain_mode_leaves_the_hook_frame(monkeypatch, capsys, no_frame):
+    monkeypatch.setenv(ui.LOADING_SINCE_ENV, str(_time.time()))
+    ui.adopt_terminal_frame()
+    with ui.loading():  # not a terminal under pytest: loading is off
+        pass
+    assert capsys.readouterr().out == "\x1b[?1049l\x1b[?25h"
+
+
+def test_loading_lines_match_the_loading_screen():
+    (w1, line1), (w2, line2) = ui.loading_lines()
+    assert "Loading QA Harness..." in line1 and "\x1b[" in line1
+    assert "Connecting to your tools" in line2
+    rows = screen_lines(Screen(ui.loading_screen("Connecting to your tools", height=30)), 100, 30)
+    message_row = next(r for r in rows if "Loading QA Harness..." in r)
+    assert len(message_row.strip()) == w1  # same width the shell uses to centre its frame
+    assert w2 == len("Connecting to your tools")
+
+
+def test_terminal_frame_prints_codes_and_two_lines(capsys, monkeypatch):
+    monkeypatch.delenv(themes.ENV_VAR, raising=False)
+    assert terminal_cli.main(["frame"]) == 0
+    codes, w1, l1, w2, l2 = capsys.readouterr().out.rstrip("\n").split("\n")
+    assert codes == ui.terminal_codes(themes.default())
+    assert int(w1) > 0 and "Loading QA Harness..." in l1
+    assert int(w2) == len("Connecting to your tools") and "Connecting" in l2
+
+
+def test_terminal_reset_and_bad_mode(capsys):
+    assert terminal_cli.main(["reset"]) == 0
+    assert capsys.readouterr().out == "\x1b]110\x07\x1b]111\x07\x1b]112\x07"
+    assert terminal_cli.main(["nope"]) == 2
+
+
+def test_hook_does_nothing_in_non_interactive_shells():
+    """Scripts, CI and agents' commands never get colours or an auto-started qa_harness."""
+    result = subprocess.run(
+        ["bash", "-c", f". {REPO}/scripts/terminal-theme.sh; echo done"],
+        capture_output=True, text=True, cwd=REPO, timeout=30,
+    )
+    assert result.stdout == "done\n" and result.stderr == ""

@@ -9,7 +9,7 @@ For the design and what's coming next, see [specs/stos-11-cli-theme.md](specs/st
 
 | Moment | Styled (a terminal) | Plain (`--plain`, pipes, CI) |
 |---|---|---|
-| Starting up | A full-screen **"Loading QA Harness..."** with a spinner, centred horizontally and vertically for the current window size. It shows what's happening ("Connecting to your tools", "Getting the Developer Agent ready"), stays at least 2 seconds, then disappears | Nothing |
+| Starting up | A full-screen **"Loading QA Harness..."** with a spinner, centred horizontally and vertically for the current window size. It shows what's happening ("Connecting to your tools") while Jira/Discord start, stays at least 2 seconds, then the persona picker appears | Nothing |
 | Start | Deep-blue window and a **welcome panel**: who you're working with, skills, what's connected, project folder | `[persona]`, `[skills]`, `[mcp]`, `[files]` lines |
 | Choosing a persona | A **box with a blinking `❯`**: ↑/↓ (or `j`/`k`), Enter, or `1`/`2`. Esc cancels | Numbered list and `Persona [1-2]:` |
 | Waiting for you | A hint line, then `You ❯` | `> ` |
@@ -19,6 +19,28 @@ For the design and what's coming next, see [specs/stos-11-cli-theme.md](specs/st
 
 `--verbose` adds technical rows to the welcome panel: the MCP log folder and the protected files.
 The arrow-key picker works in Windows Terminal, PowerShell, cmd, VS Code, and macOS/Linux terminals. Git Bash (mintty) gets the numbered list.
+
+## Terminals open straight into QA Harness
+
+On this box, every terminal opened inside the repo (the root or any worktree) starts QA Harness, in any terminal app (Cursor, VS Code, Windows Terminal over SSH, and so on):
+
+1. **Instantly** (about 0.02 s): the window turns deep blue with a white cursor, and the centred "Loading QA Harness..." screen appears.
+2. `qa_harness` starts behind it and connects your tools. The loading screen stays **at least 2 seconds from opening the terminal**, then the **persona picker** appears.
+3. After `/exit` you're at a normal prompt, still themed. `cd` out of the repo restores the terminal's own colours.
+
+**How it works:** bash runs `~/.bashrc` for every interactive terminal. One line there loads `scripts/terminal-theme.sh`, which runs before each prompt:
+- On the first prompt inside the repo, it draws the first loading frame itself, from a small cache, so it doesn't wait for Python. Then it starts `qa_harness`, whose animated loading screen takes over in the same place.
+- The cache (`~/.cache/qa_harness/terminal-frame-*`) holds the theme's colours and the styled loading lines. It's refreshed from your theme after each run, so theme changes apply from the next terminal.
+- Non-interactive shells (scripts, CI, agents' commands) are skipped.
+
+| | |
+|---|---|
+| Install (once per box, from the checkout to use) | `scripts/install-terminal-theme.sh` adds a marked block to `~/.bashrc` and keeps a backup as `~/.bashrc.qa-harness.bak` |
+| Undo | `scripts/install-terminal-theme.sh --remove` |
+| Colours only, don't start `qa_harness` | `QA_HARNESS_AUTOSTART=off` |
+| Leave this terminal alone completely | `QA_HARNESS_TERMINAL_THEME=off` |
+
+Everyone on this box logs in as the same `dev` user, so installing it applies to the whole team's terminals. A shell running on your own computer, not connected to the box, isn't affected.
 
 ## Quick start: your own colours
 
@@ -137,7 +159,7 @@ Rich's own styles, such as `markdown.h1`, `markdown.code` and `repr.number`, can
 | `code_theme` | Pygments theme for code blocks in answers and for approval details. `ansi_dark` follows the terminal's colours; others include `monokai` and `github-dark` |
 | `spinner` | Spinner animation. Preview them all with `python -m rich.spinner` |
 | `symbols.pointer`, `symbols.prompt` | The picker's `❯` and the `You ❯` prompt |
-| `text.*` | All wording: `loading`, `loading_tools`, `loading_agent` (with `{persona}`), `banner_title`, `picker_title`, `picker_hint`, `prompt_hint`, `thinking`, `approval_*` |
+| `text.*` | All wording: `loading`, `loading_tools`, `banner_title`, `picker_title`, `picker_hint`, `prompt_hint`, `thinking`, `approval_*` |
 
 ## Approval wording (`harness/approvals.yaml`)
 

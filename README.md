@@ -47,7 +47,7 @@ qa_harness qa --plain                 # no styling at all
 NO_COLOR=1 qa_harness qa              # no colours, also covers --help
 ```
 
-In a terminal you get a welcome panel, an arrow-key persona picker, formatted answers with a spinner, and approvals in plain English (`d` shows the raw call; delete-style actions need `yes` typed in full). `--verbose` adds technical startup details. When the answer isn't going to a terminal, it's plain text, so `--json` and pipes are unaffected. To make your own theme, which can be as small as one line, see [docs/cli-styling.md](docs/cli-styling.md).
+In a terminal you get a welcome panel, an arrow-key persona picker, formatted answers with a spinner, and approvals in plain English (`d` shows the raw call; delete-style actions need `yes` typed in full). `--verbose` adds technical startup details. When the answer isn't going to a terminal, it's plain text, so `--json` and pipes are unaffected. Run `scripts/install-terminal-theme.sh` once to make every terminal opened in the repo start QA Harness: blue window, centred "Loading QA Harness...", then the persona picker. To make your own theme, which can be as small as one line, see [docs/cli-styling.md](docs/cli-styling.md).
 
 ### Server logs
 

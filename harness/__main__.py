@@ -166,6 +166,7 @@ def parse_args(argv):
 
 
 def main(argv=None):
+    ui.adopt_terminal_frame()  # the terminal hook may already show the loading screen
     args = parse_args(argv)
     if args.plain:
         ui.set_plain()
@@ -185,13 +186,21 @@ def main(argv=None):
 
     if not one_shot:
         ui.paint_terminal()  # interactive only; restored below and at exit
+    toolbox = None
     try:
-        start_session(args, one_shot, prompt)
+        # Interactive sessions open on a centred "Loading QA Harness..." screen
+        # while the tools (MCP servers) start; the persona picker comes next.
+        with ui.loading(enabled=not one_shot) as step:
+            step(ui.wording("loading_tools", "Connecting to your tools"))
+            toolbox, files, shell = start_tools(args)
+        start_session(args, one_shot, prompt, toolbox, files, shell)
     finally:
+        if toolbox:
+            toolbox.close()
         ui.restore_terminal()
 
 
-def start_session(args, one_shot, prompt):
+def start_session(args, one_shot, prompt, toolbox=None, files=None, shell=None):
     """Pick the persona, start the trace, run the session."""
     persona = args.persona or choose_persona()
     if persona is None:  # Ctrl-D at the menu
@@ -199,7 +208,7 @@ def start_session(args, one_shot, prompt):
 
     tracer = start_tracer(args, persona)
     try:
-        session(args, persona, one_shot, prompt, tracer)
+        session(args, persona, one_shot, prompt, tracer, toolbox, files, shell)
     except Exception as exc:  # the crash this trace exists for
         tracer.error("main", exc)
         if tracer.path:
@@ -227,37 +236,27 @@ def start_tracer(args, persona):
     return tracer
 
 
-def session(args, persona, one_shot, prompt, tracer):
-    toolbox = None
-    try:
-        # Interactive sessions get a centred "Loading QA Harness..." screen while
-        # the MCP servers start; it disappears before the welcome panel.
-        with ui.loading(enabled=not one_shot) as step:
-            step(ui.wording("loading_tools", "Connecting to your tools"))
-            toolbox, files, shell = start_tools(args)
+def session(args, persona, one_shot, prompt, tracer, toolbox=None, files=None, shell=None):
+    """Build the persona's agent over the started tools, then run it."""
 
-            def gate(provider):
-                return GatedTools(
-                    provider,
-                    ask=None if one_shot else ask_in_terminal,
-                    allow=args.allow,
-                    deny=args.deny,
-                    yolo=args.yolo,
-                    before_call=ui.end_block,  # text after a tool call starts a new paragraph
-                )
+    def gate(provider):
+        return GatedTools(
+            provider,
+            ask=None if one_shot else ask_in_terminal,
+            allow=args.allow,
+            deny=args.deny,
+            yolo=args.yolo,
+            before_call=ui.end_block,  # text after a tool call starts a new paragraph
+        )
 
-            def make_agent(persona):
-                return new_agent(persona, toolbox, gate, files, tracer, shell)
+    def make_agent(persona):
+        return new_agent(persona, toolbox, gate, files, tracer, shell)
 
-            step(ui.wording("loading_agent", "Getting the {persona} ready", persona=PERSONAS[persona]))
-            agent = make_agent(persona)
-        ui.show_info()
-        if one_shot:
-            sys.exit(run_once(agent, prompt, as_json=args.json))
-        converse(agent, make_agent)
-    finally:
-        if toolbox:
-            toolbox.close()
+    agent = make_agent(persona)
+    ui.show_info()
+    if one_shot:
+        sys.exit(run_once(agent, prompt, as_json=args.json))
+    converse(agent, make_agent)
 
 
 def start_tools(args):

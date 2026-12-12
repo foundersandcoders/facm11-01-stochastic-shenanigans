@@ -132,14 +132,10 @@ def _symbol(key, default):
 # --- window colours ---------------------------------------------------------
 
 
-def paint_terminal():
-    """Give the window the theme's background and text colours, for an
-    interactive session. Only when stdout and stderr are both terminals and
-    styling is on; restored by restore_terminal() or at exit."""
-    global _painted
-    colours = current_theme().terminal
-    if _painted or not colours or is_plain() or not (_isatty(sys.stdout) and _isatty(sys.stderr)):
-        return False
+def terminal_codes(theme=None):
+    """Escape codes that give the window the theme's background, text and
+    cursor colours ("" if the theme leaves the terminal alone)."""
+    colours = (theme or current_theme()).terminal
     codes = ""
     if "foreground" in colours:
         codes += _SET_FG.format(colours["foreground"])
@@ -147,6 +143,20 @@ def paint_terminal():
         codes += _SET_BG.format(colours["background"])
     if "cursor" in colours:
         codes += _SET_CURSOR.format(colours["cursor"])
+    return codes
+
+
+RESET_TERMINAL = _RESET_COLOURS  # restores the terminal's own colours
+
+
+def paint_terminal():
+    """Give the window the theme's background and text colours, for an
+    interactive session. Only when stdout and stderr are both terminals and
+    styling is on; restored by restore_terminal() or at exit."""
+    global _painted
+    codes = terminal_codes()
+    if _painted or not codes or is_plain() or not (_isatty(sys.stdout) and _isatty(sys.stderr)):
+        return False
     _write_terminal(codes)
     _painted = True
     atexit.register(restore_terminal)
@@ -169,6 +179,7 @@ def restore_terminal():
 def status(tag, message="", style=None):
     """Print `[tag] message`, with the tag coloured. Text is never parsed as
     Rich markup, so brackets in messages are safe."""
+    leave_terminal_frame()  # e.g. an error before the loading screen took over
     styles = current_theme().styles
     name = f"status.{tag.split(':')[0]}"
     line = Text.assemble((f"[{tag}]", style or (name if name in styles else "status.tag")))
@@ -223,6 +234,57 @@ def note(key, default):
 # --- loading screen -----------------------------------------------------------
 
 LOADING_MIN_SECONDS = 2.0  # shown at least this long, so a fast start doesn't just flash the screen
+LOADING_SINCE_ENV = "QA_HARNESS_LOADING_SINCE"  # set by scripts/terminal-theme.sh: it drew the frame
+_frame = False  # the shell drew the first loading frame (alternate screen) before we started
+_loading_since = None  # wall-clock time the loading screen first appeared
+
+
+def adopt_terminal_frame():
+    """Called first thing by qa_harness. If the terminal hook already drew the
+    loading screen, carry on from it: the 2-second minimum counts from when the
+    terminal opened. The variable is removed so commands we run don't see it."""
+    global _frame, _loading_since
+    since = os.environ.pop(LOADING_SINCE_ENV, None)
+    if since is None:
+        return
+    _frame = True
+    try:
+        _loading_since = float(since)
+    except ValueError:
+        _loading_since = None
+
+
+def leave_terminal_frame():
+    """Leave the shell's loading frame (if any) so output isn't drawn over it."""
+    global _frame
+    if _frame:
+        _frame = False
+        _write_terminal("\x1b[?1049l\x1b[?25h")  # main screen, cursor back on
+
+
+def loading_lines(theme=None):
+    """The first loading frame as styled text for the shell hook to draw before
+    Python is up: [(width, ansi_text), ...] for the message line and the detail
+    line, matching loading_screen("Connecting to your tools") exactly."""
+    theme = theme or current_theme()
+    from io import StringIO
+
+    from rich.spinner import SPINNERS
+
+    out = Console(file=StringIO(), force_terminal=True, color_system="truecolor", theme=theme.rich(), width=500)
+    texts = [
+        Text.assemble(
+            (SPINNERS[theme.spinner]["frames"][0], "spinner"), " ",
+            (f" {theme.text.get('loading', 'Loading QA Harness...')}", "loading.text"),
+        ),
+        Text(theme.text.get("loading_tools", "Connecting to your tools"), style="loading.detail"),
+    ]
+    lines = []
+    for text in texts:
+        with out.capture() as captured:
+            out.print(text, end="")
+        lines.append((text.cell_len, captured.get()))
+    return lines
 
 
 def loading_screen(detail="", height=None):
@@ -245,18 +307,21 @@ def loading(enabled=True):
     disappears cleanly afterwards; it re-centres when the window is resized.
     Off (a no-op) when plain, when stdout or stderr isn't a terminal, or when
     enabled is False (one-shot runs)."""
+    global _frame
     if not enabled or is_plain() or not (_isatty(sys.stdout) and _isatty(sys.stderr)):
+        leave_terminal_frame()
         yield lambda detail: None
         return
     state = {"detail": ""}
-    started = time.monotonic()
+    started = _loading_since or time.time()  # from when the terminal opened, if the hook drew it
+    _frame = False  # Live takes over the alternate screen, and leaves it on exit
     with Live(
         console=console, screen=True, transient=True, refresh_per_second=12,
         # console.size is read on every refresh, so resizing the window re-centres it
         get_renderable=lambda: loading_screen(state["detail"], height=console.size.height),
     ):
         yield lambda detail: state.update(detail=detail)
-        time.sleep(max(0.0, LOADING_MIN_SECONDS - (time.monotonic() - started)))
+        time.sleep(max(0.0, LOADING_MIN_SECONDS - (time.time() - started)))
 
 
 # --- persona picker -----------------------------------------------------------
