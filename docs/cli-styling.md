@@ -10,6 +10,7 @@ For the design and what's coming next, see [specs/stos-11-cli-theme.md](specs/st
 | Moment | Styled (a terminal) | Plain (`--plain`, pipes, CI) |
 |---|---|---|
 | Starting up | A full-screen **"Loading QA Harness..."** with a spinner, centred horizontally and vertically for the current window size. It shows what's happening ("Connecting to your tools") while Jira/Discord start, stays at least 2 seconds, then the persona picker appears | Nothing |
+| Missing settings | The loading screen checks your settings first ("Checking your settings"). If a required environment variable is missing (or still the example value), a red **Settings needed** box lists the missing names and says to add them to your `.env` file (see `.env.example`), then press Ctrl+D and type `qa_harness` again. The list stays on screen while you edit `.env`. A half-configured integration doesn't stop start-up; the Session box shows e.g. "Jira: not connected (missing JIRA_API_TOKEN)". The variables are listed in `harness/env_check.py` | One `[error] <NAME> is not set` line each, exit code 1 |
 | After loading | A **header bar** at the top of the screen: full width, white text, with a thin bottom border in the same blue as the boxes. While you choose a persona it shows `QA Harness` on the left and `Path: <folder>` on the right; once chosen, `QA Harness: <role>`. The persona-selection screen is full screen and adapts when you resize the window | Nothing |
 | Switching role | `/use` on its own opens the persona picker (`/use dev` switches directly). The loading screen shows "Switching to Software Engineering", then the screen *and* scrollback are cleared and drawn fresh: one banner, one Session box | `/use dev`; `/use` asks with the numbered list |
 | Leaving | `/exit` or Ctrl-D: if there's a conversation, a red **"Leave QA Harness?"** box warns that its history will be lost (`y` leaves, anything else stays; Ctrl-D again leaves). Leaving shows the same centred screen with **"Logging off..."** and "Closing your tools" (at least 1.5 seconds) while the tools shut down, then clears the screen and scrollback, so you get a clean prompt | The same question as a `[y/N]` line; nothing is cleared |
@@ -182,7 +183,7 @@ Rich's own styles, such as `markdown.h1`, `markdown.code` and `repr.number`, can
 | `spinner` | Spinner animation. Preview them all with `python -m rich.spinner` |
 | `symbols.pointer`, `symbols.prompt` | The picker's `❯` and the `You ❯` prompt |
 | `box` | Corner shape of every box: `rounded_bottom` (default: square top, rounded bottom corners), `square`, `rounded`, `heavy`, `double`, `ascii`, `minimal`, ... |
-| `text.*` | All wording: `logging_off`, `logging_off_tools`, `exit_title`, `exit_warning`, `exit_hint`, `exit_prompt`, `header_title`, `header_path`, `welcome_title`, `loading`, `loading_tools`, `banner_title`, `picker_title`, `picker_hint`, `prompt_hint`, `thinking`, `approval_*` |
+| `text.*` | All wording: `loading_settings`, `env_title`, `env_intro`, `env_steps` (with `{key}`), `logging_off`, `logging_off_tools`, `exit_title`, `exit_warning`, `exit_hint`, `exit_prompt`, `header_title`, `header_path`, `welcome_title`, `loading`, `loading_tools`, `banner_title`, `picker_title`, `picker_hint`, `prompt_hint`, `thinking`, `approval_*` |
 
 ## Approval wording (`harness/approvals.yaml`)
 

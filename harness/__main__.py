@@ -25,6 +25,7 @@ import anthropic
 from dotenv import dotenv_values, find_dotenv, load_dotenv
 from rich_argparse import RichHelpFormatter
 
+from harness import env_check
 from harness import theme as themes
 from harness import ui
 from harness.agent import MODEL, Agent
@@ -177,8 +178,11 @@ def main(argv=None):
     load_dotenv()  # reads ANTHROPIC_API_KEY, MCP credentials and QA_HARNESS_THEME from the repo's .env
     ui.use_theme(themes.load(args.theme, warn=lambda message: ui.status("theme", message)))
     logging.basicConfig(level=logging.WARNING, format="[%(name)s] %(message)s")
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        ui.status("error", "ANTHROPIC_API_KEY is not set. Add it to .env (see .env.example).")
+    settings = env_check.check()
+    one_shot_or_plain = args.prompt is not None or ui.is_plain()
+    if not settings.ok and one_shot_or_plain:  # no loading screen: say it on one line each
+        for name in settings.missing_names:
+            ui.status("error", f"{name} is not set. Add it to .env (see .env.example).")
         sys.exit(EXIT_ERROR)
 
     one_shot = args.prompt is not None
@@ -195,8 +199,17 @@ def main(argv=None):
         # Interactive sessions open on a centred "Loading QA Harness..." screen
         # while the tools (MCP servers) start; the persona picker comes next.
         with ui.loading(enabled=not one_shot) as step:
-            step(ui.wording("loading_tools", "Connecting to your tools"))
-            toolbox, files, shell = start_tools(args)
+            step(ui.wording("loading_settings", "Checking your settings"))
+            if settings.ok:
+                step(ui.wording("loading_tools", "Connecting to your tools"))
+                toolbox, files, shell = start_tools(args)
+        if not settings.ok:  # interactive: list what's missing, wait for the exit key
+            ui.show_env_problems(settings)
+            ui.wait_for_exit_key()
+            leaving = True
+            sys.exit(EXIT_ERROR)
+        for integration, mode, gaps in settings.incomplete:
+            ui.info("env", None, integration, f"not connected (missing {', '.join(gaps)})", keep=True)
         start_session(args, one_shot, prompt, toolbox, files, shell)
         leaving = not one_shot
     finally:

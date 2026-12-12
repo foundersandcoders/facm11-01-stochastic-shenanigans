@@ -138,7 +138,11 @@ text:
   header_path:            "Path"         # header bar: "<header_path>: <folder>"
   welcome_title:          "Session"      # label above the welcome box
   loading:                "Loading QA Harness..."
+  loading_settings:       "Checking your settings"
   loading_tools:          "Connecting to your tools"
+  env_title:              "Settings needed"          # missing required environment variables
+  env_intro:              "These environment variables are missing:"
+  env_steps:              "Add them to your .env file (see .env.example), then press {key} and type qa_harness to start again."   # {key}: Ctrl+D
   loading_switch:         "Switching to {persona}"   # /use; {persona}: e.g. Software Engineering
   logging_off:            "Logging off..."           # the same screen when leaving
   logging_off_tools:      "Closing your tools"

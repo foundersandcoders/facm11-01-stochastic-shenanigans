@@ -815,6 +815,43 @@ def approve(description, name, arguments):
         return _accepted(answer, description.dangerous)
 
 
+def exit_key():
+    """The key that ends input in this terminal (Ctrl+D; Ctrl+Z then Enter on Windows)."""
+    return "Ctrl+Z then Enter" if os.name == "nt" else "Ctrl+D"
+
+
+def show_env_problems(report):
+    """The settings check failed: list the missing variables in a red box and
+    say to add them to .env (based on .env.example). Stays on screen after
+    leaving, so it can be read while editing .env."""
+    names = Table.grid(padding=(0, 2))
+    for name in report.missing_names:
+        names.add_row(Text("•", style="approval.label"), Text(name, style="approval.action"))
+    steps = _text(
+        "env_steps", "Add them to your .env file (see .env.example), then press {key} and type qa_harness to start again.",
+    ).replace("{key}", exit_key())
+    console.print()
+    console.print(Boxed(
+        Group(
+            Text(_text("env_intro", "These environment variables are missing:"), style="approval.value"),
+            Text(""), names, Text(""),
+            Text(steps, style="approval.hint"),
+        ),
+        _text("env_title", "Settings needed"),
+        border="approval.danger.border", label="box.label.danger", tab="box.tab.danger",
+    ))
+
+
+def wait_for_exit_key():
+    """Wait until the user presses the exit key (or Ctrl+C)."""
+    while True:
+        try:
+            input()
+        except (EOFError, KeyboardInterrupt):
+            return
+        console.print(Text(f"Press {exit_key()} to leave.", style="note"))
+
+
 def confirm_exit():
     """Ask before leaving, because the conversation history will be lost.
     True to leave: y/yes, or Ctrl-D again. Ctrl-C or anything else stays."""
