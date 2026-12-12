@@ -39,8 +39,8 @@ styles:
   status.approve:    "bold accent"
 
   # Header bar at the top after loading: "QA Harness: <profile>"  …  "Path: <path>"
-  # White text on the window's own background, with a thin bottom border in the
-  # same blue as the boxes' borders (box.border).
+  # White text on the window's own background, with a thin bottom border (an
+  # underline, flush against the text) in the same blue as the boxes' borders.
   header:            ""
   header.title:      "bold strong"
   header.path:       "strong"
@@ -130,9 +130,6 @@ spinner: dots
 symbols:
   pointer: "❯"       # in the persona picker
   prompt:  "You ❯"   # before your request
-  # The header's bottom border. ▔ is drawn at the top of its row, flush against the
-  # text above (no gap). ─ is the boxes' line but sits mid-row, leaving a gap.
-  header_border: "▔"
 
 # Wording shown to the user.
 text:

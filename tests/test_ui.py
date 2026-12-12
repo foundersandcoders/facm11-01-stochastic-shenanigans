@@ -656,20 +656,21 @@ def test_header_bar_has_profile_left_and_path_right():
     rows = screen_lines(ui.header_bar("Developer Agent", "/workspace", 80), 80, 2)
     assert rows[0].startswith(" QA Harness: Developer Agent ") and rows[0].endswith("Path: /workspace ")
     assert len(rows[0]) == 80
-    assert rows[1] == "▔" * 80  # thin bottom border, flush against the text row
+    assert rows[1].strip() == ""  # one row: the border is an underline on the text row itself
 
 
 def test_header_bar_shortens_a_long_path_from_the_left():
     path = "/workspace/.claude/worktrees/" + "x" * 80
-    row = screen_lines(ui.header_bar("QA Refinement Agent", path, 70), 70, 2)[0]
+    row = screen_lines(ui.header_bar("QA Refinement Agent", path, 70), 70, 1)[0]
     assert len(row) == 70 and "Path: …" in row and row.endswith("x ")
 
 
-def test_header_bottom_border_matches_the_box_border_blue(tty, capsys):
+def test_header_bottom_border_is_a_thin_underline_in_the_box_border_blue(tty, capsys):
     ui.console.print(ui.header_bar("Developer Agent", "/w", 60))
-    lines = capsys.readouterr().err.splitlines()
-    assert "48;2" not in lines[0]  # no background behind the text
-    assert "38;2;95;215;255m▔" in lines[1]  # thin flush line, same blue as the boxes' borders
+    err = capsys.readouterr().err
+    assert err.count("\n") == 1  # a single row: no gap between text and border
+    assert "\x1b[58;2;95;215;255m" in err  # underline colour = the boxes' border blue
+    assert "1;4;38;2;255;255;255m QA Harness: Developer Agent" in err  # white text, underlined (4)
     assert ui.current_theme().styles["header.border"] == ui.current_theme().styles["box.border"]
 
 
@@ -747,7 +748,7 @@ def test_header_bar_without_a_profile_shows_just_the_title():
 def test_header_text_is_white(tty, capsys):
     ui.console.print(ui.header_bar("Developer Agent", "/w", 60))
     err = capsys.readouterr().err
-    assert "1;38;2;255;255;255m QA Harness: Developer Agent" in err and "38;2;255;255;255mPath: /w" in err
+    assert "38;2;255;255;255m QA Harness: Developer Agent" in err and "38;2;255;255;255mPath: /w" in err
 
 
 def test_persona_selection_is_a_full_screen_with_the_header(tty, no_raw_mode, capsys):
@@ -863,3 +864,9 @@ def test_plain_exit_does_not_clear(monkeypatch, capsys):
     monkeypatch.setattr(ui, "ask_prompt", lambda: "/exit")
     cli.session(cli.parse_args(["dev"]), "dev", False, "", None)
     assert "\x1b[2J" not in capsys.readouterr().err
+
+
+
+def test_plain_header_has_no_underline_colour_code(capsys):
+    ui.console.print(ui.header_bar("Developer Agent", "/w", 60))
+    assert "\x1b[58" not in capsys.readouterr().err
