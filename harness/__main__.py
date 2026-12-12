@@ -21,12 +21,11 @@ from datetime import datetime
 from pathlib import Path
 
 import anthropic
-
 from dotenv import dotenv_values, find_dotenv, load_dotenv
 from rich_argparse import RichHelpFormatter
 
+from harness import env_check, ui
 from harness import theme as themes
-from harness import ui
 from harness.agent import MODEL, Agent
 from harness.approval import GatedTools, ask_in_terminal
 from harness.describe import describe
@@ -39,8 +38,9 @@ from harness.tools import CombinedTools
 from harness.trace import NullTracer, Tracer, cleanup, default_trace_dir
 
 EXIT_OK, EXIT_ERROR, EXIT_INCOMPLETE = 0, 1, 3
-PERSONAS = {"qa": "QA Refinement Agent", "dev": "Developer Agent"}
+PERSONAS = {"qa": "Quality Assurance", "dev": "Software Engineering"}  # shorthand -> name shown
 PERSONAS_DIR = Path(__file__).parent / "personas"
+_theme_flag = False  # --theme was given: it overrides the switcher, so the picker doesn't offer it
 
 
 def system_prompt(persona):
@@ -84,10 +84,13 @@ def new_agent(persona, toolbox=None, gate=GatedTools, files=None, tracer=NullTra
     /use switch (or a restart) picks up the persona's current skills. The agent's
     tools are load_skill / load_template (if the persona has skills), then the
     file tools, then bash, then the MCP tools, all behind the approval gate."""
+    ui.set_header(PERSONAS[persona], files.root if files is not None else Path.cwd())
     ui.info("persona", f"{PERSONAS[persona]} ({persona})", "Working with", PERSONAS[persona])
     skills = load_skills(persona, SKILLS_DIR)
     names = [s.name for s in skills]
     ui.info("skills", f"available: {names or 'none'}", "Skills", ", ".join(names) or "none")
+    others = ", ".join(key for key in PERSONAS if key != persona)
+    ui.info("persona", None, "Switch role", f"type /use  (or /use {others})")
     provider = CombinedTools(SkillTools(skills), files, shell, toolbox)
     # ShowProgress sits inside the gate: the spinner names a tool only once it's approved.
     tools = gate(ui.ShowProgress(provider)) if provider.definitions() else None
@@ -166,15 +169,21 @@ def parse_args(argv):
 
 
 def main(argv=None):
+    ui.adopt_terminal_frame()  # the terminal hook may already show the loading screen
     args = parse_args(argv)
     if args.plain:
         ui.set_plain()
     ui.set_verbose(args.verbose)
     load_dotenv()  # reads ANTHROPIC_API_KEY, MCP credentials and QA_HARNESS_THEME from the repo's .env
+    global _theme_flag
+    _theme_flag = bool(args.theme)
     ui.use_theme(themes.load(args.theme, warn=lambda message: ui.status("theme", message)))
     logging.basicConfig(level=logging.WARNING, format="[%(name)s] %(message)s")
-    if not os.environ.get("ANTHROPIC_API_KEY"):
-        ui.status("error", "ANTHROPIC_API_KEY is not set. Add it to .env (see .env.example).")
+    settings = env_check.check()
+    one_shot_or_plain = args.prompt is not None or ui.is_plain()
+    if not settings.ok and one_shot_or_plain:  # no loading screen: say it on one line each
+        for name in settings.missing_names:
+            ui.status("error", f"{name} is not set. Add it to .env (see .env.example).")
         sys.exit(EXIT_ERROR)
 
     one_shot = args.prompt is not None
@@ -185,21 +194,42 @@ def main(argv=None):
 
     if not one_shot:
         ui.paint_terminal()  # interactive only; restored below and at exit
+    toolbox = None
+    leaving = False  # a normal exit (not an error): show "Logging off..." while closing
     try:
-        start_session(args, one_shot, prompt)
+        # Interactive sessions open on a centred "Loading QA Harness..." screen
+        # while the tools (MCP servers) start; the persona picker comes next.
+        with ui.loading(enabled=not one_shot) as step:
+            step(ui.wording("loading_settings", "Checking your settings"))
+            if settings.ok:
+                step(ui.wording("loading_tools", "Connecting to your tools"))
+                toolbox, files, shell = start_tools(args)
+        if not settings.ok:  # interactive: list what's missing, wait for the exit key
+            ui.show_env_problems(settings)
+            ui.wait_for_exit_key()
+            leaving = True
+            sys.exit(EXIT_ERROR)
+        for integration, mode, gaps in settings.incomplete:
+            ui.info("env", None, integration, f"not connected (missing {', '.join(gaps)})", keep=True)
+        start_session(args, one_shot, prompt, toolbox, files, shell)
+        leaving = not one_shot
     finally:
+        with ui.logging_off(enabled=leaving) as step:
+            step(ui.wording("logging_off_tools", "Closing your tools"))
+            if toolbox:
+                toolbox.close()
         ui.restore_terminal()
 
 
-def start_session(args, one_shot, prompt):
+def start_session(args, one_shot, prompt, toolbox=None, files=None, shell=None):
     """Pick the persona, start the trace, run the session."""
-    persona = args.persona or choose_persona()
+    persona = args.persona or choose_persona(files.root if files is not None else Path.cwd())
     if persona is None:  # Ctrl-D at the menu
         return
 
     tracer = start_tracer(args, persona)
     try:
-        session(args, persona, one_shot, prompt, tracer)
+        session(args, persona, one_shot, prompt, tracer, toolbox, files, shell)
     except Exception as exc:  # the crash this trace exists for
         tracer.error("main", exc)
         if tracer.path:
@@ -227,28 +257,8 @@ def start_tracer(args, persona):
     return tracer
 
 
-def session(args, persona, one_shot, prompt, tracer):
-    toolbox = build_toolbox()  # None when no MCP server is configured
-    if toolbox is None:
-        ui.info(
-            "mcp", "no integrations configured; set JIRA_* / DISCORD_TOKEN in .env",
-            "Connected to", "nothing yet (add Jira or Discord keys to .env)",
-        )
-    else:
-        ui.info("mcp", None, "Connected to", connected_systems(toolbox))
-        ui.info("mcp", f"server logs: {toolbox.log_dir}", "Server logs", toolbox.log_dir, technical=True)
-
-    files = build_file_tools(args.protect)
-    if files is not None:
-        ui.info("files", f"root: {files.root}", "Project folder", files.root)
-        ui.info("files", f"protected: {files.protected_summary()}", "Protected", files.protected_summary(), technical=True)
-
-    shell = build_shell_tools()
-    if shell is not None:
-        ui.info(
-            "bash", "read-only git runs freely; other commands ask; git commit/push and .env are refused",
-            "Terminal commands", "read-only git runs freely, others ask first",
-        )
+def session(args, persona, one_shot, prompt, tracer, toolbox=None, files=None, shell=None):
+    """Build the persona's agent over the started tools, then run it."""
 
     def gate(provider):
         return GatedTools(
@@ -263,15 +273,40 @@ def session(args, persona, one_shot, prompt, tracer):
     def make_agent(persona):
         return new_agent(persona, toolbox, gate, files, tracer, shell)
 
-    try:
-        agent = make_agent(persona)
-        ui.show_info()
-        if one_shot:
-            sys.exit(run_once(agent, prompt, as_json=args.json))
-        converse(agent, make_agent)
-    finally:
-        if toolbox:
-            toolbox.close()
+    agent = make_agent(persona)
+    ui.show_info()
+    if one_shot:
+        sys.exit(run_once(agent, prompt, as_json=args.json))
+    converse(agent, make_agent, files.root if files is not None else Path.cwd(), PERSONAS[persona])
+    ui.clear_screen()  # /exit or Ctrl-D: leave a clean terminal (styled mode only)
+
+
+def start_tools(args):
+    """Start the MCP servers and build the file and bash tools; queue their
+    welcome-panel rows. Returns (toolbox, files, shell); any may be None."""
+    toolbox = build_toolbox()  # None when no MCP server is configured
+    if toolbox is None:
+        ui.info(
+            "mcp", "no integrations configured; set JIRA_* / DISCORD_TOKEN in .env",
+            "Connected to", "nothing yet (add Jira or Discord keys to .env)", keep=True,
+        )
+    else:
+        ui.info("mcp", None, "Connected to", connected_systems(toolbox), keep=True)
+        ui.info("mcp", f"server logs: {toolbox.log_dir}", "Server logs", toolbox.log_dir, technical=True, keep=True)
+
+    files = build_file_tools(args.protect)
+    if files is not None:
+        # The folder is in the header bar, so the Session box only shows it with --verbose.
+        ui.info("files", f"root: {files.root}", "Project folder", files.root, technical=True, keep=True)
+        ui.info("files", f"protected: {files.protected_summary()}", "Protected", files.protected_summary(), technical=True, keep=True)
+
+    shell = build_shell_tools()
+    if shell is not None:
+        ui.info(
+            "bash", "read-only git runs freely; other commands ask; git commit/push and .env are refused",
+            "Terminal commands", "read-only git runs freely, others ask first", keep=True,
+        )
+    return toolbox, files, shell
 
 
 def connected_systems(toolbox):
@@ -281,13 +316,19 @@ def connected_systems(toolbox):
     return ", ".join(names) or "no tools available"
 
 
-def choose_persona():
+def choose_persona(path=None):
     """Ask which persona to run: arrow keys in a box when the terminal allows,
-    otherwise by number or name. Returns None on Ctrl-D / Esc."""
-    if ui.can_pick():
-        return ui.pick(list((key, label) for key, label in PERSONAS.items()))
+    otherwise by number or name. Returns None on Ctrl-D / Esc. The header bar
+    (no profile yet) sits at the top of the screen while choosing."""
+    path = path or Path.cwd()
+    if ui.can_pick():  # full screen with the header bar, adapts to resizing
+        return ui.pick(
+            list((key, label) for key, label in PERSONAS.items()), header_path=path,
+            theme_names=None if os.environ.get(themes.ENV_VAR) or _theme_flag else themes.switchable(),
+        )
+    ui.show_header(path)
     names = list(PERSONAS)
-    ui.menu("Choose a persona:", PERSONAS.items())
+    ui.menu(ui.wording("picker_title", "What is your role?"), PERSONAS.items())
     while True:
         try:
             answer = input(f"Persona [1-{len(names)}]: ").strip().lower()
@@ -300,31 +341,54 @@ def choose_persona():
             return names[int(answer) - 1]
 
 
-def converse(agent, make_agent):
+def converse(agent, make_agent, path=None, role=None):
+    """The conversation loop. /use on its own opens the persona picker;
+    /use <persona> switches directly. A switch redraws the screen. Your
+    messages and the agent's replies (titled with the role) sit in chat
+    bubbles: yours on the left, the agent's on the right."""
     while True:
         try:
             prompt = ui.ask_prompt().strip()
         except (EOFError, KeyboardInterrupt):
-            return
+            prompt = "/exit"
+            ui.blank()
         if prompt == "/exit":
-            return
+            if wants_to_leave(agent):
+                return
+            continue
         if prompt.startswith("/use"):
             persona = prompt.removeprefix("/use").strip()
+            if not persona:
+                persona = choose_persona(path)
+                if persona is None:  # cancelled: put the current session view back
+                    ui.redraw_last_view()
+                    continue
             if persona in PERSONAS:
-                agent = make_agent(persona)  # fresh history and tools: personas never share one
-                ui.show_info()
+                with ui.loading() as step:  # "Switching to <role>", at least 2 s
+                    step(ui.wording("loading_switch", "Switching to {persona}", persona=PERSONAS[persona]))
+                    agent = make_agent(persona)  # fresh history and tools: personas never share one
+                role = PERSONAS[persona]
+                ui.show_info()  # clears the screen: one banner, one info box
             else:
                 ui.status("error", f"usage: /use {'|'.join(PERSONAS)}")
             continue
         if prompt:
+            ui.show_user_message(prompt)
             try:
-                with ui.reply() as reply:
+                with ui.reply(role) as reply:
                     stop = agent.run(prompt, on_text=reply.write)
                 if stop != "end_turn":
                     ui.status(f"stopped: {stop}")
             except anthropic.APIError as exc:  # bad key, rate limit, network...
                 ui.blank()
                 ui.status("error", f"{type(exc).__name__}: {exc}")
+
+
+def wants_to_leave(agent):
+    """Leaving loses the conversation, so ask first when there is one."""
+    if not getattr(agent, "messages", None):
+        return True  # nothing said yet: nothing to lose
+    return ui.confirm_exit()
 
 
 def run_once(agent, prompt, as_json):

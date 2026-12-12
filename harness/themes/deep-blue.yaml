@@ -1,15 +1,12 @@
-# The default theme. It is always loaded first; any other theme is merged on top
-# of it, so a custom theme only needs the keys it changes.
-# How to make your own: docs/cli-styling.md
+# A dark theme: deep-blue window with light-blue text. Use it with
+# `qa_harness --theme deep-blue` or QA_HARNESS_THEME=deep-blue. It's merged on top
+# of the default theme (sandstorm.yaml), so it only lists what differs.
 name: deep-blue
 
-# Whole-window colours for interactive sessions (restored on exit).
-# Set `terminal: null` in your theme to leave the terminal's own colours alone.
 terminal:
   background: "#0a1f44"
   foreground: "#a9d6ff"
 
-# Named colours. Use these names in the styles below, e.g. "bold accent".
 palette:
   text:    "#a9d6ff"
   accent:  "#5fd7ff"
@@ -18,99 +15,13 @@ palette:
   success: "#7ee2a8"
   warning: "#ffcc66"
   error:   "#ff7a7a"
+  pointer: "#ffffff"
+  banner:  "#3478c6"
+  ink:     "#0a1f44"
+  tip:     "#a9d6ff"
+  border:  "#5fd7ff"   # box and table lines
 
-# Rich style strings: colours, palette names, bold, dim, italic, underline,
-# blink, "on <colour>" for a background. https://rich.readthedocs.io/en/stable/style.html
 styles:
-  text:              "text"          # default text colour once the window is painted
+  markdown.code: "bold warning"
 
-  # Status lines: [tag] message. status.<tag> overrides status.tag for one tag.
-  status.tag:        "bold accent"
-  status.message:    "text"
-  status.error:      "bold error"
-  status.stopped:    "bold warning"
-  status.theme:      "bold warning"
-  status.approve:    "bold accent"
-
-  # Welcome panel (who you're working with, skills, connections)
-  banner.title:      "bold accent"
-  banner.border:     "accent"
-  welcome.label:     "muted"
-  welcome.value:     "strong"
-
-  # Persona picker (and the numbered menu used when arrow keys aren't available)
-  picker.title:      "bold strong"
-  picker.border:     "accent"
-  picker.pointer:    "blink bold accent"
-  picker.selected:   "bold strong"
-  picker.option:     "text"
-  picker.key:        "muted"
-  picker.hint:       "italic muted"
-
-  # Waiting for your request
-  prompt.label:      "bold accent"
-  prompt.hint:       "italic muted"
-
-  # Spinner while the agent thinks or runs a tool
-  spinner:           "accent"
-  spinner.text:      "italic text"
-
-  # Tool approval box
-  approval.border:   "accent"
-  approval.title:    "bold accent"
-  approval.action:   "bold strong"
-  approval.label:    "muted"
-  approval.value:    "text"
-  approval.hint:     "italic muted"
-  approval.prompt:   "bold accent"
-  approval.danger.border: "error"           # delete-style actions
-  approval.danger.title:  "bold error"
-  note:              "italic muted"     # e.g. "Cancelled. Nothing was changed."
-
-  # The agent's answers (Markdown)
-  markdown.h1:          "bold accent"
-  markdown.h1.border:   "accent"
-  markdown.h2:          "bold accent"
-  markdown.h3:          "bold strong"
-  markdown.strong:      "bold strong"
-  markdown.em:          "italic text"
-  markdown.code:        "bold warning"
-  markdown.link:        "underline accent"
-  markdown.link_url:    "muted"
-  markdown.item.bullet: "bold accent"
-  markdown.item.number: "bold accent"
-  markdown.block_quote: "italic muted"
-  markdown.hr:          "muted"
-
-  # --help (rich-argparse)
-  argparse.args:     "accent"
-  argparse.groups:   "bold strong"
-  argparse.metavar:  "warning"
-  argparse.prog:     "bold accent"
-  argparse.help:     "text"
-  argparse.text:     "text"
-  argparse.default:  "italic muted"
-
-# Pygments theme for code and JSON. ansi_dark uses the terminal's own palette.
-code_theme: ansi_dark
-
-# Spinner shown while the agent works: any name from `python -m rich.spinner`.
-spinner: dots
-
-symbols:
-  pointer: "❯"       # in the persona picker
-  prompt:  "You ❯"   # before your request
-
-# Wording shown to the user.
-text:
-  banner_title:           "QA Harness"
-  picker_title:           "Who would you like to work with?"
-  picker_hint:            "↑/↓ to move · Enter to choose"
-  prompt_hint:            "Type your request and press Enter · /use qa|dev to switch · /exit to quit"
-  thinking:               "Thinking…"
-  approval_title:         "Approval needed"
-  approval_hint:          "y yes · n no · d details"
-  approval_prompt:        "Allow this? "
-  approval_danger_hint:   "this can't be undone · type yes to confirm · d details"
-  approval_danger_prompt: "Type yes to confirm: "
-  approval_declined:      "Cancelled. Nothing was changed."
+code_theme: ansi_dark   # follows the terminal's own palette

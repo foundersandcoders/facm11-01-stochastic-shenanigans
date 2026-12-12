@@ -300,7 +300,7 @@ With `--plain`, or when output isn't a terminal, the current `[tag] message` lin
 | `harness/themes/deep-blue.yaml` | New: the default theme | ~60 lines |
 | `harness/describe.py` | New: approach A plus the `approvals.yaml` loader | ~120 lines |
 | `harness/approvals.yaml` | New: approach B wording | ~40 lines |
-| `harness/ui.py` | Terminal colours, banner, picker, prompt, `Reply`, approval box | +~200 lines |
+| `harness/ui.py` (since split into the `harness/ui/` package, see docs/cli-styling.md) | Terminal colours, banner, picker, prompt, `Reply`, approval box | +~200 lines |
 | `harness/__main__.py` | `--theme`, `--verbose`, use `ui.reply()`, wrap tools in `ProgressTools` | small |
 | `harness/approval.py` | Yes/No/Details, pause and resume the spinner | small |
 | `tests/test_theme.py`, `tests/test_describe.py` | New | |
