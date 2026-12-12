@@ -1,6 +1,6 @@
 // Procedural "specimen" illustrations. One tiny SVG per product glyph, tinted
 // by the product's hue. Output is built from static templates plus a numeric
-// hue, so there is no user-controlled markup.
+// hue, so there is no user-controlled markup (components/Art.jsx renders it).
 
 const INK = '#14213d';
 const S = `stroke="${INK}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"`;
@@ -80,16 +80,14 @@ const GLYPHS = {
     <path d="M100 72h34M100 106h34M100 140h34" ${S} fill="none"/>`,
 };
 
-export function art(glyph, hue, { label = '' } = {}) {
+/** The inner markup of one specimen illustration (static templates only). */
+export function glyphMarkup(glyph) {
   const draw = GLYPHS[glyph] ?? GLYPHS.die;
-  const h = Number.isFinite(Number(hue)) ? Number(hue) : 20;
-  // Informative when labelled; otherwise purely decorative and hidden from assistive tech.
-  const a11y = label ? `role="img" aria-label="${label.replace(/[<>&"]/g, '')}"` : 'aria-hidden="true" focusable="false"';
-  const svg = `<svg class="art" viewBox="0 0 200 200" ${a11y} style="--a:hsl(${h} 90% 58%);--b:hsl(${h} 85% 84%)">
-    <circle class="art__bg" cx="100" cy="100" r="92"/>${draw()}</svg>`;
-  const tpl = document.createElement('template');
-  tpl.innerHTML = svg.trim();
-  return tpl.content.firstElementChild;
+  return `<circle class="art__bg" cx="100" cy="100" r="92"/>${draw()}`;
+}
+
+export function hueOf(hue) {
+  return Number.isFinite(Number(hue)) ? Number(hue) : 20;
 }
 
 export const GLYPH_NAMES = Object.keys(GLYPHS);
