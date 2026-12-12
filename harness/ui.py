@@ -705,6 +705,23 @@ def separate_tables(text):
     return "\n".join(out)
 
 
+class _LastLines:
+    """Render something and keep only its last `count` lines. The live preview
+    of a streaming answer must stay shorter than the window: if it's taller,
+    the terminal scrolls and the preview can't erase itself, so text shows up
+    twice. Rendered lines are what count (a table row can wrap onto several)."""
+
+    def __init__(self, renderable, count):
+        self.renderable = renderable
+        self.count = max(1, count)
+
+    def __rich_console__(self, console, options):
+        lines = console.render_lines(self.renderable, options.update(height=None), pad=False)
+        for line in lines[-self.count:]:
+            yield from line
+            yield Segment.line()
+
+
 class Reply:
     """Shows one agent turn: a spinner until text arrives, then the answer as
     Markdown while it streams; a spinner again while tools run. The final text
@@ -740,7 +757,7 @@ class Reply:
             print(text, end="", flush=True)
             return
         self._buffer += text
-        self._show(self._markdown(self._tail()))
+        self._show(_LastLines(self._markdown(self._tail()), out.size.height - 2))
 
     def thinking(self):
         self.working(_text("thinking", "Thinking…"))
@@ -772,7 +789,8 @@ class Reply:
     def _flush(self):
         if self.styled and self._buffer.strip():
             self._stop()
-            out.print(self._markdown(self._buffer))
+            out.print()  # a blank line before each part: after your question, and between updates
+            out.print(self._markdown(self._buffer.strip("\n")))
         self._buffer = ""
 
     def _tail(self):

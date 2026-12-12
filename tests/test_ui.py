@@ -1,3 +1,4 @@
+import re
 import pytest
 
 from harness import __main__ as cli
@@ -1171,3 +1172,28 @@ def test_reply_table_colours_come_from_the_theme(tty, capsys):
     err = capsys.readouterr().err
     assert "38;2;95;215;255m┌" in err  # border: markdown.table.border (accent)
     assert "1;38;2;255;255;255mA" in err  # header: bold white
+
+
+
+# --- spacing and the live preview -------------------------------------------------------------
+
+
+def test_each_part_of_a_reply_gets_a_blank_line_before_it(styled_out, monkeypatch, capsys):
+    monkeypatch.setattr(ui.Reply, "_show", lambda self, renderable: None)  # no live preview: just what's printed
+    monkeypatch.setattr(ui.Reply, "_stop", lambda self: None)
+    with ui.reply() as reply:
+        reply.write("I'll search Jira.")
+        reply.thinking()  # a tool call ends the first part
+        reply.write("No status is called that.\n")
+        reply.thinking()
+        reply.write("Here is the answer.")
+    lines = [re.sub(r"\x1b\[[0-9;]*m", "", l).rstrip() for l in capsys.readouterr().out.splitlines()]
+    assert lines == ["", "I'll search Jira.", "", "No status is called that.", "", "Here is the answer."]
+
+
+def test_live_preview_never_exceeds_the_window(styled_out, monkeypatch):
+    long_table = "| A | B |\n|---|---|\n" + "\n".join(f"| {'word ' * 30} | {n} |" for n in range(40))
+    console = ui.make_console(force_terminal=True)
+    preview = ui._LastLines(ui.ReplyMarkdown(long_table), 20)
+    lines = console.render_lines(preview, console.options.update(width=60), pad=False)
+    assert len(lines) == 20  # capped by rendered lines, even though each row wraps
