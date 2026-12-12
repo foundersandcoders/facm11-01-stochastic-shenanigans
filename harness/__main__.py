@@ -276,7 +276,7 @@ def session(args, persona, one_shot, prompt, tracer, toolbox=None, files=None, s
     ui.show_info()
     if one_shot:
         sys.exit(run_once(agent, prompt, as_json=args.json))
-    converse(agent, make_agent, files.root if files is not None else Path.cwd())
+    converse(agent, make_agent, files.root if files is not None else Path.cwd(), PERSONAS[persona])
     ui.clear_screen()  # /exit or Ctrl-D: leave a clean terminal (styled mode only)
 
 
@@ -337,9 +337,11 @@ def choose_persona(path=None):
             return names[int(answer) - 1]
 
 
-def converse(agent, make_agent, path=None):
+def converse(agent, make_agent, path=None, role=None):
     """The conversation loop. /use on its own opens the persona picker;
-    /use <persona> switches directly. A switch redraws the screen."""
+    /use <persona> switches directly. A switch redraws the screen. Your
+    messages and the agent's replies (titled with the role) sit in chat
+    bubbles: yours on the left, the agent's on the right."""
     while True:
         try:
             prompt = ui.ask_prompt().strip()
@@ -361,13 +363,15 @@ def converse(agent, make_agent, path=None):
                 with ui.loading() as step:  # "Switching to <role>", at least 2 s
                     step(ui.wording("loading_switch", "Switching to {persona}", persona=PERSONAS[persona]))
                     agent = make_agent(persona)  # fresh history and tools: personas never share one
+                role = PERSONAS[persona]
                 ui.show_info()  # clears the screen: one banner, one info box
             else:
                 ui.status("error", f"usage: /use {'|'.join(PERSONAS)}")
             continue
         if prompt:
+            ui.show_user_message(prompt)
             try:
-                with ui.reply() as reply:
+                with ui.reply(role) as reply:
                     stop = agent.run(prompt, on_text=reply.write)
                 if stop != "end_turn":
                     ui.status(f"stopped: {stop}")

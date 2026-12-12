@@ -694,15 +694,41 @@ def tip_box(text):
     return table
 
 
+_rows_above_input = 0  # rows ask_prompt printed above the input line (blank + tip box)
+
+
 def ask_prompt():
     """Wait for the user's next request. Raises EOFError / KeyboardInterrupt like input()."""
+    global _rows_above_input
     if is_plain():
         return input("\n> ")
     console.print()
+    _rows_above_input = 1
     hint = _text("prompt_hint")
     if hint:
         console.print(tip_box(hint))
+        _rows_above_input += 3
     return styled_input(Text(f"{_symbol('prompt', '>')} ", style="prompt.label"))
+
+
+def show_user_message(text):
+    """Replace the tip and the typed `You ❯` line with the message in a chat
+    bubble on the left, titled "You". Styled mode only."""
+    if is_plain():
+        return
+    width = console.size.width
+    typed = Text(f"{_symbol('prompt', '>')} {text}").cell_len
+    rows = _rows_above_input + max(1, -(-typed // width))  # the input line may have wrapped
+    console.file.write(f"\x1b[{rows}F\x1b[J")  # back to where the tip started, clear below
+    console.file.flush()
+    console.print()
+    console.print(Panel(
+        Text(text, style="bubble.user.text"),
+        box=current_theme().box,
+        title=Text(_text("bubble_user", "You"), style="bubble.user.title"), title_align="left",
+        border_style="bubble.user.border", padding=(0, 1), expand=False,
+        width=min(Text(text).cell_len + 4, max(30, int(width * BUBBLE_WIDTH))),
+    ))
 
 
 # --- answers and the spinner --------------------------------------------------
@@ -800,24 +826,91 @@ class _Trimmed:
             yield Segment.line()
 
 
+BUBBLE_WIDTH = 0.8  # chat bubbles: share of the window width
+
+
+class BubbleFrame:
+    """Geometry and borders of one chat bubble, fixed when it opens."""
+
+    def __init__(self, title, align="right", border="bubble.agent.border", title_style="bubble.agent.title"):
+        total = out.size.width
+        self.width = max(30, min(total, int(total * BUBBLE_WIDTH)))
+        self.indent = total - self.width if align == "right" else 0
+        self.title = title
+        self.border = border
+        self.title_style = title_style
+        self.box = current_theme().box
+
+    def top(self):
+        label = f" {self.title} "
+        rest = max(0, self.width - 3 - Text(label).cell_len)
+        return Text.assemble(
+            " " * self.indent, (self.box.top_left + self.box.top, self.border), (label, self.title_style),
+            (self.box.top * rest + self.box.top_right, self.border),
+        )
+
+    def bottom(self):
+        return Text.assemble(
+            " " * self.indent,
+            (self.box.bottom_left + self.box.bottom * (self.width - 2) + self.box.bottom_right, self.border),
+        )
+
+    def rows(self, renderable):
+        return _BubbleRows(renderable, self)
+
+    def blank(self):
+        return _BubbleRows(Text(""), self)
+
+
+class _BubbleRows:
+    """Something rendered inside a bubble's side borders: │ content │."""
+
+    def __init__(self, renderable, frame):
+        self.renderable = renderable
+        self.frame = frame
+
+    def __rich_console__(self, console, options):
+        frame = self.frame
+        inner = frame.width - 4
+        border = console.get_style(frame.border)
+        lines = console.render_lines(self.renderable, options.update(width=inner, height=None), pad=True)
+        for line in lines:
+            if frame.indent:
+                yield Segment(" " * frame.indent)
+            yield Segment(frame.box.mid_left + " ", border)
+            yield from line
+            yield Segment(" " + frame.box.mid_right, border)
+            yield Segment.line()
+
+
 class Reply:
     """Shows one agent turn without anything jumping:
 
     - finished blocks (paragraphs, lists, tables) are printed for good as soon
       as they're complete, and never redrawn;
     - only the block being written is live, below what's already printed;
-    - the live block and the spinner reserve the same blank line above them
-      that the final print uses, so finishing a block doesn't move it.
+    - the live view has the same layout as the final print, so finishing a
+      block doesn't move it.
+
+    With a title, the turn sits in a chat bubble on the right: its top edge is
+    printed with the first content, blocks print inside its side borders, the
+    live view adds a temporary bottom edge, and the real bottom edge prints at
+    the end. An approval mid-reply closes the bubble; the reply continues in a
+    "(continued)" bubble.
 
     A spinner shows until text arrives and while tools run. When stdout isn't a
     terminal (or with --plain) it streams plain text exactly as before and the
     spinner calls do nothing."""
 
-    def __init__(self):
+    def __init__(self, title=None):
         self.styled = not is_plain() and out.is_terminal
+        self.title = title
         self._buffer = ""  # text not printed for good yet (the block being written)
         self._live = None
         self._wrote = False
+        self._frame = None  # the open bubble, if any
+        self._has_block = False  # something printed in the open bubble already
+        self._continued = False
 
     def __enter__(self):
         global _reply
@@ -829,6 +922,7 @@ class Reply:
         global _reply
         self._flush()
         self._stop()
+        self._close()
         _reply = None
         if not self.styled and self._wrote:
             print()
@@ -844,7 +938,7 @@ class Reply:
         if finished.strip():
             self._print(finished)
         if self._buffer.strip():
-            self._show(self._spaced(_LastLines(self._markdown(self._buffer), out.size.height - 3)))
+            self._show(self._live_view(_LastLines(self._markdown(self._buffer), out.size.height - 5)))
 
     def thinking(self):
         self.working(_text("thinking", "Thinking…"))
@@ -854,12 +948,14 @@ class Reply:
             return
         self._flush()
         theme = current_theme()
-        self._show(self._spaced(Spinner(theme.spinner, text=Text(f" {label}", style="spinner.text"), style="spinner")))
+        self._show(self._live_view(Spinner(theme.spinner, text=Text(f" {label}", style="spinner.text"), style="spinner")))
 
     def pause(self):
-        """Stop drawing (keeping what was said), e.g. while asking for approval."""
+        """Stop drawing (keeping what was said), e.g. while asking for approval.
+        A bubble is closed; the reply continues in a new one afterwards."""
         self._flush()
         self._stop()
+        self._close()
 
     def _show(self, renderable):
         if self._live is None:
@@ -880,21 +976,60 @@ class Reply:
         self._buffer = ""
 
     def _print(self, text):
-        """Print finished text for good: a blank line, then the Markdown. That's
-        the same layout as the live view (_spaced), so nothing moves."""
+        """Print finished text for good, in the same layout as the live view."""
         self._stop()
-        out.print(self._spaced(self._markdown(text.strip("\n"))))
+        content = self._markdown(text.strip("\n"))
+        if self.title is None:
+            out.print(Group(Text(""), content))
+            return
+        parts = []
+        if self._frame is None:
+            parts += [Text(""), self._open().top()]
+        elif self._has_block:
+            parts.append(self._frame.blank())
+        parts.append(self._frame.rows(content))
+        out.print(Group(*parts))
+        self._has_block = True
 
-    @staticmethod
-    def _spaced(renderable):
-        return Group(Text(""), renderable)  # a blank line above every block and the spinner
+    def _live_view(self, content):
+        """The live block or spinner, laid out exactly as _print will print it
+        (plus a temporary bottom edge, so the bubble always looks closed)."""
+        if self.title is None:
+            return Group(Text(""), content)  # a blank line above every block and the spinner
+        frame = self._frame or self._preview_frame()
+        parts = []
+        if self._frame is None:
+            parts += [Text(""), frame.top()]
+        elif self._has_block:
+            parts.append(frame.blank())
+        parts += [frame.rows(content), frame.bottom()]
+        return Group(*parts)
+
+    def _bubble_title(self):
+        return f"{self.title} ({_text('bubble_continued', 'continued')})" if self._continued else self.title
+
+    def _preview_frame(self):
+        return BubbleFrame(self._bubble_title())
+
+    def _open(self):
+        self._frame = self._preview_frame()
+        self._has_block = False
+        return self._frame
+
+    def _close(self):
+        if self._frame is not None:
+            out.print(self._frame.bottom())
+            self._frame = None
+            self._has_block = False
+            self._continued = True
 
     def _markdown(self, text):
         return _Trimmed(ReplyMarkdown(separate_tables(text), code_theme=current_theme().code_theme))
 
 
-def reply():
-    return Reply()
+def reply(title=None):
+    """A Reply; with a title (the role's name) it sits in a chat bubble."""
+    return Reply(title)
 
 
 @contextmanager

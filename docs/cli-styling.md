@@ -18,6 +18,7 @@ For the design and what's coming next, see [specs/stos-11-cli-theme.md](specs/st
 | Choosing a persona | A **box with a blinking `❯`**: ↑/↓ (or `j`/`k`), Enter, or `1`/`2`. Esc cancels | Numbered list and `Persona [1-2]:` |
 | Waiting for you | A one-row tip box with rounded corners: a 💡 icon, a dividing line, then the tip text; no background colours, then `You ❯`. Normal line editing: ←/→, Home/End, Backspace/Delete, and ↑/↓ to bring back earlier requests from this session (y/n answers aren't kept) | `> ` |
 | Agent working | **Spinner**: "Thinking…", or what's running ("Updating STOS-9 in Jira…") | Nothing |
+| Chat | Your messages and the agent's replies sit in **chat bubbles** in the box style: yours on the left titled "You" (it replaces the tip and the typed `You ❯` line when you press Enter), the agent's on the right at 80% of the window width, titled with the role. A reply streams inside its bubble without jumping. An approval mid-reply closes the bubble; the reply continues in a "<role> (continued)" bubble | No bubbles |
 | Answer | Formatted **Markdown** (headings, lists, bold, code, tables), one blank line between blocks. Each paragraph, list or table is printed for good as soon as it's finished; only the one being written is redrawn, so text never jumps | The raw text, streamed |
 | Approval | A **box in plain English**: `y` yes, `n` no, `d` shows the raw call. Delete-style actions get a red box and need `yes` typed in full | `[approve] Update STOS-9 in Jira` plus the JSON. Delete-style actions need `yes` |
 
@@ -172,6 +173,7 @@ Values are [Rich style strings](https://rich.readthedocs.io/en/stable/style.html
 | `approval.danger.border`, `approval.danger.title` | The box for delete-style actions |
 | `note` | Short notes such as "Cancelled. Nothing was changed." |
 | `markdown.h1` … `markdown.hr` | The agent's formatted answers |
+| `bubble.user.border`, `bubble.user.title`, `bubble.user.text`, `bubble.agent.border`, `bubble.agent.title` | The chat bubbles: yours (left) and the agent's (right) |
 | `markdown.table.border`, `markdown.table.header` | Tables in answers: drawn in the theme's box shape with column dividers and a line under the header. A line written straight under a table is kept out of it (in plain Markdown it would become another row) |
 | `argparse.args`, `.groups`, `.metavar`, `.prog`, `.help`, `.text`, `.default` | `--help` |
 
@@ -185,7 +187,7 @@ Rich's own styles, such as `markdown.h1`, `markdown.code` and `repr.number`, can
 | `spinner` | Spinner animation. Preview them all with `python -m rich.spinner` |
 | `symbols.pointer`, `symbols.prompt` | The picker's `❯` and the `You ❯` prompt |
 | `box` | Corner shape of every box: `rounded_bottom` (default: square top, rounded bottom corners), `square`, `rounded`, `heavy`, `double`, `ascii`, `minimal`, ... |
-| `text.*` | All wording: `tip_label`, `prompt_hint` (the tip text), `loading_settings`, `env_title`, `env_intro`, `env_steps` (with `{key}`), `logging_off`, `logging_off_tools`, `exit_title`, `exit_warning`, `exit_hint`, `exit_prompt`, `header_title`, `header_path`, `welcome_title`, `loading`, `loading_tools`, `banner_title`, `picker_title`, `picker_hint`, `prompt_hint`, `thinking`, `approval_*` |
+| `text.*` | All wording: `bubble_user`, `bubble_continued`, `tip_label`, `prompt_hint` (the tip text), `loading_settings`, `env_title`, `env_intro`, `env_steps` (with `{key}`), `logging_off`, `logging_off_tools`, `exit_title`, `exit_warning`, `exit_hint`, `exit_prompt`, `header_title`, `header_path`, `welcome_title`, `loading`, `loading_tools`, `banner_title`, `picker_title`, `picker_hint`, `prompt_hint`, `thinking`, `approval_*` |
 
 ## Approval wording (`harness/approvals.yaml`)
 

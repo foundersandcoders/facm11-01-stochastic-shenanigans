@@ -96,6 +96,13 @@ styles:
   approval.danger.title:  "bold error"
   note:              "italic muted"     # e.g. "Cancelled. Nothing was changed."
 
+  # Chat bubbles: your messages on the left, the agent's replies on the right
+  bubble.user.border:  "accent"
+  bubble.user.title:   "bold strong"
+  bubble.user.text:    "strong"
+  bubble.agent.border: "accent"
+  bubble.agent.title:  "bold strong"
+
   # The agent's answers (Markdown)
   markdown.h1:          "bold accent"
   markdown.h1.border:   "accent"
@@ -163,6 +170,8 @@ text:
   approval_danger_hint:   "this can't be undone · type yes to confirm · d details"
   approval_danger_prompt: "Type yes to confirm: "
   approval_declined:      "Cancelled. Nothing was changed."
+  bubble_user:            "You"          # title of your chat bubbles (the agent's use the role's name)
+  bubble_continued:       "continued"    # agent bubble title after an approval: "<role> (continued)"
   exit_title:             "Leave QA Harness?"                      # asked on /exit or Ctrl-D,
   exit_warning:           "Your conversation history will be lost." # only when there is a conversation
   exit_hint:              "Type y to confirm, or n to cancel."
