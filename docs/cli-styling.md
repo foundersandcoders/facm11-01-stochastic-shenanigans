@@ -40,6 +40,17 @@ On this box, every terminal opened inside the repo (the root or any worktree) st
 | Colours only, don't start `qa_harness` | `QA_HARNESS_AUTOSTART=off` |
 | Leave this terminal alone completely | `QA_HARNESS_TERMINAL_THEME=off` |
 
+**Which checkout it runs from:** the `~/.bashrc` block points at the checkout you ran the installer from. If you installed it from a worktree to try it before merging, switch it to the main checkout once the change is on `main`:
+
+```bash
+cd /workspace
+git pull                          # bring the merged scripts into the main checkout
+uv sync                           # the hook starts qa_harness from this checkout's .venv (faster than uv run)
+scripts/install-terminal-theme.sh # swaps the ~/.bashrc block to point here; nothing is added twice
+```
+
+Until you do, keep that worktree: if it's deleted first, new terminals open normally again (no error) until the installer is re-run from `/workspace`.
+
 Everyone on this box logs in as the same `dev` user, so installing it applies to the whole team's terminals. A shell running on your own computer, not connected to the box, isn't affected.
 
 ## Quick start: your own colours
