@@ -690,8 +690,8 @@ def test_show_info_clears_screen_and_scrollback_every_time(tty, capsys):
 def test_box_title_box_sits_on_the_top_border(tmp_path):
     ui.use_theme(themes.default())
     rows = [r.rstrip() for r in screen_lines(ui.Boxed(Text("hello world, a longer line"), "Session"), 60, 10) if r.strip()]
-    assert rows[0] == "  ╭─────────╮"  # the title's own box, rounded top corners
-    assert rows[1].startswith("┌─┤ Session ├─") and rows[1].endswith("┐")  # on the box's top border
+    assert rows[0] == "╭─────────╮"  # flush with the box's left edge: no indent
+    assert rows[1].startswith("│ Session ├─") and rows[1].endswith("┐")
     assert rows[-1].startswith("╰") and rows[-1].endswith("╯")
     assert len(rows[1]) == len(rows[-1])
 
@@ -699,10 +699,10 @@ def test_box_title_box_sits_on_the_top_border(tmp_path):
 def test_box_title_is_white_with_no_background(tty, capsys):
     ui.console.print(ui.Boxed(Text("hello"), "Session"))
     lines = capsys.readouterr().err.splitlines()
-    assert "38;2;255;255;255m  ╭" in lines[0] or "38;2;255;255;255m╭" in lines[0]  # white title border
-    assert "38;2;255;255;255m┤" in lines[1] and "1;38;2;255;255;255m Session " in lines[1]
+    assert "38;2;255;255;255m╭" in lines[0]  # white title border
+    assert "1;38;2;255;255;255m Session " in lines[1] and "38;2;255;255;255m├" in lines[1]
     assert "48;2" not in lines[0] + lines[1]  # no background
-    assert "38;2;95;215;255m┌" in lines[1]  # the box's border in the accent colour
+    assert "38;2;95;215;255m" in lines[1].split("├", 1)[1]  # the box's border in the accent colour
 
 
 def test_box_shape_is_configurable(tmp_path):
@@ -810,9 +810,7 @@ def test_use_switch_shows_the_loading_screen_then_one_fresh_view(monkeypatch):
 def test_title_box_is_closed_inside_the_box():
     ui.use_theme(themes.default())
     rows = [r.rstrip() for r in screen_lines(ui.Boxed(Text("hello world, a longer line"), "Session"), 60, 10) if r.strip()]
-    assert rows[0] == "  ╭─────────╮"
-    assert rows[1].startswith("┌─┤ Session ├")
-    assert rows[2].startswith("│ └─────────┘") and rows[2].endswith("│")  # its bottom edge, inside the box
+    assert rows[2].startswith("├─────────┘") and rows[2].endswith("│")  # bottom edge joins the box's left side
     assert "hello world" in rows[3]
 
 

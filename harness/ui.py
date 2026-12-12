@@ -208,18 +208,17 @@ def info(tag, message, label, value, technical=False, keep=False):
 
 class Boxed:
     """A box whose title has its own small box (white border, rounded top
-    corners, no background) sitting on the box's top border line:
+    corners, no background) flush with the box's left edge, straddling the top
+    border line:
 
-          ╭─────────╮
-        ┌─┤ Session ├──────────┐
-        │ └─────────┘          │
-        │ ...                  │
-        ╰──────────────────────╯
+        ╭─────────╮
+        │ Session ├──────────┐
+        ├─────────┘          │
+        │ ...                │
+        ╰────────────────────╯
 
     The main box's shape comes from the theme's `box:`; colours from
     box.tab / box.label (box.tab.danger / box.label.danger for risky actions)."""
-
-    OFFSET = 2  # the title box starts this many columns in from the box's corner
 
     def __init__(self, content, title="", border="box.border", label="box.label",
                  tab="box.tab", padding=(1, 2)):
@@ -239,27 +238,23 @@ class Boxed:
             return
         label = f" {self.title} "
         inner = Text(label).cell_len
-        needed = self.OFFSET + inner + 5  # corner, ─, ┤ label ├, then room before the right edge
+        needed = inner + 5  # title box, then room before the right edge
         width = console.measure(self.panel, options=options).maximum
         if width < needed:
             self.panel.width, self.panel.expand = min(needed, options.max_width), True
             width = self.panel.width
         box = self.panel.box
-        rest = max(0, width - self.OFFSET - inner - 3)
-        yield Text(" " * self.OFFSET + f"╭{'─' * inner}╮", style=self.tab_style)
+        rest = max(0, width - inner - 3)
+        yield Text(f"╭{'─' * inner}╮", style=self.tab_style)
         yield Text.assemble(
-            (box.top_left + box.top * (self.OFFSET - 1), self.border),
-            ("┤", self.tab_style), (label, self.label_style), ("├", self.tab_style),
+            ("│", self.tab_style), (label, self.label_style), ("├", self.tab_style),
             (box.top * rest + box.top_right, self.border),
         )
-        lines = console.render_lines(self.panel, options.update(width=width, height=None), pad=False)
-        # The title box's bottom edge goes in the box's first row (top padding).
         yield Text.assemble(
-            (box.mid_left, self.border), (" " * (self.OFFSET - 1), ""),
-            (f"└{'─' * inner}┘", self.tab_style),
-            (" " * max(0, width - self.OFFSET - inner - 3), ""), (box.mid_right, self.border),
+            (f"├{'─' * inner}┘", self.tab_style), (" " * rest, ""), (box.mid_right, self.border),
         )
-        for line in lines[2:]:  # the rest of the box, below that row
+        lines = console.render_lines(self.panel, options.update(width=width, height=None), pad=False)
+        for line in lines[2:]:  # the rest of the box, below its top edge and top padding row
             yield from line
             yield Segment.line()
 

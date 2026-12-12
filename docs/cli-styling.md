@@ -158,7 +158,7 @@ Values are [Rich style strings](https://rich.readthedocs.io/en/stable/style.html
 | `status.<tag>` | One tag only, e.g. `status.error`, `status.stopped`, `status.mcp` |
 | `picker.title`, `picker.key`, `picker.option` | The persona menu |
 | `header`, `header.title`, `header.path`, `header.edge`, `header.border` | The header bar: background `palette.banner` with white text, the white `│` at each end, and the white `╰───╯` line under it (rounded bottom corners). Keep `palette.banner` dark enough for white text to have 4.5:1 contrast (the default `#3478c6` does); with paler blues, terminals that enforce contrast turn the white text grey |
-| `box.border`, `box.tab`, `box.label` | Every box: its border, the border of the title's own small box (white by default, rounded top corners, closed at the bottom just inside the box) which straddles the box's top border line, and the title inside it (white, no background) |
+| `box.border`, `box.tab`, `box.label` | Every box: its border, the border of the title's own small box (white by default, rounded top corners, flush with the box's left edge, closed at the bottom just inside the box) which straddles the box's top border line, and the title inside it (white, no background) |
 | `box.tab.danger`, `box.label.danger` | The title box of delete-style approvals (red by default) |
 | `banner.border`, `welcome.label`, `welcome.value` | The Session box |
 | `loading.text`, `loading.detail` | The loading screen's message and the detail line under it |
