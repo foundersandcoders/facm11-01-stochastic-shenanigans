@@ -8,7 +8,7 @@ name: sandstorm
 # Set `terminal: null` in your theme to leave the terminal's own colours alone.
 terminal:
   background: "#f1dab9"    # --primary-light: warm sand
-  foreground: "#292723"    # --copy
+  foreground: "#644314"    # --primary-content: warm brown text
   cursor:     pointer      # the blinking text cursor; a palette name or a colour
 
 # Named colours, from the sandstorm design tokens. The light tokens (--primary,
@@ -16,8 +16,8 @@ terminal:
 # versions, so those are what text uses. The window is --primary-light (warm
 # sand); every text colour has at least 4.5:1 contrast on it.
 palette:
-  text:    "#292723"   # --copy (11.0:1)
-  strong:  "#292723"   # --copy, used bold for emphasis and titles
+  text:    "#644314"   # --primary-content: warm brown body text (6.6:1)
+  strong:  "#644314"   # the same brown, used bold for emphasis and titles
   muted:   "#665f57"   # --copy-light, slightly darker for 4.6:1 on the sand
   accent:  "#644314"   # --primary-content: titles, highlights (6.6:1)
   pointer: "#14641a"   # --secondary-content: picker pointer (❯) and cursor (5.4:1)
@@ -28,7 +28,7 @@ palette:
                        # (--primary-dark is 1.5:1 here, --border 1.2:1: too faint)
   tip:     "#644314"   # --primary-content: the 💡 icon in the input box header
   banner:  "#e9c38e"   # --primary (decorative fill)
-  ink:     "#292723"   # dark text, for light backgrounds
+  ink:     "#644314"   # dark text, for light backgrounds
   primary:        "#e9c38e"
   primary_light:  "#f1dab9"
   secondary:      "#8ee995"

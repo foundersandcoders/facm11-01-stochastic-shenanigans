@@ -111,7 +111,7 @@ See `harness/themes/sandstorm.yaml` for the full, commented default, and `harnes
 ```yaml
 terminal:
   background: "#f1dab9"   # --primary-light: warm sand
-  foreground: "#292723"   # --copy
+  foreground: "#644314"   # --primary-content: warm brown text
   cursor:     pointer     # the blinking text cursor (palette name or colour)
 ```
 
@@ -135,8 +135,8 @@ One-shot runs (`-p`), `--plain` and non-terminal output never change the window.
 
 ```yaml
 palette:
-  text:    "#292723"   # --copy
-  strong:  "#292723"   # --copy (used bold)
+  text:    "#644314"   # --primary-content: warm brown
+  strong:  "#644314"   # the same brown, used bold
   muted:   "#665f57"   # --copy-light, slightly darker
   accent:  "#644314"   # --primary-content: titles, highlights
   pointer: "#14641a"   # --secondary-content: picker ❯ and text cursor
