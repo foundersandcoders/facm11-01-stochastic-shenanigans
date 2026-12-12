@@ -44,7 +44,10 @@ styles:
   header.title:      "bold strong on banner"   # white text on the blue bar
   header.path:       "strong on banner"
   header.edge:       "strong on banner"        # the white │ at each end of the bar
-  header.border:     "strong"                  # the ╰───╯ line under the bar
+  # The ╰───╯ line has the bar's background too, so there's no gap between bar and
+  # line. (One background colour per character cell; the rounded line runs through
+  # the middle of its cell. Without the background you'd see a half-row gap.)
+  header.border:     "strong on banner"
 
   # Boxes: the title has its own small box (white border, rounded top corners,
   # no background) sitting on the box's top border line

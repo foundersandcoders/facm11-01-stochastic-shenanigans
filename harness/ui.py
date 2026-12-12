@@ -271,8 +271,9 @@ def set_header(profile, path):
 
 def header_bar(profile, path, width):
     """The header: a full-width blue bar with white edges, joined to a white
-    line underneath with rounded corners, so the bar reads as one element with
-    a rounded bottom:
+    line with rounded corners on the bar's background (so there's no gap
+    between bar and line), so the bar reads as one element with a rounded
+    bottom:
 
         │ QA Harness: Developer Agent          Path: /workspace │
         ╰───────────────────────────────────────────────────────╯

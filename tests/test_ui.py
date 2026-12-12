@@ -669,7 +669,7 @@ def test_header_bar_has_white_edges_and_a_white_rounded_line(tty, capsys):
     ui.console.print(ui.header_bar("Developer Agent", "/w", 60))
     lines = capsys.readouterr().err.splitlines()
     assert "38;2;255;255;255;48;2;52;120;198m│" in lines[0]  # white edge on the blue bar
-    assert "38;2;255;255;255m╰" in lines[1] and "48;2" not in lines[1]  # white line, no background
+    assert "38;2;255;255;255;48;2;52;120;198m╰" in lines[1]  # white line on the bar's blue: no gap
 
 
 def test_show_info_clears_screen_and_scrollback_every_time(tty, capsys):
