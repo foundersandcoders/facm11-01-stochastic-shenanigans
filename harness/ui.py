@@ -25,6 +25,7 @@ from rich.console import Console, Group
 from rich.live import Live
 from rich.markdown import Markdown
 from rich.panel import Panel
+from rich.segment import Segment
 from rich.spinner import Spinner
 from rich.syntax import Syntax
 from rich.table import Table
@@ -202,20 +203,50 @@ def info(tag, message, label, value, technical=False):
 
 
 class Boxed:
-    """A box with its title in a small label above the border (white by
-    default) instead of in the border line. Box shape comes from the theme's
-    `box:` (square by default)."""
+    """A box with its title in a tab on top: the tab has its own border
+    (white, rounded top corners, no background) and joins the box's top edge,
+    so title and box read as one element:
 
-    def __init__(self, content, title="", border="box.border", label="box.label", padding=(1, 2)):
-        self.label = Text(f" {title} ", style=label) if title else None
+        ╭─────────╮
+        │ Session │
+        ├─────────┴──────┐
+        │ ...            │
+        ╰────────────────╯
+
+    The box's shape comes from the theme's `box:`; the tab's colours from
+    box.tab / box.label (box.tab.danger / box.label.danger for risky actions)."""
+
+    def __init__(self, content, title="", border="box.border", label="box.label",
+                 tab="box.tab", padding=(1, 2)):
+        self.title = title
+        self.border = border
+        self.label_style = label
+        self.tab_style = tab
         self.panel = Panel(
             content, box=current_theme().box, border_style=border, expand=False, padding=padding
         )
 
     def __rich_console__(self, console, options):
-        if self.label is not None:
-            yield self.label
-        yield self.panel
+        if not self.title:
+            yield self.panel
+            return
+        label = Text(f" {self.title} ")
+        inner = label.cell_len  # tab width between its side borders
+        tab_width = inner + 2
+        width = console.measure(self.panel, options=options).maximum
+        width = min(max(width, tab_width + 1), options.max_width)  # the box is at least as wide as the tab
+        self.panel.width = width
+        self.panel.expand = True  # fill that width (Rich shrinks a non-expanding panel to its content)
+        box = self.panel.box
+        yield Text(f"╭{'─' * inner}╮", style=self.tab_style)
+        yield Text.assemble(("│", self.tab_style), (label.plain, self.label_style), ("│", self.tab_style))
+        # The box's top edge, joined to the tab: ├───┴──────┐
+        top = f"├{'─' * inner}┴{box.top * max(0, width - tab_width - 1)}{box.top_right}"
+        yield Text(top[:width], style=self.border)
+        lines = console.render_lines(self.panel, options.update(width=width, height=None), pad=False)
+        for line in lines[1:]:  # everything below the panel's own top edge
+            yield from line
+            yield Segment.line()
 
 
 _header = None  # (profile, path) waiting for show_info()
@@ -719,6 +750,7 @@ def _approval_box(description):
         description.system or _text("approval_title", "Approval needed"),
         border=f"{prefix}.border",
         label="box.label.danger" if description.dangerous else "box.label",
+        tab="box.tab.danger" if description.dangerous else "box.tab",
     )
 
 

@@ -97,7 +97,7 @@ The text is the same in every mode (`[tag] message`). The agent's answer on stdo
 
 ## What's in a theme
 
-**Layout is fixed; the theme only changes the look.** Where things sit is the same for every theme: the centred loading screen, the header bar at the top, titles above boxes, and the prompt at the bottom. A theme sets the colours and text styles, the wording, a few symbols, the spinner and the box corners.
+**Layout is fixed; the theme only changes the look.** Where things sit is the same for every theme: the centred loading screen, the header bar at the top, title tabs on top of boxes, and the prompt at the bottom. A theme sets the colours and text styles, the wording, a few symbols, the spinner and the box corners.
 
 See `harness/themes/deep-blue.yaml` for the full, commented default.
 
@@ -156,7 +156,8 @@ Values are [Rich style strings](https://rich.readthedocs.io/en/stable/style.html
 | `status.<tag>` | One tag only, e.g. `status.error`, `status.stopped`, `status.mcp` |
 | `picker.title`, `picker.key`, `picker.option` | The persona menu |
 | `header`, `header.title`, `header.path`, `header.border` | The header bar: its background (`palette.banner`), the `QA Harness: <profile>` text, the `Path: …` text (both white by default), and the thin line under it |
-| `box.border`, `box.label`, `box.label.danger` | Every box's title label (white box with dark text by default; red text for delete-style approvals) |
+| `box.border`, `box.tab`, `box.label` | Every box: its border, the border of the title tab on top (white by default, rounded top corners, joined to the box), and the title inside the tab (white, no background) |
+| `box.tab.danger`, `box.label.danger` | The title tab of delete-style approvals (red by default) |
 | `banner.border`, `welcome.label`, `welcome.value` | The Session box |
 | `loading.text`, `loading.detail` | The loading screen's message and the detail line under it |
 | `picker.border`, `picker.pointer`, `picker.selected`, `picker.hint` | The persona picker box. `picker.pointer` is `blink bold pointer` by default, so changing `palette.pointer` recolours it |

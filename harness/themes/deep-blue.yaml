@@ -21,7 +21,7 @@ palette:
   error:   "#ff7a7a"
   pointer: "#ffffff"   # picker pointer (❯) and text cursor: must stand out on the background
   banner:  "#a9d6ff"   # header bar background (light blue)
-  ink:     "#0a1f44"   # dark text on light backgrounds (header bar, box labels)
+  ink:     "#0a1f44"   # dark text, for themes with light backgrounds
 
 # Rich style strings: colours, palette names, bold, dim, italic, underline,
 # blink, "on <colour>" for a background. https://rich.readthedocs.io/en/stable/style.html
@@ -42,10 +42,13 @@ styles:
   header.path:       "strong on banner"
   header.border:     "strong"          # the thin white line under the bar
 
-  # Box titles: a small label above each box's border (white box, dark text)
+  # Box titles: a tab on top of each box, with its own white border (rounded top
+  # corners, no background) joined to the box's edge
   box.border:        "accent"
-  box.label:         "bold ink on strong"
-  box.label.danger:  "bold error on strong"
+  box.tab:           "strong"          # the tab's border
+  box.label:         "bold strong"     # the title inside the tab
+  box.tab.danger:    "error"           # delete-style approvals
+  box.label.danger:  "bold error"
 
   # Welcome panel (who you're working with, skills, connections)
   banner.title:      "bold accent"

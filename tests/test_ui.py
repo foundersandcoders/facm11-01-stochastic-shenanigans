@@ -191,7 +191,7 @@ def test_plain_approval_keeps_the_json(monkeypatch, capsys):
 def test_dangerous_box_uses_the_danger_style(tty):
     box = ui._approval_box(describe("jira__jira_delete_issue", {"issue_key": "A-1"}))
     assert box.panel.border_style == "approval.danger.border"
-    assert box.label.style == "box.label.danger"
+    assert box.label_style == "box.label.danger" and box.tab_style == "box.tab.danger"
 
 
 # --- persona picker ------------------------------------------------------------------
@@ -684,14 +684,30 @@ def test_show_info_clears_once_and_puts_the_header_first(tty, monkeypatch, capsy
     assert "QA Harness: QA Refinement Agent" in err and "\x1b[2J" not in err
 
 
-def test_boxes_are_square_with_the_title_in_a_white_label_above(tty, capsys):
+def test_box_title_is_a_tab_joined_to_the_box(tmp_path):
+    ui.use_theme(themes.default())
+    rows = screen_lines(ui.Boxed(Text("hello world, a longer line"), "Session"), 60, 10)
+    rows = [r.rstrip() for r in rows if r.strip()]
+    assert rows[0] == "╭─────────╮"  # tab: rounded top corners
+    assert rows[1] == "│ Session │"
+    assert rows[2].startswith("├─────────┴") and rows[2].endswith("┐")  # box top joined to the tab
+    assert rows[-1].startswith("╰") and rows[-1].endswith("╯")  # rounded bottom corners
+    assert len(rows[2]) == len(rows[-1])  # one box, same width top and bottom
+
+
+def test_box_tab_is_white_with_no_background(tty, capsys):
     ui.console.print(ui.Boxed(Text("hello"), "Session"))
-    err = capsys.readouterr().err
-    lines = err.splitlines()
-    assert "Session" in lines[0] and "48;2;255;255;255" in lines[0]  # white label on its own line
-    assert "┌" in lines[1] and "╭" not in err  # square top corners
-    assert "╰" in lines[-1] and "╯" in lines[-1]  # rounded bottom corners
-    assert "Session" not in lines[1]  # title isn't in the border
+    lines = capsys.readouterr().err.splitlines()
+    assert "38;2;255;255;255m╭" in lines[0]  # white tab border
+    assert "48;2" not in "".join(lines[:2])  # no background behind the title
+    assert "38;2;95;215;255m├" in lines[2]  # box edge in the accent colour
+
+
+def test_a_title_wider_than_the_content_widens_the_box():
+    rows = [r.rstrip() for r in screen_lines(ui.Boxed(Text("x"), "A rather long title"), 60, 8) if r.strip()]
+    assert len(rows[2]) >= len(rows[0]) + 1 and rows[2].endswith("┐")
+    assert {len(r) for r in rows[2:]} == {len(rows[2])}  # every line of the box is that wide
+    assert rows[-1].endswith("╯")
 
 
 def test_box_shape_is_configurable(tmp_path):
