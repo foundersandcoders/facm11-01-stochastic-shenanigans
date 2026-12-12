@@ -74,11 +74,12 @@ styles:
   picker.key:        "muted"
   picker.hint:       "italic muted"
 
-  # Waiting for your request: a one-row Tip box, then "You ❯"
+  # Waiting for your request: the input box (the tip as a header, a dividing line,
+  # then the row you type in after "You ❯")
   prompt.label:      "bold accent"
-  tip.border:        "accent"          # rounded box and the line between "💡 Tip" and the text
-  tip.label:         "bold tip"        # "💡 Tip": light-blue bold text, no background
-  tip.text:          "text"            # the tip itself
+  input.border:      "accent"          # the input box and its dividing line
+  tip.label:         "bold tip"        # the 💡 icon in the input box header
+  tip.text:          "text"            # the tip text in the header
 
   # Spinner while the agent thinks or runs a tool
   spinner:           "accent"

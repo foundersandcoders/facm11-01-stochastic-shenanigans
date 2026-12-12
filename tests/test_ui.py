@@ -1283,24 +1283,8 @@ def test_yes_no_answers_stay_out_of_the_history(tty, monkeypatch):
 # --- tip box ----------------------------------------------------------------------------------
 
 
-def test_tip_box_is_one_row_with_a_dividing_line():
-    ui.use_theme(themes.default())
-    rows = [r.rstrip() for r in screen_lines(ui.tip_box("Type your request and press Enter · /exit to quit"), 90, 3) if r.strip()]
-    from rich.cells import cell_len
-
-    assert len(rows) == 3
-    assert rows[0].startswith("╭") and "┬" in rows[0] and rows[0].endswith("╮")  # rounded, divider joins the top
-    assert rows[1].startswith("│ 💡 │ Type your request") and rows[1].endswith("│")  # just the icon
-    assert rows[2].startswith("╰") and "┴" in rows[2] and rows[2].endswith("╯")
-    assert cell_len(rows[0]) == cell_len(rows[1]) == cell_len(rows[2])
 
 
-def test_tip_box_has_no_background_colours(tty, capsys):
-    ui.console.print(ui.tip_box("Type your request"))
-    err = capsys.readouterr().err
-    assert "48;2" not in err  # no background anywhere
-    assert "1;38;2;169;214;255m💡" in err and "Tip" not in err  # light-blue icon, no word
-    assert "38;2;95;215;255m╭────┬" in err  # the dividing line, joined to the border, in the border blue
 
 
 def test_prompt_shows_the_tip_without_the_use_note(tty, monkeypatch, capsys):
@@ -1382,16 +1366,18 @@ def test_user_message_replaces_the_tip_and_typed_line_with_a_bubble(tty, monkeyp
     capsys.readouterr()
     ui.show_user_message(text)
     err = capsys.readouterr().err
-    assert err.startswith("\x1b[5F\x1b[J")  # up over: blank line + 3-row tip + the typed line, then clear
+    assert err.startswith("\x1b[6F\x1b[J")  # up over: blank, top, tip, divider, the typed row, bottom edge
     lines = [l for l in plain_lines(err) if l.strip()]
     assert lines[0].startswith("┌─ You ─") and lines[1] == "│ Can you find tickets? │" and lines[2].startswith("╰")
 
 
 def test_long_typed_lines_are_erased_fully(tty, monkeypatch, capsys):
     ui.console.size = (40, 30)
-    monkeypatch.setattr("builtins.input", lambda prompt="": "x" * 70)  # "You ❯ " + 70 chars wraps onto 2 rows
-    ui.show_user_message(ui.ask_prompt())
-    assert "\x1b[6F" in capsys.readouterr().err
+    monkeypatch.setattr("builtins.input", lambda prompt="": "x" * 70)  # "│ You ❯ " + 70 chars wraps onto 2 rows
+    ui.ask_prompt()
+    capsys.readouterr()
+    ui.show_user_message("x" * 70)
+    assert capsys.readouterr().err.startswith("\x1b[7F")
 
 
 def test_converse_puts_messages_and_replies_in_bubbles(monkeypatch):
@@ -1412,3 +1398,49 @@ def test_converse_puts_messages_and_replies_in_bubbles(monkeypatch):
     monkeypatch.setattr(ui, "confirm_exit", lambda: True)
     cli.converse(Agent(), make_agent=lambda p: None, path="/w", role="Quality Assurance")
     assert calls == [("you", "hello"), ("reply", "Quality Assurance")]
+
+
+
+# --- input box --------------------------------------------------------------------------------
+
+
+def test_input_box_has_the_tip_as_a_header_and_a_divider():
+    ui.use_theme(themes.default())
+    above, row, below = ui.input_box(80)
+    lines = [t.plain for t in above] + [row.plain] + [t.plain for t in below]
+    from rich.cells import cell_len
+
+    assert lines[0].startswith("┌") and lines[0].endswith("┐")
+    assert lines[1].startswith("│ 💡 Type your request and press Enter · /exit to quit") and lines[1].endswith("│")
+    assert lines[2].startswith("├") and lines[2].endswith("┤")  # the dividing line
+    assert lines[3] == " " * 79 + "│"  # the input row: the prompt draws its left border
+    assert lines[4].startswith("╰") and lines[4].endswith("╯")
+    assert {cell_len(l) for l in lines} == {80}  # full width, edges line up
+
+
+def test_prompt_types_inside_the_box(tty, monkeypatch, capsys):
+    prompts = []
+    monkeypatch.setattr("builtins.input", lambda prompt="": prompts.append(prompt) or "hi")
+    assert ui.ask_prompt() == "hi"
+    err = capsys.readouterr().err
+    assert "\x1b[2A\r" in err  # back up into the input row, under the divider
+    assert "│" in prompts[0] and "You ❯" in prompts[0]  # the left border is part of the prompt
+    assert err.endswith("\n")  # stepped below the bottom edge after Enter
+
+
+def test_ctrl_d_in_the_box_moves_below_it(tty, monkeypatch, capsys):
+    def eof(prompt=""):
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", eof)
+    with pytest.raises(EOFError):
+        ui.ask_prompt()
+    assert capsys.readouterr().err.endswith("\n\n")  # past the bottom edge
+
+
+def test_input_box_without_a_tip(tmp_path):
+    path = tmp_path / "t.yaml"
+    path.write_text("text:\n  prompt_hint: ''\n", encoding="utf-8")
+    ui.use_theme(themes.load(str(path), env={}))
+    above, row, below = ui.input_box(60)
+    assert len(above) == 1 and len(below) == 1  # just the top edge, no header or divider

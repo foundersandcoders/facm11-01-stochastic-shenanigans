@@ -675,50 +675,69 @@ def styled_input(prompt, history=True):
     return answer
 
 
-def tip_box(text):
-    """A one-row alert: a rounded box with a 💡 cell, a dividing line, then the
-    tip text. No background colours. (text.tip_label adds a word after the icon.)
-
-        ╭────┬──────────────────────────────────────────╮
-        │ 💡 │ Type your request and press Enter ...    │
-        ╰────┴──────────────────────────────────────────╯
-
-    Colours: tip.label, tip.text, tip.border."""
-    table = Table(
-        box=rich_box.ROUNDED, show_header=False, border_style="tip.border", padding=(0, 1), expand=False,
-    )
-    table.add_column(no_wrap=True)
-    table.add_column()
-    label = " ".join(part for part in (_symbol("tip_icon", "💡"), _text("tip_label", "")) if part)
-    table.add_row(Text(label, style="tip.label"), Text(text, style="tip.text"))
-    return table
+_rows_above_input = 0  # rows ask_prompt printed above the input row
+_rows_below_input = 0  # rows below it (the box's bottom edge)
 
 
-_rows_above_input = 0  # rows ask_prompt printed above the input line (blank + tip box)
+def input_box(width):
+    """The input box: the tip as a header row, a dividing line, the row you
+    type in (only its right border is drawn; the prompt draws the left), and
+    the bottom edge. Returns the lines above the input row, the input row, and
+    the lines below it."""
+    box = current_theme().box
+    inner = width - 2
+    border = "input.border"
+    above = [Text.assemble((box.top_left + box.top * inner + box.top_right, border))]
+    hint = _text("prompt_hint")
+    if hint:
+        tip = Text.assemble(" ", (_symbol("tip_icon", "💡"), "tip.label"), " ", (hint, "tip.text"))
+        tip.truncate(inner - 1)
+        tip.pad_right(inner - tip.cell_len)
+        above += [
+            Text.assemble((box.mid_left, border), tip, (box.mid_right, border)),
+            Text.assemble((box.head_row_left + box.head_row_horizontal * inner + box.head_row_right, border)),
+        ]
+    row = Text.assemble(" " * (width - 1), (box.mid_right, border))
+    below = [Text.assemble((box.bottom_left + box.bottom * inner + box.bottom_right, border))]
+    return above, row, below
 
 
 def ask_prompt():
-    """Wait for the user's next request. Raises EOFError / KeyboardInterrupt like input()."""
-    global _rows_above_input
+    """Wait for the user's next request in the input box: the tip as a header,
+    a dividing line, then the row you type in. Raises EOFError /
+    KeyboardInterrupt like input()."""
+    global _rows_above_input, _rows_below_input
     if is_plain():
         return input("\n> ")
+    above, row, below = input_box(console.size.width)
     console.print()
-    _rows_above_input = 1
-    hint = _text("prompt_hint")
-    if hint:
-        console.print(tip_box(hint))
-        _rows_above_input += 3
-    return styled_input(Text(f"{_symbol('prompt', '>')} ", style="prompt.label"))
+    for line in above + [row] + below:
+        console.print(line, soft_wrap=True)
+    _rows_above_input = 1 + len(above)  # the blank line, then the box's top part
+    _rows_below_input = len(below)
+    console.file.write(f"\x1b[{len(below) + 1}A\r")  # back up into the input row
+    console.file.flush()
+    prompt = Text.assemble((current_theme().box.mid_left + " ", "input.border"), (f"{_symbol('prompt', '>')} ", "prompt.label"))
+    try:
+        answer = styled_input(prompt)
+    except (EOFError, KeyboardInterrupt):
+        console.file.write("\n" * (len(below) + 1))  # below the box, so what follows doesn't overwrite it
+        console.file.flush()
+        raise
+    console.file.write("\n" * len(below))  # Enter left us on the bottom edge: step below it
+    console.file.flush()
+    return answer
 
 
 def show_user_message(text):
-    """Replace the tip and the typed `You ❯` line with the message in a chat
-    bubble on the left, titled "You". Styled mode only."""
+    """Replace the input box with the message in a chat bubble on the left,
+    titled "You". Styled mode only."""
     if is_plain():
         return
     width = console.size.width
-    typed = Text(f"{_symbol('prompt', '>')} {text}").cell_len
-    rows = _rows_above_input + max(1, -(-typed // width))  # the input line may have wrapped
+    typed = Text(f"{current_theme().box.mid_left} {_symbol('prompt', '>')} {text}").cell_len
+    typed_rows = max(1, -(-typed // width))  # a long message wraps while typing
+    rows = _rows_above_input + typed_rows + _rows_below_input  # ask_prompt stepped below the box
     console.file.write(f"\x1b[{rows}F\x1b[J")  # back to where the tip started, clear below
     console.file.flush()
     console.print()
