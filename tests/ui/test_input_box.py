@@ -14,7 +14,8 @@ from harness import (
 def test_plain_prompt_is_unchanged(monkeypatch):
     seen = []
     monkeypatch.setattr("builtins.input", lambda prompt="": seen.append(prompt) or "hi")
-    assert ui.ask_prompt() == "hi" and seen == ["\n> "]
+    assert ui.ask_prompt() == "hi"
+    assert seen == ["\n> "]
 
 
 def test_input_box_has_the_tip_as_a_header_and_a_divider():
@@ -23,11 +24,15 @@ def test_input_box_has_the_tip_as_a_header_and_a_divider():
     lines = [t.plain for t in above] + [row.plain] + [t.plain for t in below]
     from rich.cells import cell_len
 
-    assert lines[0].startswith("┌") and lines[0].endswith("┐")
-    assert lines[1].startswith("│ 💡 Type your request and press Enter · /exit to quit") and lines[1].endswith("│")
-    assert lines[2].startswith("├") and lines[2].endswith("┤")  # the dividing line
+    assert lines[0].startswith("┌")
+    assert lines[0].endswith("┐")
+    assert lines[1].startswith("│ 💡 Type your request and press Enter · /exit to quit")
+    assert lines[1].endswith("│")
+    assert lines[2].startswith("├")
+    assert lines[2].endswith("┤")
     assert lines[3] == " " * 79 + "│"  # the input row: the prompt draws its left border
-    assert lines[4].startswith("╰") and lines[4].endswith("╯")
+    assert lines[4].startswith("╰")
+    assert lines[4].endswith("╯")
     assert {cell_len(l) for l in lines} == {80}  # full width, edges line up
 
 
@@ -36,10 +41,11 @@ def test_input_box_without_a_tip(tmp_path):
     path.write_text("text:\n  prompt_hint: ''\n", encoding="utf-8")
     ui.use_theme(themes.load(str(path), env={}))
     above, row, below = ui.input_box(60)
-    assert len(above) == 1 and len(below) == 1  # just the top edge, no header or divider
+    assert len(above) == 1
+    assert len(below) == 1
 
 
-@pytest.mark.parametrize("total, expected", [(200, 60), (100, 60), (70, 60), (50, 50)])
+@pytest.mark.parametrize(("total", "expected"), [(200, 60), (100, 60), (70, 60), (50, 50)])
 def test_input_box_is_narrow(total, expected):
     ui.use_theme(themes.default())
     assert ui.input_box_width(total) == expected  # fits the tip (min 60), never wider than the window
@@ -90,7 +96,8 @@ def test_wrapped_lines_indent_under_the_text():
     wrapped = "".join(text for _style, text in prefix(0, 1))
     from rich.cells import cell_len
 
-    assert first == "💬 ❯ " and wrapped == " " * cell_len("💬 ❯ ")  # the emoji is 2 columns: indent matches
+    assert first == "💬 ❯ "
+    assert wrapped == " " * cell_len("💬 ❯ ")
 
 
 def test_input_box_uses_the_theme_colours():
@@ -110,12 +117,14 @@ def test_user_message_bubble_after_the_box(tty, capsys):
     err = capsys.readouterr().err
     assert "\x1b[J" not in err  # the box erased itself: nothing to clear by hand
     lines = [l for l in plain_lines(err) if l.strip()]
-    assert lines[0].startswith("┌─ 💬 You ─") and lines[1] == "│ Can you find tickets? │"
+    assert lines[0].startswith("┌─ 💬 You ─")
+    assert lines[1] == "│ Can you find tickets? │"
 
 
 def test_tip_has_no_use_note():
     header = "".join(text for _style, text in ui.pt_fragments(ui.input_box(80)[0][1]))
-    assert "Type your request and press Enter · /exit to quit" in header and "/use" not in header
+    assert "Type your request and press Enter · /exit to quit" in header
+    assert "/use" not in header
 
 
 @pytest.mark.parametrize("width", [20, 33, 50])
@@ -132,7 +141,8 @@ def test_word_wrap_never_splits_a_word_or_starts_a_line_with_a_space(width):
 
 def test_word_longer_than_a_line_is_split():
     lines = wrapped("see " + "x" * 30, 12)
-    assert lines[0] == "see " + "x" * 8 and lines[1] == "x" * 12  # too long for any line: split where it is
+    assert lines[0] == "see " + "x" * 8
+    assert lines[1] == "x" * 12
 
 
 def test_cursor_mapping_survives_the_padding():

@@ -1,6 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect, addToCart } from './fixtures.js';
 
+/** Wait until every finite animation has finished, so contrast is measured on final colours. */
+async function settle(page) {
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.effect?.getTiming().iterations === Infinity || a.playState === 'finished'));
+}
+
 async function expectNoViolations(page) {
   const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
   expect(
@@ -13,27 +19,27 @@ test.describe('accessibility (axe, WCAG 2.1 AA)', () => {
   test('home', async ({ page }) => {
     await page.goto('/');
     await page.getByTestId('bestsellers').waitFor();
-    await page.waitForTimeout(1500); // let entry animations settle so contrast is measured on final colours
+    await settle(page);
     await expectNoViolations(page);
   });
 
   test('collection', async ({ page }) => {
     await page.goto('/#/collections/all');
     await page.getByTestId('product-grid').waitFor();
-    await page.waitForTimeout(600);
+    await settle(page);
     await expectNoViolations(page);
   });
 
   test('product', async ({ page }) => {
     await page.goto('/#/products/everyday-hoodie');
     await page.getByTestId('pdp').waitFor();
-    await page.waitForTimeout(600);
+    await settle(page);
     await expectNoViolations(page);
   });
 
   test('cart drawer', async ({ page }) => {
     await addToCart(page, 'brass-coin');
-    await page.waitForTimeout(500);
+    await settle(page);
     await expectNoViolations(page);
   });
 
@@ -41,7 +47,7 @@ test.describe('accessibility (axe, WCAG 2.1 AA)', () => {
     await addToCart(page, 'brass-coin');
     await page.getByTestId('drawer-checkout').click();
     await page.getByTestId('checkout').waitFor();
-    await page.waitForTimeout(600);
+    await settle(page);
     await expectNoViolations(page);
     await page.getByTestId('place-order').click();
     await expect(page.getByTestId('email-error')).not.toBeEmpty();

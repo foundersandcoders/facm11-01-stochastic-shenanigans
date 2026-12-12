@@ -107,7 +107,7 @@ def test_harness_servers_carry_their_package_and_docs(repo):
     assert (found.kind, found.source, found.docs) == ("mcp", "harness", ("mcp-atlassian", "/websites/jira"))
 
 
-@pytest.mark.parametrize("command, args, package", [
+@pytest.mark.parametrize(("command", "args", "package"), [
     ("npx", ["-y", "@upstash/context7-mcp@4.9.9"], "@upstash/context7-mcp"),
     ("uvx", ["mcp-atlassian"], "mcp-atlassian"),
     ("/usr/local/bin/npx", ["-y", "mcp-discord"], "mcp-discord"),
@@ -194,9 +194,11 @@ def test_the_note_goes_with_the_first_prompt_only_then_is_marked_sent():
     agent.run("second", on_text=lambda t: None)
 
     first, second = agent.messages[0]["content"], agent.messages[2]["content"]
-    assert first[0]["text"].startswith("<harness-note>") and "zod@4.2" in first[0]["text"]
+    assert first[0]["text"].startswith("<harness-note>")
+    assert "zod@4.2" in first[0]["text"]
     assert first[1] == {"type": "text", "text": "first"}
-    assert second == "second" and sent == [True]
+    assert second == "second"
+    assert sent == [True]
 
 
 def test_prewarm_resolves_library_names_through_the_provider(monkeypatch, tmp_path):

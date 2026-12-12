@@ -17,7 +17,8 @@ def test_bash_hides_what_the_harness_loaded_from_its_own_env(tmp_path, monkeypat
 
     text, _ = REAL_BUILD_SHELL_TOOLS().call("bash", {"command": "env"})
 
-    assert "JIRA_URL" not in text and "HARMLESS=1" in text
+    assert "JIRA_URL" not in text
+    assert "HARMLESS=1" in text
 
 
 class FakeAgent:
@@ -481,7 +482,8 @@ def test_deny_hides_the_skill_tools(skills_dir, agent):
     with pytest.raises(SystemExit):
         cli.main(["qa", "-p", "hi", "--deny", "load_*"])
 
-    assert agent.tools is not None and tool_names(agent.tools) == []
+    assert agent.tools is not None
+    assert tool_names(agent.tools) == []
 
 
 def test_use_rebuilds_index_and_tools_for_the_new_persona(skills_dir, agent, systems, monkeypatch):
@@ -493,7 +495,8 @@ def test_use_rebuilds_index_and_tools_for_the_new_persona(skills_dir, agent, sys
     assert enum(qa_tools, "load_skill") == ["qa-only", "shared"]
     assert enum(dev_tools, "load_skill") == ["dev-only", "shared"]
     assert tool_names(dev_tools) == ["load_skill"]  # dev's skills name no template
-    assert "dev-only" in index_of(dev_system) and "qa-only" not in index_of(dev_system)
+    assert "dev-only" in index_of(dev_system)
+    assert "qa-only" not in index_of(dev_system)
 
 
 def test_use_reloads_skills_from_disk(skills_dir, agent, monkeypatch):
@@ -539,7 +542,8 @@ def test_the_repos_jira_create_ticket_skill(agent, monkeypatch):
     for tools, system in agent.created:  # open to every persona
         assert "- jira-create-ticket:" in index_of(system)
         text, is_error = tools.call("load_skill", {"name": "jira-create-ticket"})
-        assert not is_error and "load_template" in text
+        assert not is_error
+        assert "load_template" in text
         assert tools.call("load_template", {"name": "tickets/story"})[0].startswith("# [Story]")
 
 
@@ -585,7 +589,8 @@ def test_one_shot_reads_freely_but_refuses_unapproved_writes(file_root, agent):
 
     (read, read_error), (write, write_error) = results
     assert (read, read_error) == ("1\tprint('hi')", False)
-    assert write_error and "--allow 'write_file'" in write
+    assert write_error
+    assert "--allow 'write_file'" in write
     assert (file_root / "app.py").read_text() == "print('hi')\n"
 
 
@@ -607,8 +612,10 @@ def test_protect_flag_blocks_writes_even_when_approved(file_root, agent):
         cli.main(["qa", "-p", "go", "--yolo", "--protect", "docs/**"])
 
     (read_text, read_error), (blocked, blocked_error), (_, app_error) = results
-    assert not read_error and "# Spec" in read_text
-    assert blocked_error and "matches --protect 'docs/**'" in blocked
+    assert not read_error
+    assert "# Spec" in read_text
+    assert blocked_error
+    assert "matches --protect 'docs/**'" in blocked
     assert not app_error  # --yolo approves writes that are not protected
     assert (file_root / "docs" / "spec.md").read_text() == "# Spec\n"
     assert (file_root / "app.py").read_text() == "x"
@@ -621,7 +628,8 @@ def test_start_up_lists_the_protected_paths(file_root, agent, monkeypatch, capsy
 
     banner = capsys.readouterr().err
     assert "[files] protected: .env* (no read)" in banner
-    assert ".* (dotted)" in banner and "pyproject.toml, uv.lock, docs/**" in banner
+    assert ".* (dotted)" in banner
+    assert "pyproject.toml, uv.lock, docs/**" in banner
 
 
 # --- tracing --------------------------------------------------------------------
@@ -637,7 +645,8 @@ def test_sessions_are_traced_by_default(agent, trace_dir, capsys):
         cli.main(["dev", "-p", "hi"])
 
     [event] = trace_events(trace_dir)  # the fake agent writes nothing itself
-    assert event["event"] == "agent_start" and event["persona"] == "dev"
+    assert event["event"] == "agent_start"
+    assert event["persona"] == "dev"
     assert agent.tracer is not None
     assert f"[trace] {trace_dir}" in capsys.readouterr().err
 
@@ -656,7 +665,8 @@ def test_a_crash_is_traced_with_its_traceback(agent, trace_dir, monkeypatch, cap
         cli.main(["dev"])
 
     error = [e for e in trace_events(trace_dir) if e["event"] == "error"][-1]
-    assert error["where"] == "main" and error["type"] == "RuntimeError"
+    assert error["where"] == "main"
+    assert error["type"] == "RuntimeError"
     assert "boom" in error["traceback"]
     assert "[trace] crashed; see" in capsys.readouterr().err
 
@@ -680,7 +690,8 @@ def test_startup_removes_old_traces_even_with_no_trace(agent, trace_dir, monkeyp
     with pytest.raises(SystemExit):
         cli.main(["dev", "-p", "hi", "--no-trace"])
 
-    assert not old.exists() and recent.exists()
+    assert not old.exists()
+    assert recent.exists()
 
 
 def test_an_unwritable_trace_dir_does_not_stop_the_harness(agent, tmp_path, monkeypatch, capsys):

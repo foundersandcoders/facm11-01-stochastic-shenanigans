@@ -38,7 +38,7 @@ def test_keys_ignore_dict_order_and_change_with_any_input():
     assert make_key("t", {"a": 1}) != make_key("u", {"a": 1})
 
 
-@pytest.mark.parametrize("value, on", [(None, True), ("", True), ("on", True), ("off", False), ("OFF", False), ("0", False)])
+@pytest.mark.parametrize(("value", "on"), [(None, True), ("", True), ("on", True), ("off", False), ("OFF", False), ("0", False)])
 def test_cache_can_be_switched_off(value, on):
     assert cache_enabled({} if value is None else {"QA_HARNESS_CACHE": value}) is on
 
@@ -49,8 +49,10 @@ def test_put_then_get_and_the_file_says_what_produced_it(cache):
     cache.put("docs", "k1", {"text": "hi"}, 7, stored=NOW, tool="ctx__query", inputs={"q": "x"})
     assert cache.get("docs", "k1", now=NOW + timedelta(days=6)) == {"text": "hi"}
     entry = json.loads((cache.root / "docs" / "k1.json").read_text())
-    assert entry["tool"] == "ctx__query" and entry["inputs"] == {"q": "x"}
-    assert entry["stored"] == "2026-12-12T12:00:00+00:00" and entry["expires"] == "2026-12-19T12:00:00+00:00"
+    assert entry["tool"] == "ctx__query"
+    assert entry["inputs"] == {"q": "x"}
+    assert entry["stored"] == "2026-12-12T12:00:00+00:00"
+    assert entry["expires"] == "2026-12-19T12:00:00+00:00"
 
 
 def test_expired_entries_are_misses_and_get_deleted(cache):
@@ -118,8 +120,10 @@ def test_policy_tools_are_served_from_the_cache_after_the_first_call(cache):
     tools = CachedTools(inner, cache, {"docs__query": 7})
     first = tools.call("docs__query", {"q": "useState", "version": "19"})
     second = tools.call("docs__query", {"version": "19", "q": "useState"})
-    assert first == ("docs__query result", False) and not getattr(first[0], "cached", False)
-    assert second == ("docs__query result", False) and isinstance(second[0], CachedText)
+    assert first == ("docs__query result", False)
+    assert not getattr(first[0], "cached", False)
+    assert second == ("docs__query result", False)
+    assert isinstance(second[0], CachedText)
     assert inner.calls == [("docs__query", {"q": "useState", "version": "19"})]
     tools.call("docs__query", {"q": "useState", "version": "20"})  # a new version is a new entry
     assert len(inner.calls) == 2
@@ -131,7 +135,8 @@ def test_tools_outside_the_policy_always_run(cache):
     tools.call("jira__get", {"key": "STOS-1"})
     tools.call("jira__get", {"key": "STOS-1"})
     assert len(inner.calls) == 2
-    assert tools.is_read_only("jira__get") and tools.definitions() == inner.definitions()
+    assert tools.is_read_only("jira__get")
+    assert tools.definitions() == inner.definitions()
 
 
 def test_errors_are_never_cached(cache):
@@ -139,7 +144,8 @@ def test_errors_are_never_cached(cache):
     tools = CachedTools(inner, cache, {"docs__query": 7})
     assert tools.call("docs__query", {"q": "x"}) == ("rate limited", True)
     tools.call("docs__query", {"q": "x"})
-    assert len(inner.calls) == 2 and not list(cache.root.glob("*/*.json"))
+    assert len(inner.calls) == 2
+    assert not list(cache.root.glob("*/*.json"))
 
 
 def test_the_policy_comes_from_the_servers_cache_fields():
@@ -172,11 +178,13 @@ def test_seed_stores_successful_policy_calls_with_their_original_time(tmp_path, 
     assert seed([path], cache, {"docs__query": 7}, now=NOW) == 1
     tools = CachedTools(FakeTools(), cache, {"docs__query": 7})
     text, _ = tools.call("docs__query", {"q": "a"})
-    assert text == "A" and isinstance(text, CachedText)
+    assert text == "A"
+    assert isinstance(text, CachedText)
 
 
 def test_the_cli_needs_seed_or_clear(capsys):
-    assert main([]) == 2 and "usage" in capsys.readouterr().err
+    assert main([]) == 2
+    assert "usage" in capsys.readouterr().err
 
 
 # --- the adapter factory --------------------------------------------------------------
@@ -214,8 +222,10 @@ def area(monkeypatch):
 def test_get_returns_the_default_implementation_wrapped_in_the_cache(area, cache):
     adapter = adapters.get(area, cache=cache, env={})
     assert isinstance(adapter, CachedAdapter)
-    assert adapter.double(2) == {"value": 4} and adapter.double(2) == {"value": 4}
-    assert adapter._impl.calls == 1 and adapter.last_call_cached
+    assert adapter.double(2) == {"value": 4}
+    assert adapter.double(2) == {"value": 4}
+    assert adapter._impl.calls == 1
+    assert adapter.last_call_cached
     assert adapter.other() == "not cached"
 
 
@@ -227,7 +237,7 @@ def test_switching_implementation_never_returns_the_old_ones_results(area, cache
 def test_errors_propagate_and_are_not_cached(area, cache):
     adapter = adapters.get(area, cache=cache, env={})
     for _ in range(2):
-        with pytest.raises(ValueError):
+        with pytest.raises(ValueError, match="negative"):
             adapter.double(-1)
     assert adapter._impl.calls == 2
 

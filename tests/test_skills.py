@@ -41,8 +41,10 @@ def test_no_persona_gets_only_skills_open_to_everyone(root):
 def test_is_for(root):
     skill = {s.name: s for s in load("qa", root)}["qa-and-dev"]
 
-    assert skill.is_for("qa") and skill.is_for("dev")
-    assert not skill.is_for("ops") and not skill.is_for(None)
+    assert skill.is_for("qa")
+    assert skill.is_for("dev")
+    assert not skill.is_for("ops")
+    assert not skill.is_for(None)
 
 
 # --- loading ---------------------------------------------------------------
@@ -153,7 +155,8 @@ def test_missing_template_warns_and_loads_without_it(tmp_path, templates):
 
     [skill] = load(None, tmp_path / "skills", warn=warnings.append, templates_dir=templates)
 
-    assert skill.template == "" and skill.templates == ()
+    assert skill.template == ""
+    assert skill.templates == ()
     assert warnings == [
         "[skills] s: template 'docs' is not available (docs/templates/docs/ not found); "
         "the skill will run without it"

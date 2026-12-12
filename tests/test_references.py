@@ -64,7 +64,8 @@ def test_read_returns_the_text_and_refuses_anything_else(refs):
 def test_a_huge_file_is_cut(refs):
     (refs / "data" / "huge.md").write_text("x" * (MAX_CHARS + 10))
     text = LocalReferences(refs).read("data/huge")
-    assert len(text) < MAX_CHARS + 100 and text.endswith(f"[cut at {MAX_CHARS} characters]")
+    assert len(text) < MAX_CHARS + 100
+    assert text.endswith(f"[cut at {MAX_CHARS} characters]")
 
 
 # --- convention and loader ---------------------------------------------------
@@ -72,7 +73,8 @@ def test_a_huge_file_is_cut(refs):
 def test_declared_references_are_resolved(tmp_path, refs):
     folder = make_skill(tmp_path / "skills", "s", references="gherkin, data/blns.txt")
     found = inspect_skill(folder, references_dir=refs)
-    assert found.errors == [] and found.missing_references == ()
+    assert found.errors == []
+    assert found.missing_references == ()
     assert found.references == ("data/blns.txt", "gherkin/rule", "gherkin/steps")
 
 
@@ -122,18 +124,21 @@ def test_no_references_means_no_load_reference(tmp_path, refs):
 def test_the_skill_must_be_loaded_before_its_reference(tools):
     qa = tools("qa")
     text, is_error = qa.call("load_reference", {"name": "gherkin/rule"})
-    assert is_error and "load_skill: rules" in text
+    assert is_error
+    assert "load_skill: rules" in text
 
     skill_text, _ = qa.call("load_skill", {"name": "rules"})
     assert "References (load with load_reference): gherkin/rule." in skill_text
     text, is_error = qa.call("load_reference", {"name": "gherkin/rule"})
-    assert not is_error and text == '<reference name="gherkin/rule">\n# Rule\n\n</reference>'
+    assert not is_error
+    assert text == '<reference name="gherkin/rule">\n# Rule\n\n</reference>'
 
 
 @pytest.mark.parametrize("arguments", [{"name": "data/blns.txt"}, {"name": None}, {}, "x"])
 def test_unknown_references_are_errors(tools, arguments):
     text, is_error = tools("qa").call("load_reference", arguments)
-    assert is_error and "unknown reference" in text
+    assert is_error
+    assert "unknown reference" in text
 
 
 # --- the stored documents -----------------------------------------------------
@@ -142,7 +147,8 @@ def test_every_source_is_stored_and_the_real_skills_references_exist():
     sources = yaml.safe_load((REFERENCES_DIR / "sources.yaml").read_text())
     for source in sources:
         assert source["stored"] in ("full", "notes"), source["id"]
-        assert source["licence"] and source["url"].startswith("https://")
+        assert source["licence"]
+        assert source["url"].startswith("https://")
         files = LocalReferences().list([source["id"]])
         assert files, f"{source['id']}: no files under docs/reference/"
         if source["stored"] == "full":

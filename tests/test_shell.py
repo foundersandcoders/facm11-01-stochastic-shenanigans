@@ -106,7 +106,8 @@ def test_safe_argv_returns_the_split_command():
 )
 def test_git_commands_that_change_the_repo_are_refused(shell, command):
     reason = shell.refusal(BASH, {"command": command})
-    assert reason and reason.startswith("Refused: `git ")
+    assert reason
+    assert reason.startswith("Refused: `git ")
 
 
 @pytest.mark.parametrize(
@@ -182,7 +183,8 @@ def test_slow_commands_are_killed(shell):
 @pytest.mark.parametrize("timeout", [0, 601, "10", 1.5, True])
 def test_bad_timeout_is_an_error(shell, timeout):
     text, is_error = shell.call(BASH, {"command": "true", "timeout": timeout})
-    assert is_error and "timeout" in text
+    assert is_error
+    assert "timeout" in text
 
 
 def test_long_output_keeps_head_and_tail(shell):

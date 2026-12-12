@@ -23,4 +23,13 @@ build-backend = "hatchling.build"
 [dependency-groups]
 dev = [
     "pytest>=9.2.0",
+    "ruff>=0.17.7",
 ]
+
+[tool.ruff]
+line-length = 120
+
+[tool.ruff.lint]
+# PT: pytest style (the maintained Python counterpart of the JS test-smell
+# plugins). Widen the selection later.
+select = ["PT"]

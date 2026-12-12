@@ -245,7 +245,7 @@ def test_a_tool_crash_is_traced_once(client):
     client.replies[0]._final.content = [use]
     tracer = RecordingTracer()
 
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="bad tool"):
         Agent(tools=ExplodingTools(), tracer=tracer).run("go", on_text=lambda t: None)
 
     assert tracer.events[-1] == ("error", {"where": "agent.run", "type": "ValueError"})
@@ -270,4 +270,5 @@ def test_a_cached_tool_result_is_marked_in_the_trace(client):
 
     assert tracer.events[2][1]["cached"] is True
     [result] = agent.messages[2]["content"]
-    assert type(result["content"]) is str and result["content"] == "from the cache"
+    assert type(result["content"]) is str
+    assert result["content"] == "from the cache"

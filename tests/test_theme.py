@@ -85,7 +85,7 @@ def test_terminal_colours_can_use_palette_names(tmp_path, env):
 
 
 @pytest.mark.parametrize(
-    "content, problem",
+    ("content", "problem"),
     [
         ("palette:\n  accent: not-a-colour\n", "palette.accent"),
         ("styles:\n  status.tag: bold nonsense\n", "styles.status.tag"),
@@ -100,15 +100,19 @@ def test_a_broken_theme_warns_and_falls_back_to_the_default(tmp_path, env, conte
     path = write(tmp_path / "bad.yaml", content)
     warnings = []
     theme = themes.load(str(path), env=env, warn=warnings.append)
-    assert theme.name == "sandstorm" and theme.styles["status.tag"] == f"bold {PAL['accent']}"
-    assert len(warnings) == 1 and problem in warnings[0]
+    assert theme.name == "sandstorm"
+    assert theme.styles["status.tag"] == f"bold {PAL['accent']}"
+    assert len(warnings) == 1
+    assert problem in warnings[0]
     assert "using the default theme" in warnings[0]
 
 
 def test_unknown_bundled_name_lists_the_available_themes(env):
     warnings = []
     themes.load("nope", env=env, warn=warnings.append)
-    assert "no theme called 'nope'" in warnings[0] and "deep-blue" in warnings[0] and "sandstorm" in warnings[0]
+    assert "no theme called 'nope'" in warnings[0]
+    assert "deep-blue" in warnings[0]
+    assert "sandstorm" in warnings[0]
 
 
 def test_missing_theme_file_warns(tmp_path, env):
@@ -130,7 +134,8 @@ def test_pointer_colour_is_configurable_per_theme(tmp_path, env):
 def test_cursor_can_be_set_on_its_own(tmp_path, env):
     path = write(tmp_path / "t.yaml", "terminal:\n  cursor: '#00ff00'\n")
     theme = themes.load(str(path), env=env)
-    assert theme.terminal["cursor"] == "#00ff00" and theme.styles["picker.pointer"] == f"blink bold {PAL['pointer']}"
+    assert theme.terminal["cursor"] == "#00ff00"
+    assert theme.styles["picker.pointer"] == f"blink bold {PAL['pointer']}"
 
 
 def _contrast(a, b):
@@ -154,8 +159,10 @@ def test_default_theme_text_is_easy_to_read():
 
 def test_deep_blue_is_still_available(env):
     theme = themes.load("deep-blue", env=env)
-    assert theme.name == "deep-blue" and theme.terminal["background"] == "#0a1f44"
-    assert theme.code_theme == "ansi_dark" and theme.styles["text"] == "#a9d6ff"
+    assert theme.name == "deep-blue"
+    assert theme.terminal["background"] == "#0a1f44"
+    assert theme.code_theme == "ansi_dark"
+    assert theme.styles["text"] == "#a9d6ff"
 
 
 
@@ -175,16 +182,19 @@ def test_personal_theme_file_still_applies_on_top_of_the_selection(tmp_path, env
     themes.save_selected_theme("deep-blue", env=env)
     write(tmp_path / "config" / "qa_harness" / "theme.yaml", "styles:\n  status.tag: green\n")
     theme = themes.load(env=env)
-    assert theme.terminal["background"] == "#0a1f44" and theme.styles["status.tag"] == "green"
+    assert theme.terminal["background"] == "#0a1f44"
+    assert theme.styles["status.tag"] == "green"
 
 
 def test_unknown_saved_selection_is_ignored(tmp_path, env):
     write(themes.selected_theme_path(env), "nonexistent\n")
-    assert themes.selected_theme(env) is None and themes.load(env=env).name == "sandstorm"
+    assert themes.selected_theme(env) is None
+    assert themes.load(env=env).name == "sandstorm"
 
 
 def test_switchable_lists_the_default_first():
-    assert themes.switchable()[0] == "sandstorm" and "deep-blue" in themes.switchable()
+    assert themes.switchable()[0] == "sandstorm"
+    assert "deep-blue" in themes.switchable()
 
 
 
@@ -216,4 +226,5 @@ def test_unknown_token_name_is_reported(tmp_path, env):
     path = write(tmp_path / "t.yaml", "palette:\n  text: no_such_token\n")
     warnings = []
     themes.load(str(path), env=env, warn=warnings.append)
-    assert "palette.text" in warnings[0] and "not a colour" in warnings[0]
+    assert "palette.text" in warnings[0]
+    assert "not a colour" in warnings[0]

@@ -37,7 +37,8 @@ def test_valid_skill_names(tmp_path, name):
 def test_invalid_skill_names(tmp_path, name):
     errors = errors_for(tmp_path, name)
 
-    assert len(errors) == 1 and "skill name" in errors[0]
+    assert len(errors) == 1
+    assert "skill name" in errors[0]
 
 
 # --- SKILL.md and spec frontmatter (agentskills.io) ------------------------
@@ -113,7 +114,7 @@ def test_metadata_must_be_a_mapping(tmp_path):
 
 
 @pytest.mark.parametrize(
-    "text, message",
+    ("text", "message"),
     [
         ("no frontmatter\n", "must start with '---' YAML frontmatter"),
         ("---\ndescription: x\nbody\n", "frontmatter is not closed with '---'"),
@@ -138,7 +139,7 @@ def test_parse_splits_frontmatter_and_body():
 # --- assigned_roles --------------------------------------------------------
 
 @pytest.mark.parametrize(
-    "value, roles",
+    ("value", "roles"),
     [(None, ()), ("", ()), ("qa", ("qa",)), ("qa, dev", ("qa", "dev")), ("qa, dev-lead", ("qa", "dev-lead"))],
 )
 def test_valid_assigned_roles(tmp_path, value, roles):
@@ -152,14 +153,16 @@ def test_valid_assigned_roles(tmp_path, value, roles):
 def test_assigned_roles_must_use_comma_and_one_space(tmp_path, value):
     errors = errors_for(tmp_path, assigned_roles=value)
 
-    assert len(errors) == 1 and "comma and one space" in errors[0]
+    assert len(errors) == 1
+    assert "comma and one space" in errors[0]
 
 
 @pytest.mark.parametrize("value", ["QA", "qa, Dev", "qa_lead"])
 def test_role_names_follow_the_naming_rule(tmp_path, value):
     errors = errors_for(tmp_path, assigned_roles=value)
 
-    assert len(errors) == 1 and "role" in errors[0]
+    assert len(errors) == 1
+    assert "role" in errors[0]
 
 
 # --- assigned_scripts --------------------------------------------------------
@@ -171,7 +174,8 @@ def test_assigned_scripts_are_kept_in_listed_order(tmp_path):
 
     found = inspect_skill(folder)
 
-    assert found.errors == [] and found.missing_scripts == ()
+    assert found.errors == []
+    assert found.missing_scripts == ()
     assert [name for name, _ in found.scripts] == ["second", "first"]
     assert found.scripts[0][1] == folder / "scripts" / "second.py"
 
@@ -210,13 +214,15 @@ def test_unlisted_scripts_are_ignored(tmp_path):
 def test_script_names_must_be_module_names(tmp_path, value):
     errors = errors_for(tmp_path, assigned_scripts=value)
 
-    assert len(errors) == 1 and "Python module name" in errors[0]
+    assert len(errors) == 1
+    assert "Python module name" in errors[0]
 
 
 def test_assigned_scripts_use_the_same_list_format(tmp_path):
     errors = errors_for(tmp_path, assigned_scripts="a,b")
 
-    assert len(errors) == 1 and "comma and one space" in errors[0]
+    assert len(errors) == 1
+    assert "comma and one space" in errors[0]
 
 
 # --- template --------------------------------------------------------------
@@ -241,13 +247,16 @@ def inspect_with(tmp_path, templates, **header):
 def test_template_is_optional(tmp_path, templates, value):
     found = inspect_with(tmp_path, templates, template=value)
 
-    assert found.errors == [] and found.template == "" and found.templates == ()
+    assert found.errors == []
+    assert found.template == ""
+    assert found.templates == ()
 
 
 def test_template_folder_variants_are_found_sorted(tmp_path, templates):
     found = inspect_with(tmp_path, templates, template="tickets")
 
-    assert found.errors == [] and found.missing_template == ""
+    assert found.errors == []
+    assert found.missing_template == ""
     assert [name for name, _ in found.templates] == ["tickets/bug", "tickets/story"]
     assert found.templates[0][1] == templates / "tickets" / "bug" / "template.md"
 
@@ -269,11 +278,12 @@ def test_only_one_template_folder_is_allowed(tmp_path, templates, value):
 def test_template_name_follows_the_naming_rule(tmp_path, templates, value):
     errors = inspect_with(tmp_path, templates, template=value).errors
 
-    assert len(errors) == 1 and errors[0].startswith("template: template ")
+    assert len(errors) == 1
+    assert errors[0].startswith("template: template ")
 
 
 @pytest.mark.parametrize(
-    "value, reason",
+    ("value", "reason"),
     [
         ("docs", "docs/templates/docs/ not found"),
         ("empty", "docs/templates/empty/ has no template.md"),

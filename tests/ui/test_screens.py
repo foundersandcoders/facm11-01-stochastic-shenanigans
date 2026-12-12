@@ -16,7 +16,9 @@ def test_styled_info_is_one_panel_without_technical_rows(tty, capsys):
     ui.info("mcp", "server logs: /logs", "Server logs", "/logs", technical=True)
     ui.show_info()
     err = capsys.readouterr().err
-    assert "Session" in err and "Working with" in err and "Quality Assurance" in err
+    assert "Session" in err
+    assert "Working with" in err
+    assert "Quality Assurance" in err
     assert "/logs" not in err
 
 

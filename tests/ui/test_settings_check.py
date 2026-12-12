@@ -14,14 +14,17 @@ from harness import (
 
 def test_settings_ok_with_the_api_key():
     report = env_check.check({"ANTHROPIC_API_KEY": "sk-ant-real"})
-    assert report.ok and report.missing_names == [] and report.incomplete == []
+    assert report.ok
+    assert report.missing_names == []
+    assert report.incomplete == []
 
 
 @pytest.mark.parametrize("value", [None, "", "   ", "sk-ant-..."])
 def test_missing_or_example_api_key_blocks(value):
     env = {} if value is None else {"ANTHROPIC_API_KEY": value}
     report = env_check.check(env)
-    assert not report.ok and report.missing_names == ["ANTHROPIC_API_KEY"]
+    assert not report.ok
+    assert report.missing_names == ["ANTHROPIC_API_KEY"]
 
 
 def test_half_configured_integration_is_reported_but_doesnt_block():
@@ -40,7 +43,8 @@ def test_context7_is_an_optional_integration():
     assert env_check.INTEGRATIONS["Context7"] == {"api key": ("CONTEXT7_API_KEY",)}
     for env in ({"ANTHROPIC_API_KEY": "k"}, {"ANTHROPIC_API_KEY": "k", "CONTEXT7_API_KEY": "ctx7sk-real"}):
         report = env_check.check(env)
-        assert report.ok and report.incomplete == []
+        assert report.ok
+        assert report.incomplete == []
 
 
 def test_jira_modes_come_from_the_jira_module():
@@ -65,9 +69,12 @@ def test_every_variable_the_harness_reads_is_listed():
 def test_settings_box_lists_only_the_missing_names(tty, capsys):
     ui.show_env_problems(env_check.check({}))
     err = capsys.readouterr().err
-    assert "Settings needed" in err and "These environment variables are missing:" in err
+    assert "Settings needed" in err
+    assert "These environment variables are missing:" in err
     assert "ANTHROPIC_API_KEY" in err
-    assert "Add them to your .env file (see .env.example)" in err and "Ctrl+D" in err and "qa_harness" in err
+    assert "Add them to your .env file (see .env.example)" in err
+    assert "Ctrl+D" in err
+    assert "qa_harness" in err
     assert "console.anthropic.com" not in err  # names only, no explanations
 
 
@@ -110,4 +117,5 @@ def test_incomplete_integration_shows_in_the_session_box(tty, monkeypatch, capsy
                     monkeypatch.delenv(key, raising=False)
     cli.main(["dev"])
     err = capsys.readouterr().err
-    assert "Jira" in err and "not connected (missing JIRA_API_TOKEN)" in err
+    assert "Jira" in err
+    assert "not connected (missing JIRA_API_TOKEN)" in err

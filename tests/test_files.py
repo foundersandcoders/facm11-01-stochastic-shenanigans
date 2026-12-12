@@ -67,7 +67,7 @@ def test_read_file_caps_lines_per_call(tools, root):
 
 
 @pytest.mark.parametrize(
-    "arguments, message",
+    ("arguments", "message"),
     [
         ({"path": "missing.py"}, "does not exist"),
         ({"path": "pkg"}, "is not a file"),
@@ -208,7 +208,7 @@ def test_edit_file_replace_all(tools, root):
 
 
 @pytest.mark.parametrize(
-    "arguments, message",
+    ("arguments", "message"),
     [
         ({"path": "nope.py", "old_string": "a", "new_string": "b"}, "use write_file"),
         ({"path": "pkg/app.py", "old_string": "", "new_string": "b"}, "must not be empty"),
@@ -260,7 +260,7 @@ def test_secrets_cannot_be_read(guarded, path):
 
 
 @pytest.mark.parametrize(
-    "name, arguments",
+    ("name", "arguments"),
     [
         ("write_file", {"path": ".env", "content": "X=1\n"}),
         ("write_file", {"path": ".env.new", "content": "X=1\n"}),
@@ -287,7 +287,8 @@ def test_secrets_are_hidden_from_list_and_search(guarded, root):
 
     assert ".env.example" in listing
     assert not {".env", ".env.local", "pkg/.env", "pointer.txt"} & set(listing)
-    assert "sk-secret" not in found and "also-secret" not in found
+    assert "sk-secret" not in found
+    assert "also-secret" not in found
     assert ".env.example:1:" in found  # the template is still searchable
 
 
@@ -300,7 +301,7 @@ def test_env_example_can_be_read_but_not_edited(guarded, root):
 
 
 @pytest.mark.parametrize(
-    "path, reason",
+    ("path", "reason"),
     [
         ("harness/agent.py", "the harness's own code, personas, skills and scripts"),
         ("harness/skills/s/SKILL.md", "the harness's own code, personas, skills and scripts"),
@@ -329,7 +330,8 @@ def test_write_protected_paths_cannot_be_written(guarded, root, path, reason):
 
     assert message == f"{path!r} is protected and cannot be changed by the agent ({reason})"
     assert not (root / "harness" / "skills" / "s" / "scripts").exists()  # nothing created
-    assert not (root / "docs").exists() and not (root / "demo").exists()
+    assert not (root / "docs").exists()
+    assert not (root / "demo").exists()
     assert not (root / "vendor").exists()
     assert not any((root / d).exists() for d in (".github", ".claude", ".vscode", "pkg/.hidden"))
 

@@ -16,7 +16,7 @@ def test_answer_is_trimmed_and_lower_cased(monkeypatch):
     assert ui.ask.answer("Allow this? ") == "yes"
 
 
-@pytest.mark.parametrize("error, expected", [(EOFError, "on-eof"), (KeyboardInterrupt, "on-interrupt")])
+@pytest.mark.parametrize(("error", "expected"), [(EOFError, "on-eof"), (KeyboardInterrupt, "on-interrupt")])
 def test_ctrl_d_and_ctrl_c_give_each_question_its_own_answer(monkeypatch, capsys, error, expected):
     def press(prompt=""):
         raise error
@@ -78,4 +78,5 @@ def test_styled_questions_use_read_line_with_the_theme(tty, monkeypatch):
     seen = []
     monkeypatch.setattr(ui.ask, "read_line", lambda prompt, **kw: seen.append(prompt) or " Y ")
     assert ui.ask.answer("Allow this? ") == "y"
-    assert seen[0].plain == "Allow this? " and ui.pt_fragments(seen[0])[0][0] == f"fg:{PAL['accent']} bold"
+    assert seen[0].plain == "Allow this? "
+    assert ui.pt_fragments(seen[0])[0][0] == f"fg:{PAL['accent']} bold"

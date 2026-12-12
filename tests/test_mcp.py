@@ -41,7 +41,7 @@ def test_read_only_comes_from_annotations_or_is_assumed_false(toolbox):
 
 
 @pytest.mark.parametrize(
-    "name, read_only",
+    ("name", "read_only"),
     [
         ("jira_get_issue", True),
         ("jira_search", True),
@@ -87,7 +87,8 @@ def test_calls_a_tool(toolbox):
 
 def test_tool_failure_is_reported_not_raised(toolbox):
     text, is_error = toolbox.call("fake__boom", {})
-    assert is_error and "boom" in text
+    assert is_error
+    assert "boom" in text
 
 
 def test_unknown_tool_is_an_error(toolbox):
@@ -161,7 +162,8 @@ def test_incomplete_oauth_warns_naming_what_is_missing(monkeypatch, caplog):
     monkeypatch.setenv("ATLASSIAN_OAUTH_CLIENT_ID", "id")
 
     assert discover() == []
-    assert "oauth auth incomplete" in caplog.text and "ATLASSIAN_OAUTH_CLOUD_ID" in caplog.text
+    assert "oauth auth incomplete" in caplog.text
+    assert "ATLASSIAN_OAUTH_CLOUD_ID" in caplog.text
 
 
 def test_jira_service_account_exchanges_credentials_for_a_token(monkeypatch):
@@ -198,7 +200,8 @@ def test_jira_service_account_failure_is_a_warning_not_a_crash(monkeypatch, capl
     monkeypatch.setenv("ATLASSIAN_SERVICE_CLIENT_SECRET", "secret")
 
     assert discover() == []  # no cloud id and no JIRA_URL
-    assert "service-account auth failed" in caplog.text and "JIRA_URL" in caplog.text
+    assert "service-account auth failed" in caplog.text
+    assert "JIRA_URL" in caplog.text
 
 
 # --- Context7 (never started here: no real calls, no quota spent) ---------------
@@ -257,7 +260,8 @@ def test_a_cacheable_mcp_tool_is_answered_from_the_cache_the_second_time(tmp_pat
         tools = CachedTools(Counting(), DiskCache(tmp_path / "cache"), tool_policy(box.servers))
         assert tools.call("fake__echo", {"text": "hi"}) == ("echo:hi", False)
         text, is_error = tools.call("fake__echo", {"text": "hi"})
-        assert (text, is_error) == ("echo:hi", False) and isinstance(text, CachedText)
+        assert (text, is_error) == ("echo:hi", False)
+        assert isinstance(text, CachedText)
         assert calls == ["fake__echo"]
     finally:
         box.close()
