@@ -1290,16 +1290,16 @@ def test_tip_box_is_one_row_with_a_filled_label_cell():
 
     assert len(rows) == 3
     label = " 💡 Tip "
-    assert rows[0].startswith("▗" + "▄" * cell_len(label)) and rows[0].endswith("─╮")  # fill reaches the top line
-    assert rows[1].startswith("▐" + label) and rows[1].endswith("/exit to quit │")
-    assert rows[2].startswith("▝" + "▀" * cell_len(label)) and rows[2].endswith("─╯")  # and the bottom line
+    assert rows[0].startswith("╭" + "▄" * cell_len(label)) and rows[0].endswith("─╮")  # rounded; fill reaches the top line
+    assert rows[1].startswith("│" + label) and rows[1].endswith("/exit to quit │")
+    assert rows[2].startswith("╰" + "▀" * cell_len(label)) and rows[2].endswith("─╯")  # and the bottom line
     assert cell_len(rows[0]) == cell_len(rows[1]) == cell_len(rows[2])  # edges line up (the emoji is 2 cells)
 
 
 def test_tip_label_has_a_light_blue_background_and_the_text_none(tty, capsys):
     ui.console.print(ui.tip_box("Type your request"))
     lines = capsys.readouterr().err.splitlines()
-    assert "38;2;169;214;255m▗▄" in lines[0] and "38;2;169;214;255m▝▀" in lines[2]  # fill in the same light blue
+    assert "38;2;169;214;255m▄" in lines[0] and "38;2;169;214;255m▀" in lines[2]  # fill in the same light blue
     row = lines[1]
     assert "1;38;2;10;31;68;48;2;169;214;255m" in row  # bold dark text on light blue (the label)
     after_label = row.split("Tip", 1)[1]
