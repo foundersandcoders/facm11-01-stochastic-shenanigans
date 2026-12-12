@@ -3,7 +3,6 @@ wraps between words inside the box."""
 
 import re
 
-from rich.style import Style
 from rich.text import Text
 
 from harness.ui import render, state
@@ -44,30 +43,8 @@ def input_box(width):
     return above, row, below
 
 
-def pt_style(names):
-    """Theme style name(s) -> a prompt_toolkit style string, so the input box
-    (drawn by prompt_toolkit) uses the same theme as everything else."""
-    style = Style()
-    for name in (names if isinstance(names, (list, tuple)) else [names]):
-        if name:
-            style += Style.parse(state.current_theme().styles.get(name, name))
-    parts = []
-    if style.color is not None:
-        parts.append(f"fg:{style.color.get_truecolor().hex}")
-    if style.bgcolor is not None:
-        parts.append(f"bg:{style.bgcolor.get_truecolor().hex}")
-    parts += [flag for flag in ("bold", "italic", "underline") if getattr(style, flag)]
-    return " ".join(parts)
 
 
-def pt_fragments(text):
-    """A Rich Text (with theme style names) -> prompt_toolkit formatted text."""
-    cuts = sorted({0, len(text.plain)} | {p for span in text.spans for p in (span.start, span.end)})
-    fragments = []
-    for start, end in zip(cuts, cuts[1:]):
-        names = [text.style] + [s.style for s in text.spans if s.start <= start and s.end >= end]
-        fragments.append((pt_style([n for n in names if isinstance(n, str)]), text.plain[start:end]))
-    return fragments
 
 
 def word_wrap_padding(text, width, cwidth=None):
@@ -145,17 +122,17 @@ def input_app(width, input=None, output=None):
         state.screen.history = InMemoryHistory()
     above, _row, below = input_box(width)
     shape = state.current_theme().box
-    border = pt_style("input.border")
+    border = render.pt_style("input.border")
     buffer = Buffer(history=state.screen.history, multiline=False)
     label = Text(f"{state._symbol('prompt', '>')} ", style="prompt.label")
-    first = pt_fragments(label)
+    first = render.pt_fragments(label)
     indent = [("", " " * label.cell_len)]
 
     def prefix(line, wrap_count):
         return first if line == 0 and wrap_count == 0 else indent
 
     def line(text):
-        return Window(FormattedTextControl(pt_fragments(text)), height=1, width=width, dont_extend_width=True)
+        return Window(FormattedTextControl(render.pt_fragments(text)), height=1, width=width, dont_extend_width=True)
 
     text_width = width - 4 - label.cell_len  # columns for your text on each line
     typing = Window(

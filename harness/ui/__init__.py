@@ -19,8 +19,7 @@ from harness.ui import (
 )
 from harness.ui.ask import (  # noqa: F401
     exit_key,
-    readline,
-    styled_input,
+    read_line,
     wait_for_exit_key,
 )
 from harness.ui.components.box import (  # noqa: F401
@@ -53,8 +52,6 @@ from harness.ui.components.input_box import (  # noqa: F401
     input_app,
     input_box,
     input_box_width,
-    pt_fragments,
-    pt_style,
     read_in_box,
     word_wrap_padding,
 )
@@ -101,6 +98,8 @@ from harness.ui.keys import (  # noqa: F401
 from harness.ui.render import (  # noqa: F401
     _LastLines,
     _Trimmed,
+    pt_fragments,
+    pt_style,
 )
 from harness.ui.screens import (  # noqa: F401
     redraw_last_view,

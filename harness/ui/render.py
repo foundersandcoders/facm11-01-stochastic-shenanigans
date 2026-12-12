@@ -1,11 +1,16 @@
 """Shared rendering helpers: rendering into lines, border edges for a box shape,
-renderables built from other renderables (cropped, trimmed), and live screens."""
+renderables built from other renderables (cropped, trimmed), live screens, and
+the theme-to-prompt_toolkit adapters (pt_style, pt_fragments) used by the
+input box and one-line questions."""
 
 from contextlib import contextmanager
 
 from rich.live import Live
 from rich.segment import Segment
+from rich.style import Style
 from rich.text import Text
+
+from harness.ui import state
 
 
 def lines_of(console, renderable, options, width=None, pad=False):
@@ -38,6 +43,32 @@ def edge_divider(shape, width):
 def edge_bottom(shape, width):
     """A box's bottom edge: ╰────╯ (or └────┘, depending on the shape)."""
     return shape.bottom_left + shape.bottom * (width - 2) + shape.bottom_right
+
+
+def pt_style(names):
+    """Theme style name(s) -> a prompt_toolkit style string, so the input box
+    (drawn by prompt_toolkit) uses the same theme as everything else."""
+    style = Style()
+    for name in (names if isinstance(names, (list, tuple)) else [names]):
+        if name:
+            style += Style.parse(state.current_theme().styles.get(name, name))
+    parts = []
+    if style.color is not None:
+        parts.append(f"fg:{style.color.get_truecolor().hex}")
+    if style.bgcolor is not None:
+        parts.append(f"bg:{style.bgcolor.get_truecolor().hex}")
+    parts += [flag for flag in ("bold", "italic", "underline") if getattr(style, flag)]
+    return " ".join(parts)
+
+
+def pt_fragments(text):
+    """A Rich Text (with theme style names) -> prompt_toolkit formatted text."""
+    cuts = sorted({0, len(text.plain)} | {p for span in text.spans for p in (span.start, span.end)})
+    fragments = []
+    for start, end in zip(cuts, cuts[1:]):
+        names = [text.style] + [s.style for s in text.spans if s.start <= start and s.end >= end]
+        fragments.append((pt_style([n for n in names if isinstance(n, str)]), text.plain[start:end]))
+    return fragments
 
 
 @contextmanager

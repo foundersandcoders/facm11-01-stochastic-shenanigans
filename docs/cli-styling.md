@@ -232,12 +232,12 @@ dangerous_words: [delete, remove, archive, close]
 | `state.py` | The one `Screen` object (`ui.screen`): active theme, plain/verbose, what is on screen, the two consoles. Plus theme lookups (`wording`, symbols) |
 | `term.py` | Terminal I/O: window colour escape codes, painting/restoring, clearing |
 | `keys.py` | Reading single keys (Windows `msvcrt`, macOS/Linux `termios`) |
-| `render.py` | Shared building blocks: `lines_of` / `emit`, `edge_top` / `edge_divider` / `edge_bottom`, `live_screen`, cropped and trimmed renderables |
-| `ask.py` | One-line questions: `answer()` (and its Ctrl-D / Ctrl-C rules), `styled_input`, the exit-key wait |
+| `render.py` | Shared building blocks: `lines_of` / `emit`, `edge_top` / `edge_divider` / `edge_bottom`, `live_screen`, cropped and trimmed renderables, and `pt_style` / `pt_fragments` (theme colours for prompt_toolkit) |
+| `ask.py` | One-line questions: `answer()` (and its Ctrl-D / Ctrl-C rules) on top of `read_line()` (prompt_toolkit, like the input box), and the exit-key wait |
 | `components/` | One module per component: `status`, `box`, `header`, `loading`, `picker`, `input_box`, `bubbles`, `reply`, `dialogs` |
 | `screens.py` | Assembled views: the session screen (header bar + Session box) and redrawing it |
 
-Inside the package, a call into another module is written `module.name` (e.g. `term.clear_screen()`), so a test can replace a function in the one place it is defined. Shared state lives on `ui.screen`, never in module globals.
+All typed input (the input box and one-line answers) goes through prompt_toolkit, so line editing works the same everywhere, Windows included. Inside the package, a call into another module is written `module.name` (e.g. `term.clear_screen()`), so a test can replace a function in the one place it is defined. Shared state lives on `ui.screen`, never in module globals.
 
 - **New components:** build them from `render.py` helpers and `components/box.py` rather than drawing borders by hand.
 - **New questions:** use `ask.answer()`, which already handles plain/styled prompts, history and Ctrl-D / Ctrl-C.

@@ -1,3 +1,4 @@
+
 """Shared helpers for the UI tests (constants, renderers, key feeders)."""
 
 import re
@@ -44,8 +45,11 @@ STOS_9 = ("jira__jira_update_issue", {"issue_key": "STOS-9", "fields": '{"issuet
 
 
 def answers(monkeypatch, *typed):
+    """Type these answers, in order: through input() in plain mode and
+    ask.read_line() (prompt_toolkit) in styled mode."""
     queue = list(typed)
     monkeypatch.setattr("builtins.input", lambda _prompt="": queue.pop(0))
+    monkeypatch.setattr(ui.ask, "read_line", lambda _prompt, **kw: queue.pop(0))
 
 
 def keys(*names):

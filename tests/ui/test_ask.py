@@ -1,53 +1,14 @@
 """One-line questions and line editing."""
 
-import re
 
 import pytest
 from rich.text import Text  # noqa: E402
-from ui_helpers import STOS_9, keys  # noqa: F401
+from ui_helpers import PAL, STOS_9  # noqa: F401
 
 from harness import (
     ui,
 )
 from harness.approval import ask_in_terminal  # noqa: E402
-
-
-def test_line_editing_is_available():
-    assert ui.readline is not None  # Linux/macOS: arrow keys and history work in input()
-
-
-def test_styled_prompt_marks_colour_codes_as_zero_width(tty, monkeypatch):
-    seen = []
-    monkeypatch.setattr("builtins.input", lambda prompt="": seen.append(prompt) or "x")
-    assert ui.styled_input(Text("You ❯ ", style="prompt.label")) == "x"
-    prompt = seen[0]
-    assert "You ❯ " in prompt
-    codes = re.findall(r"\x1b\[[0-9;]*m", prompt)
-    assert codes and all(f"\x01{code}\x02" in prompt for code in codes)  # readline counts them as zero width
-
-
-def test_plain_prompt_has_no_codes(monkeypatch):
-    seen = []
-    monkeypatch.setattr("builtins.input", lambda prompt="": seen.append(prompt) or "x")
-    ui.styled_input(Text("Exit? ", style="approval.prompt"))
-    assert seen == ["Exit? "]
-
-
-def test_yes_no_answers_stay_out_of_the_history(tty, monkeypatch):
-    def typed(answer):
-        def fake_input(prompt=""):
-            ui.readline.add_history(answer)  # what readline does for a real input() line
-            return answer
-        return fake_input
-
-    ui.readline.clear_history()
-    monkeypatch.setattr("builtins.input", typed("find tickets ready for refinement"))
-    ui.styled_input(Text("You ❯ "))
-    monkeypatch.setattr("builtins.input", typed("n"))
-    ui.styled_input(Text("Allow this? "), history=False)
-    length = ui.readline.get_current_history_length()
-    assert ui.readline.get_history_item(length) == "find tickets ready for refinement"
-    ui.readline.clear_history()
 
 
 def test_answer_is_trimmed_and_lower_cased(monkeypatch):
@@ -78,3 +39,43 @@ def test_ctrl_d_declines_an_approval(monkeypatch):
 
     monkeypatch.setattr("builtins.input", eof)
     assert ask_in_terminal(*STOS_9) is False
+
+
+
+# --- read_line (prompt_toolkit) -------------------------------------------------------------------
+
+from prompt_toolkit.input import create_pipe_input  # noqa: E402
+from prompt_toolkit.output import DummyOutput  # noqa: E402
+
+
+def read(keys, prompt="Allow this? "):
+    with create_pipe_input() as pipe:
+        pipe.send_text(keys)
+        return ui.ask.read_line(Text(prompt, style="approval.prompt"), input=pipe, output=DummyOutput())
+
+
+def test_read_line_returns_the_typed_line():
+    assert read("yes\r") == "yes"
+
+
+def test_read_line_has_line_editing():
+    assert read("ys\x1b[De\r") == "yes"  # ← then insert
+
+
+def test_read_line_ctrl_d_and_ctrl_c():
+    with pytest.raises(EOFError):
+        read("\x04")
+    with pytest.raises(KeyboardInterrupt):
+        read("y\x03")
+
+
+def test_answers_never_come_back_with_up_arrow():
+    read("n\r")
+    assert read("\x1b[A\r") == ""  # each question starts with an empty history
+
+
+def test_styled_questions_use_read_line_with_the_theme(tty, monkeypatch):
+    seen = []
+    monkeypatch.setattr(ui.ask, "read_line", lambda prompt, **kw: seen.append(prompt) or " Y ")
+    assert ui.ask.answer("Allow this? ") == "y"
+    assert seen[0].plain == "Allow this? " and ui.pt_fragments(seen[0])[0][0] == f"fg:{PAL['accent']} bold"
