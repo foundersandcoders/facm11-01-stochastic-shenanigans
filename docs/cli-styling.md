@@ -70,7 +70,17 @@ See `harness/themes/deep-blue.yaml` for the full, commented default.
 terminal:
   background: "#0a1f44"   # deep blue
   foreground: "#a9d6ff"   # light-blue text
+  cursor:     pointer     # the blinking text cursor (palette name or colour)
 ```
+
+**Pointer colour:** each theme sets `palette.pointer`. It colours both the picker's `❯` and the terminal's text cursor (`terminal.cursor`), so both stand out on that theme's background. `deep-blue` uses white. Example:
+
+```yaml
+palette:
+  pointer: "#ffcc00"   # a yellow ❯ and cursor
+```
+
+To colour only the cursor, set `terminal.cursor` to a colour. To colour only the `❯`, set `styles.picker.pointer`.
 
 In an interactive session, the harness asks the terminal to switch to these colours and switches back when it exits.
 One-shot runs (`-p`), `--plain` and non-terminal output never change the window.
@@ -90,6 +100,7 @@ palette:
   success: "#7ee2a8"
   warning: "#ffcc66"
   error:  "#ff7a7a"
+  pointer: "#ffffff"   # picker ❯ and text cursor
 ```
 
 Values can be hex colours (`#ff8800`), names (`red`, `bright_cyan`), `color(208)` or `rgb(255,136,0)`.
@@ -106,7 +117,7 @@ Values are [Rich style strings](https://rich.readthedocs.io/en/stable/style.html
 | `status.<tag>` | One tag only, e.g. `status.error`, `status.stopped`, `status.mcp` |
 | `picker.title`, `picker.key`, `picker.option` | The persona menu |
 | `banner.*`, `welcome.label`, `welcome.value` | The welcome panel |
-| `picker.border`, `picker.pointer`, `picker.selected`, `picker.hint` | The persona picker box (`picker.pointer` blinks by default) |
+| `picker.border`, `picker.pointer`, `picker.selected`, `picker.hint` | The persona picker box. `picker.pointer` is `blink bold pointer` by default, so changing `palette.pointer` recolours it |
 | `prompt.label`, `prompt.hint` | `You ❯` and the hint line above it |
 | `spinner`, `spinner.text` | The spinner and its message |
 | `approval.border`, `.title`, `.action`, `.label`, `.value`, `.hint`, `.prompt` | The approval box |

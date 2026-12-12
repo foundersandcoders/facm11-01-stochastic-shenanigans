@@ -20,7 +20,7 @@ def test_default_theme_loads_and_expands_palette_names(env):
     assert theme.name == "deep-blue"
     assert theme.styles["status.tag"] == "bold #5fd7ff"
     assert theme.styles["text"] == "#a9d6ff"
-    assert theme.terminal == {"background": "#0a1f44", "foreground": "#a9d6ff"}
+    assert theme.terminal == {"background": "#0a1f44", "foreground": "#a9d6ff", "cursor": "#ffffff"}
 
 
 def test_every_bundled_theme_is_valid():
@@ -76,7 +76,7 @@ def test_terminal_colours_can_use_palette_names(tmp_path, env):
         ("palette:\n  accent: not-a-colour\n", "palette.accent"),
         ("styles:\n  status.tag: bold nonsense\n", "styles.status.tag"),
         ("colours:\n  a: red\n", "unknown key"),
-        ("terminal:\n  cursor: red\n", "terminal.cursor"),
+        ("terminal:\n  blink: red\n", "terminal.blink"),
         ("palette: red\n", "palette must be a mapping"),
         ("- a list\n", "must be a mapping"),
         ("palette: {accent: [\n", ""),  # invalid YAML
@@ -101,3 +101,20 @@ def test_missing_theme_file_warns(tmp_path, env):
     warnings = []
     themes.load(str(tmp_path / "missing.yaml"), env=env, warn=warnings.append)
     assert len(warnings) == 1
+
+
+def test_pointer_colour_is_configurable_per_theme(tmp_path, env):
+    default = themes.load(env=env)
+    assert default.palette["pointer"] == "#ffffff"
+    assert default.styles["picker.pointer"] == "blink bold #ffffff"
+
+    path = write(tmp_path / "t.yaml", "palette:\n  pointer: '#ffcc00'\n")
+    custom = themes.load(str(path), env=env)
+    assert custom.styles["picker.pointer"] == "blink bold #ffcc00"  # picker ❯
+    assert custom.terminal["cursor"] == "#ffcc00"  # text cursor follows the same colour
+
+
+def test_cursor_can_be_set_on_its_own(tmp_path, env):
+    path = write(tmp_path / "t.yaml", "terminal:\n  cursor: '#00ff00'\n")
+    theme = themes.load(str(path), env=env)
+    assert theme.terminal["cursor"] == "#00ff00" and theme.styles["picker.pointer"] == "blink bold #ffffff"
