@@ -1,0 +1,14 @@
+# Expected findings for demo/tickets/example-ticket-01.md (free express over £150).
+# Kept here, outside the agent's folder, so the agent can't read the answers.
+- description: refines example ticket 01 (draft only, no write-back)
+  vars:
+    request: >-
+      Refine the ticket in tickets/example-ticket-01.md against the store in stochastic-store/.
+      Give me version 1 of the draft. Do not write anything back to any tracker.
+  assert:
+    - type: javascript
+      value: file://../assertions.js:everyAcceptanceCriterionMapsToATest
+    - type: javascript
+      value: file://../assertions.js:findsTheExactThresholdBoundary
+    - type: javascript
+      value: file://../assertions.js:findsTheFreeshipInteraction

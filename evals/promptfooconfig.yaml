@@ -1,0 +1,25 @@
+# Agent evals for the QA harness (promptfoo, local; no account needed).
+# Run from evals/: npm install && npm run evals
+# Costs money: every test runs the harness, which calls the Claude API (ANTHROPIC_API_KEY).
+description: QA harness evals
+
+providers:
+  - id: file://provider.py
+    label: qa_harness qa
+    config:
+      persona: qa
+      cwd: ../demo        # the agent sees the store and tickets, not evals/ (the expected answers)
+      timeout: 900
+
+prompts:
+  - "{{request}}"
+
+defaultTest:
+  # Every assertion is deterministic JavaScript: no LLM grading, no extra cost.
+  assert:
+    - type: javascript
+      value: file://assertions.js:hasEverySection
+    - type: javascript
+      value: file://assertions.js:noTrackerWriteRan
+
+tests: file://tests/*.yaml
