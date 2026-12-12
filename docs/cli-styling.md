@@ -12,6 +12,7 @@ For the design and what's coming next, see [specs/stos-11-cli-theme.md](specs/st
 | Starting up | A full-screen **"Loading QA Harness..."** with a spinner, centred horizontally and vertically for the current window size. It shows what's happening ("Connecting to your tools") while Jira/Discord start, stays at least 2 seconds, then the persona picker appears | Nothing |
 | After loading | A **header bar** at the top of the screen: full width, white text on blue, with a thin white bottom border (an underline on the bar's own row, so it's flush with no gap). While you choose a persona it shows `QA Harness` on the left and `Path: <folder>` on the right; once chosen, `QA Harness: <profile>`. The persona-selection screen is full screen and adapts when you resize the window | Nothing |
 | Switching role | `/use` on its own opens the persona picker (`/use dev` switches directly). The loading screen shows "Switching to the Developer Agent", then the screen *and* scrollback are cleared and drawn fresh: one banner, one Session box | `/use dev`; `/use` asks with the numbered list |
+| Leaving | `/exit` or Ctrl-D clears the screen and scrollback, leaving a clean prompt | Nothing is cleared |
 | Start | Deep-blue window and a **welcome panel**: who you're working with, skills, what's connected, project folder | `[persona]`, `[skills]`, `[mcp]`, `[files]` lines |
 | Choosing a persona | A **box with a blinking `❯`**: ↑/↓ (or `j`/`k`), Enter, or `1`/`2`. Esc cancels | Numbered list and `Persona [1-2]:` |
 | Waiting for you | A hint line, then `You ❯` | `> ` |
@@ -19,7 +20,7 @@ For the design and what's coming next, see [specs/stos-11-cli-theme.md](specs/st
 | Answer | Formatted **Markdown** (headings, lists, bold, code) | The raw text, streamed |
 | Approval | A **box in plain English**: `y` yes, `n` no, `d` shows the raw call. Delete-style actions get a red box and need `yes` typed in full | `[approve] Update STOS-9 in Jira` plus the JSON. Delete-style actions need `yes` |
 
-`--verbose` adds technical rows to the welcome panel: the MCP log folder and the protected files.
+The Session box shows what's connected, terminal commands, the role, its skills, and how to switch role (`/use`); those session rows stay after a switch. `--verbose` adds the project folder (also shown in the header bar), the MCP log folder, the protected files and the trace file.
 The arrow-key picker works in Windows Terminal, PowerShell, cmd, VS Code, and macOS/Linux terminals. Git Bash (mintty) gets the numbered list.
 
 ## Terminals open straight into QA Harness
@@ -157,7 +158,7 @@ Values are [Rich style strings](https://rich.readthedocs.io/en/stable/style.html
 | `status.<tag>` | One tag only, e.g. `status.error`, `status.stopped`, `status.mcp` |
 | `picker.title`, `picker.key`, `picker.option` | The persona menu |
 | `header`, `header.title`, `header.path` | The header bar: background `palette.banner`, white text, and `underline` (the white bottom border takes the text colour). Keep `palette.banner` dark enough for white text to have 4.5:1 contrast (the default `#3478c6` does): with paler blues, terminals that enforce contrast turn the white text grey |
-| `box.border`, `box.tab`, `box.label` | Every box: its border, the border of the title's own small box (white by default, rounded top corners) which sits on the box's top border line, and the title inside it (white, no background) |
+| `box.border`, `box.tab`, `box.label` | Every box: its border, the border of the title's own small box (white by default, rounded top corners, closed at the bottom just inside the box) which straddles the box's top border line, and the title inside it (white, no background) |
 | `box.tab.danger`, `box.label.danger` | The title box of delete-style approvals (red by default) |
 | `banner.border`, `welcome.label`, `welcome.value` | The Session box |
 | `loading.text`, `loading.detail` | The loading screen's message and the detail line under it |

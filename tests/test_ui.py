@@ -11,6 +11,8 @@ def reset_ui(monkeypatch):
     monkeypatch.delenv("TERM", raising=False)
     yield
     ui._plain = ui._painted = False
+    ui._kept.clear()
+    ui._info.clear()
     ui.use_theme(themes.default())
 
 
@@ -803,3 +805,63 @@ def test_use_switch_shows_the_loading_screen_then_one_fresh_view(monkeypatch):
     monkeypatch.setattr(ui, "ask_prompt", lambda: next(lines))
     cli.converse(agent=None, make_agent=lambda p: calls.append(("make", p)), path="/w")
     assert calls == ["loading", "Switching to the Developer Agent", ("make", "dev"), "view"]
+
+
+
+def test_title_box_is_closed_inside_the_box():
+    ui.use_theme(themes.default())
+    rows = [r.rstrip() for r in screen_lines(ui.Boxed(Text("hello world, a longer line"), "Session"), 60, 10) if r.strip()]
+    assert rows[0] == "  ╭─────────╮"
+    assert rows[1].startswith("┌─┤ Session ├")
+    assert rows[2].startswith("│ └─────────┘") and rows[2].endswith("│")  # its bottom edge, inside the box
+    assert "hello world" in rows[3]
+
+
+def test_session_rows_survive_a_role_switch(tty, capsys):
+    ui.info("mcp", None, "Connected to", "Jira", keep=True)
+    ui.info("bash", "x", "Terminal commands", "ask first", keep=True)
+    ui.info("persona", "x", "Working with", "QA Refinement Agent")
+    ui.set_header("QA Refinement Agent", "/w")
+    ui.show_info()
+    capsys.readouterr()
+    ui.info("persona", "x", "Working with", "Developer Agent")  # what /use queues
+    ui.set_header("Developer Agent", "/w")
+    ui.show_info()
+    err = capsys.readouterr().err
+    assert "Connected to" in err and "Terminal commands" in err and "Developer Agent" in err
+    assert "QA Refinement Agent" not in err
+
+
+def test_session_box_has_switch_role_and_no_project_folder(tty, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "build_toolbox", lambda: None)
+    monkeypatch.setattr(cli, "build_shell_tools", lambda: None)
+    files = cli.build_file_tools()
+    monkeypatch.setattr(cli, "build_file_tools", lambda protect=(): files)
+    cli.start_tools(cli.parse_args(["dev"]))
+    cli.new_agent("dev", files=files)
+    ui.show_info()
+    err = capsys.readouterr().err
+    assert "Switch role" in err and "type /use" in err and "/use qa" in err
+    assert "Project folder" not in err  # the folder is in the header bar
+
+
+def test_plain_output_still_reports_the_project_folder(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "build_toolbox", lambda: None)
+    monkeypatch.setattr(cli, "build_shell_tools", lambda: None)
+    cli.start_tools(cli.parse_args(["dev"]))
+    assert "[files] root:" in capsys.readouterr().err
+
+
+
+def test_exit_clears_the_terminal(tty, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "new_agent", lambda *a, **k: object())
+    monkeypatch.setattr(ui, "ask_prompt", lambda: "/exit")
+    cli.session(cli.parse_args(["dev"]), "dev", False, "", None)
+    assert capsys.readouterr().err.endswith("\x1b[H\x1b[2J\x1b[3J")  # screen and scrollback cleared
+
+
+def test_plain_exit_does_not_clear(monkeypatch, capsys):
+    monkeypatch.setattr(cli, "new_agent", lambda *a, **k: object())
+    monkeypatch.setattr(ui, "ask_prompt", lambda: "/exit")
+    cli.session(cli.parse_args(["dev"]), "dev", False, "", None)
+    assert "\x1b[2J" not in capsys.readouterr().err

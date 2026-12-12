@@ -189,17 +189,21 @@ def status(tag, message="", style=None):
     console.print(line, soft_wrap=True)  # never break long paths across lines
 
 
-def info(tag, message, label, value, technical=False):
+_kept = []  # rows about the whole session (tools), shown again after every /use
+
+
+def info(tag, message, label, value, technical=False, keep=False):
     """Session information. Plain: printed now as `[tag] message` (skipped if
-    message is None). Styled: a row in the next welcome panel (technical rows
-    only with --verbose)."""
+    message is None). Styled: a row in the next Session box (technical rows
+    only with --verbose). keep=True rows describe the whole session rather
+    than the persona, so every later Session box shows them too."""
     if is_plain():
         if message is not None:
             status(tag, message)
         return
     if technical and not _verbose:
         return
-    _info.append((label, value))
+    (_kept if keep else _info).append((label, value))
 
 
 class Boxed:
@@ -208,6 +212,7 @@ class Boxed:
 
           ╭─────────╮
         ┌─┤ Session ├──────────┐
+        │ └─────────┘          │
         │ ...                  │
         ╰──────────────────────╯
 
@@ -218,6 +223,8 @@ class Boxed:
 
     def __init__(self, content, title="", border="box.border", label="box.label",
                  tab="box.tab", padding=(1, 2)):
+        if title:  # the title box's bottom edge needs the box's top padding row
+            padding = (1, padding[1]) if isinstance(padding, tuple) and len(padding) == 2 else (1, 2)
         self.title = title
         self.border = border
         self.label_style = label
@@ -246,7 +253,13 @@ class Boxed:
             (box.top * rest + box.top_right, self.border),
         )
         lines = console.render_lines(self.panel, options.update(width=width, height=None), pad=False)
-        for line in lines[1:]:  # everything below the panel's own top edge
+        # The title box's bottom edge goes in the box's first row (top padding).
+        yield Text.assemble(
+            (box.mid_left, self.border), (" " * (self.OFFSET - 1), ""),
+            (f"└{'─' * inner}┘", self.tab_style),
+            (" " * max(0, width - self.OFFSET - inner - 3), ""), (box.mid_right, self.border),
+        )
+        for line in lines[2:]:  # the rest of the box, below that row
             yield from line
             yield Segment.line()
 
@@ -302,7 +315,7 @@ def show_info():
     the waiting info rows as one box. Used at start and after a /use switch,
     so the old banner and info box never stay on screen."""
     global _header, _last_view
-    rows, _info[:] = list(_info), []
+    rows, _info[:] = _kept + _info, []
     pending, _header = _header, None
     if is_plain():
         return
@@ -326,7 +339,7 @@ def redraw_last_view():
         return
     header, rows = _last_view
     _header = header
-    _info[:] = rows
+    _info[:] = rows[len(_kept):]  # show_info adds the kept rows itself
     show_info()
 
 

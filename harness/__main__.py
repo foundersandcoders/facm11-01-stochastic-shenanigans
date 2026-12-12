@@ -89,6 +89,8 @@ def new_agent(persona, toolbox=None, gate=GatedTools, files=None, tracer=NullTra
     skills = load_skills(persona, SKILLS_DIR)
     names = [s.name for s in skills]
     ui.info("skills", f"available: {names or 'none'}", "Skills", ", ".join(names) or "none")
+    others = ", ".join(key for key in PERSONAS if key != persona)
+    ui.info("persona", None, "Switch role", f"type /use  (or /use {others})")
     provider = CombinedTools(SkillTools(skills), files, shell, toolbox)
     # ShowProgress sits inside the gate: the spinner names a tool only once it's approved.
     tools = gate(ui.ShowProgress(provider)) if provider.definitions() else None
@@ -258,6 +260,7 @@ def session(args, persona, one_shot, prompt, tracer, toolbox=None, files=None, s
     if one_shot:
         sys.exit(run_once(agent, prompt, as_json=args.json))
     converse(agent, make_agent, files.root if files is not None else Path.cwd())
+    ui.clear_screen()  # /exit or Ctrl-D: leave a clean terminal (styled mode only)
 
 
 def start_tools(args):
@@ -267,22 +270,23 @@ def start_tools(args):
     if toolbox is None:
         ui.info(
             "mcp", "no integrations configured; set JIRA_* / DISCORD_TOKEN in .env",
-            "Connected to", "nothing yet (add Jira or Discord keys to .env)",
+            "Connected to", "nothing yet (add Jira or Discord keys to .env)", keep=True,
         )
     else:
-        ui.info("mcp", None, "Connected to", connected_systems(toolbox))
-        ui.info("mcp", f"server logs: {toolbox.log_dir}", "Server logs", toolbox.log_dir, technical=True)
+        ui.info("mcp", None, "Connected to", connected_systems(toolbox), keep=True)
+        ui.info("mcp", f"server logs: {toolbox.log_dir}", "Server logs", toolbox.log_dir, technical=True, keep=True)
 
     files = build_file_tools(args.protect)
     if files is not None:
-        ui.info("files", f"root: {files.root}", "Project folder", files.root)
-        ui.info("files", f"protected: {files.protected_summary()}", "Protected", files.protected_summary(), technical=True)
+        # The folder is in the header bar, so the Session box only shows it with --verbose.
+        ui.info("files", f"root: {files.root}", "Project folder", files.root, technical=True, keep=True)
+        ui.info("files", f"protected: {files.protected_summary()}", "Protected", files.protected_summary(), technical=True, keep=True)
 
     shell = build_shell_tools()
     if shell is not None:
         ui.info(
             "bash", "read-only git runs freely; other commands ask; git commit/push and .env are refused",
-            "Terminal commands", "read-only git runs freely, others ask first",
+            "Terminal commands", "read-only git runs freely, others ask first", keep=True,
         )
     return toolbox, files, shell
 
